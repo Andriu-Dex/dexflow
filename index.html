@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Andriu Works — Gestión de Proyectos</title>
+  <meta name="description" content="Plataforma de gestión de trabajos y proyectos. Tabla principal y tablero Kanban.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+
+  <!-- Background customization layer -->
+  <div id="bg-layer"></div>
+
+  <!-- Main App -->
+  <div id="app">
+
+    <!-- ===== HEADER ===== -->
+    <header id="app-header">
+      <div class="header-left">
+        <h1 class="workspace-name">Andriu Dex <span class="chevron">▾</span></h1>
+      </div>
+      <div class="header-right">
+        <button class="header-btn" id="btn-bg-settings" title="Personalizar fondo">
+          <i class="fas fa-palette"></i>
+        </button>
+        <button class="header-btn"><i class="fas fa-bolt"></i> <span>Automatizar</span></button>
+        <button class="header-btn btn-invite"><i class="fas fa-user-plus"></i> <span>Invitar</span></button>
+        <button class="header-btn"><i class="fas fa-ellipsis-h"></i></button>
+      </div>
+    </header>
+
+    <!-- ===== TAB BAR ===== -->
+    <nav id="tab-bar">
+      <button class="tab active" data-view="table" id="tab-table">
+        <i class="fas fa-table"></i> Tabla principal
+      </button>
+      <button class="tab-more">···</button>
+      <button class="tab" data-view="kanban" id="tab-kanban">
+        <i class="fas fa-columns"></i> Kanban
+      </button>
+      <button class="tab-more">···</button>
+      <button class="tab-add" title="Agregar vista">+</button>
+    </nav>
+
+    <!-- ===== TOOLBAR ===== -->
+    <div id="toolbar">
+      <div id="toolbar-content" class="toolbar-content">
+        <button class="btn-primary" id="btn-add-element">
+          <i class="fas fa-plus"></i> Agregar elemento
+        </button>
+        <div class="toolbar-separator"></div>
+
+        <!-- Search -->
+        <button class="btn-tool" id="btn-search"><i class="fas fa-search"></i> <span>Buscar</span></button>
+        <div class="search-container" id="search-container">
+          <i class="fas fa-search search-icon"></i>
+          <input type="text" class="search-input" id="search-input" placeholder="Buscar tarea...">
+          <button class="search-close" id="search-close"><i class="fas fa-times"></i></button>
+        </div>
+
+        <button class="btn-tool"><i class="fas fa-user"></i> <span>Persona</span></button>
+        <button class="btn-tool"><i class="fas fa-filter"></i> <span>Filtrar</span></button>
+        <button class="btn-tool"><i class="fas fa-sort"></i> <span>Ordenar</span></button>
+
+        <!-- More menu -->
+        <div class="toolbar-menu">
+          <button class="btn-tool" id="btn-more"><i class="fas fa-ellipsis-h"></i></button>
+          <div class="toolbar-dropdown" id="more-dropdown">
+            <button id="btn-hide-cols"><i class="fas fa-eye-slash"></i> Ocultar</button>
+            <button id="btn-conditional-color"><i class="fas fa-palette"></i> Coloración condicional</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main id="main-content">
+
+      <!-- TABLE VIEW -->
+      <div id="table-view" class="view-container">
+        <div class="group-header">
+          <span class="collapse-icon">▾</span>
+          <span class="group-name">Todo sobre los paneles</span>
+        </div>
+        <div id="table-container">
+          <table id="main-table">
+            <thead>
+              <tr>
+                <th class="col-checkbox"><input type="checkbox" id="select-all"></th>
+                <th class="col-name">Elemento</th>
+                <th class="col-materia">Materia</th>
+                <th class="col-estado">Estado</th>
+                <th class="col-priority">Priority</th>
+                <th class="col-fecha">Fecha</th>
+                <th class="col-designado">Designado a</th>
+                <th class="col-add">+</th>
+              </tr>
+            </thead>
+            <tbody id="table-body">
+              <!-- Rendered by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- KANBAN VIEW -->
+      <div id="kanban-view" class="view-container hidden">
+        <div id="kanban-board">
+          <!-- Columns rendered by JS -->
+        </div>
+
+        <!-- Settings panel -->
+        <aside id="kanban-settings">
+          <h3>
+            Ajustes del widget
+            <button class="settings-close" id="settings-close"><i class="fas fa-chevron-right"></i></button>
+          </h3>
+          <div class="settings-group">
+            <label>Kanban</label>
+          </div>
+          <div class="settings-group">
+            <label>Columna Kanban <span class="info-icon"><i class="fas fa-info-circle"></i></span></label>
+            <select class="settings-select" id="kanban-column-select">
+              <option value="estado" selected>🟩 Estado</option>
+            </select>
+          </div>
+          <div class="settings-group">
+            <label>Dividir por <span class="info-icon"><i class="fas fa-info-circle"></i></span></label>
+            <select class="settings-select">
+              <option value="">—</option>
+            </select>
+          </div>
+          <div class="settings-group">
+            <label class="settings-checkbox">
+              <input type="checkbox"> Mostrar batería
+            </label>
+          </div>
+          <div class="settings-group">
+            <label>Personaliza tus tarjetas Kanban</label>
+            <select class="settings-select">
+              <option value="default">Por defecto</option>
+            </select>
+          </div>
+        </aside>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ===== MODAL: NUEVA TAREA ===== -->
+  <div id="modal-new-task" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2><i class="fas fa-plus-circle" style="color:var(--accent);margin-right:8px;"></i>Nueva Tarea</h2>
+        <button class="modal-close" id="modal-task-close"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Nombre de la tarea <span class="required">*</span></label>
+          <input type="text" class="form-input" id="task-name" placeholder="Escribe el nombre de la tarea...">
+          <div class="form-error" id="error-name">Este campo es requerido</div>
+        </div>
+        <div class="form-group">
+          <label>Materia <span class="required">*</span></label>
+          <select class="form-select" id="task-materia">
+            <option value="">— Seleccionar materia —</option>
+            <option value="DAS">DAS</option>
+            <option value="Gestión De Proyectos">Gestión De Proyectos</option>
+            <option value="Gestión De Calidad">Gestión De Calidad</option>
+            <option value="Auditoria">Auditoria</option>
+            <option value="IA">IA</option>
+          </select>
+          <div class="form-error" id="error-materia">Selecciona una materia</div>
+        </div>
+        <div class="form-group">
+          <label>Estado <span class="required">*</span></label>
+          <select class="form-select" id="task-estado">
+            <option value="">— Seleccionar estado —</option>
+            <option value="Genericas">Genericas</option>
+            <option value="En espera">En espera</option>
+            <option value="En Proceso">En Proceso</option>
+            <option value="Finalizado">Finalizado</option>
+          </select>
+          <div class="form-error" id="error-estado">Selecciona un estado</div>
+        </div>
+        <div class="form-group">
+          <label>Prioridad <span class="required">*</span></label>
+          <select class="form-select" id="task-priority">
+            <option value="">— Seleccionar prioridad —</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+            <option value="Critical">Critical ⚠</option>
+          </select>
+          <div class="form-error" id="error-priority">Selecciona una prioridad</div>
+        </div>
+        <div class="form-group">
+          <label>Fecha <span class="required">*</span></label>
+          <input type="date" class="form-input" id="task-fecha">
+          <div class="form-error" id="error-fecha">Selecciona una fecha</div>
+        </div>
+        <div class="form-group">
+          <label>Designado a</label>
+          <input type="text" class="form-input" id="task-designado" placeholder="Nombre (opcional)">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-task-cancel">Cancelar</button>
+        <button class="btn btn-accent" id="modal-task-save"><i class="fas fa-check"></i> Crear Tarea</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: COLORACIÓN CONDICIONAL ===== -->
+  <div id="modal-conditional" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2><i class="fas fa-palette" style="color:var(--warning);margin-right:8px;"></i>Coloración Condicional</h2>
+        <button class="modal-close" id="modal-cond-close"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="toggle-container">
+          <span>Activar coloración condicional</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-color-rules">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <h4 style="margin-bottom:8px;font-size:13px;color:var(--text-secondary);">Reglas activas</h4>
+        <div class="color-rules-list" id="color-rules-list">
+          <p style="color:var(--text-muted);font-size:13px;padding:8px;">No hay reglas configuradas.</p>
+        </div>
+
+        <h4 style="margin:16px 0 8px;font-size:13px;color:var(--text-secondary);">Agregar nueva regla</h4>
+        <div class="add-rule-form">
+          <div class="rule-row">
+            <select id="rule-column">
+              <option value="">Columna...</option>
+              <option value="materia">Materia</option>
+              <option value="estado">Estado</option>
+              <option value="priority">Prioridad</option>
+            </select>
+            <select id="rule-value">
+              <option value="">Valor...</option>
+            </select>
+          </div>
+          <div class="rule-row">
+            <select id="rule-target">
+              <option value="row">Fila completa</option>
+              <option value="cell">Solo celda</option>
+            </select>
+            <input type="color" id="rule-color" value="#e2445c">
+            <button class="btn btn-accent btn-sm" id="btn-add-rule"><i class="fas fa-plus"></i> Agregar</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-cond-cancel">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: PERSONALIZACIÓN DE FONDO ===== -->
+  <div id="modal-background" class="modal-overlay hidden">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <h2><i class="fas fa-image" style="color:var(--success);margin-right:8px;"></i>Personalizar Fondo</h2>
+        <button class="modal-close" id="modal-bg-close"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <!-- Tabs -->
+        <div class="bg-tabs">
+          <button class="bg-tab active" data-bg-tab="colors">🎨 Colores</button>
+          <button class="bg-tab" data-bg-tab="gradients">🌈 Gradientes</button>
+          <button class="bg-tab" data-bg-tab="images">🖼️ Imágenes</button>
+        </div>
+
+        <!-- Colors panel -->
+        <div class="bg-panel active" id="bg-panel-colors">
+          <div class="bg-grid" id="bg-color-grid">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Gradients panel -->
+        <div class="bg-panel" id="bg-panel-gradients">
+          <div class="bg-gradient-grid" id="bg-gradient-grid">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Images panel -->
+        <div class="bg-panel" id="bg-panel-images">
+          <label class="bg-upload-btn" id="bg-upload-btn">
+            <i class="fas fa-cloud-upload-alt"></i> Subir imagen personalizada
+            <input type="file" accept="image/*" id="bg-file-input" style="display:none;">
+          </label>
+          <div id="bg-image-preview-container"></div>
+        </div>
+
+        <!-- Opacity slider -->
+        <div class="opacity-control">
+          <label>
+            <span>Opacidad del overlay</span>
+            <span id="opacity-value">85%</span>
+          </label>
+          <input type="range" class="opacity-slider" id="bg-opacity" min="0" max="100" value="85">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-bg-reset"><i class="fas fa-undo"></i> Restablecer</button>
+        <button class="btn btn-accent" id="modal-bg-apply"><i class="fas fa-check"></i> Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cell dropdown (created dynamically) -->
+  <div id="cell-dropdown" class="cell-dropdown hidden"></div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- FAB -->
+  <button class="fab-add" id="fab-add" title="Agregar nueva tarea"><i class="fas fa-plus"></i></button>
+
+  <script src="app.js"></script>
+</body>
+</html>

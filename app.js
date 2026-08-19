@@ -1,0 +1,872 @@
+// ============================================
+// ANDRIU WORKS — Project Management App
+// ============================================
+
+// ---- CONSTANTS ----
+const MATERIAS = {
+  'DAS': { color: '#579bfc', label: 'DAS' },
+  'Gestión De Proyectos': { color: '#00c875', label: 'Gestión De Proyectos' },
+  'Gestión De Calidad': { color: '#fdab3d', label: 'Gestión De Calidad' },
+  'Auditoria': { color: '#a25ddc', label: 'Auditoria' },
+  'IA': { color: '#ff5ac4', label: 'IA' }
+};
+
+const ESTADOS = {
+  'Genericas': { color: '#e2445c', label: 'Genericas' },
+  'En espera': { color: '#fdab3d', label: 'En espera' },
+  'En Proceso': { color: '#00c875', label: 'En Proceso' },
+  'Finalizado': { color: '#579bfc', label: 'Finalizado' }
+};
+
+const PRIORITIES = {
+  'Low': { color: '#579bfc', label: 'Low' },
+  'Medium': { color: '#fdab3d', label: 'Medium' },
+  'High': { color: '#ff642e', label: 'High' },
+  'Critical': { color: '#e2445c', label: 'Critical', icon: '⚠' }
+};
+
+const DEFAULT_TASKS = [
+  { id: 1, name: 'DAS: Diapositivas y Prototipo a mano de una restaurante de reserva de almuerzos', materia: 'DAS', estado: 'Finalizado', priority: 'Low', fecha: '2026-08-17', designado: '' },
+  { id: 2, name: 'Presentación e Informe- Caso de Negocio', materia: 'Gestión De Proyectos', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-19', designado: '' },
+  { id: 3, name: 'Viernes 2pm-3pm ir a comprobar turno de hospital en el subcentro', materia: '', estado: 'Genericas', priority: 'Low', fecha: '2026-08-14', designado: '' },
+  { id: 4, name: 'Crear un blog del equipo', materia: 'DAS', estado: 'Finalizado', priority: 'High', fecha: '2026-08-17', designado: '' },
+  { id: 5, name: 'Deber-Estrategias de Busqueda', materia: 'IA', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-20', designado: '' },
+  { id: 6, name: 'Instalar Odoo, intentar usar el escriñt del repositorio de Yenthe666, instalar la version 1...', materia: 'Gestión De Calidad', estado: 'Finalizado', priority: 'High', fecha: '2026-08-18', designado: '' },
+  { id: 7, name: 'reloj pilas', materia: '', estado: 'Genericas', priority: 'Low', fecha: '', designado: '' },
+  { id: 8, name: 'Mapa conceptual del video y presentación', materia: 'Auditoria', estado: 'Finalizado', priority: 'Medium', fecha: '2026-08-19', designado: '' },
+  { id: 9, name: 'Subir los prototipos a el blog, requirimientos, planificación y prototipo', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-19', designado: '' },
+  { id: 10, name: 'Evaluación de las primeras diapositivas, 2 artículos', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '' },
+  { id: 11, name: 'APE1-Publicar en el blog', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '' },
+  { id: 12, name: 'Descargar los links', materia: 'Gestión De Calidad', estado: 'En espera', priority: 'Medium', fecha: '2026-08-21', designado: '' },
+  { id: 13, name: 'Investigación y presentación', materia: 'Auditoria', estado: 'En espera', priority: 'High', fecha: '2026-08-20', designado: '' }
+];
+
+const BG_SOLID_COLORS = [
+  '#181b34', '#1a1a2e', '#16213e', '#0f3460', '#1b262c',
+  '#2c003e', '#3c1361', '#1e3a5f', '#0d1b2a', '#1b2838',
+  '#2d132c', '#1a1a1a', '#252525', '#1c2833', '#0b0c10',
+  '#1b1b2f', '#162447', '#1f4068', '#0c1821', '#141e30'
+];
+
+const BG_GRADIENTS = [
+  { name: 'Midnight', value: 'linear-gradient(135deg, #0c1445 0%, #1a237e 100%)' },
+  { name: 'Aurora', value: 'linear-gradient(135deg, #00c9ff 0%, #92fe9d 100%)' },
+  { name: 'Sunset', value: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)' },
+  { name: 'Ocean', value: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+  { name: 'Forest', value: 'linear-gradient(135deg, #134e5e 0%, #71b280 100%)' },
+  { name: 'Cosmic', value: 'linear-gradient(135deg, #cb2d3e 0%, #ef473a 100%)' },
+  { name: 'Lavender', value: 'linear-gradient(135deg, #c471f5 0%, #fa71cd 100%)' },
+  { name: 'Deep Space', value: 'linear-gradient(135deg, #000428 0%, #004e92 100%)' },
+  { name: 'Emerald', value: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)' },
+  { name: 'Warm Flame', value: 'linear-gradient(135deg, #f12711 0%, #f5af19 100%)' },
+  { name: 'Royal', value: 'linear-gradient(135deg, #141e30 0%, #243b55 100%)' },
+  { name: 'Nebula', value: 'linear-gradient(135deg, #4e54c8 0%, #8f94fb 100%)' }
+];
+
+const STORAGE_KEY = 'andriu-works-data';
+
+// ---- STATE ----
+let state = {
+  tasks: [],
+  currentView: 'table',
+  colorRules: [],
+  colorRulesEnabled: false,
+  background: { type: 'default', value: null, opacity: 85, customImage: null },
+  searchQuery: '',
+  nextId: 14
+};
+
+// ---- STORAGE ----
+function saveState() {
+  const toSave = { ...state };
+  // Don't save large base64 images inline; save a flag
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state = { ...state, ...parsed };
+    } else {
+      state.tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+    }
+  } catch (e) {
+    console.error('Error loading state:', e);
+    state.tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+  }
+}
+
+// ---- FORMAT HELPERS ----
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  const months = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'];
+  return `${months[d.getMonth()]} ${d.getDate()}`;
+}
+
+function getMateriaColor(m) { return MATERIAS[m]?.color || '#555878'; }
+function getEstadoColor(e) { return ESTADOS[e]?.color || '#555878'; }
+function getPriorityColor(p) { return PRIORITIES[p]?.color || '#555878'; }
+
+// ---- TOAST NOTIFICATIONS ----
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icon = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+  toast.innerHTML = `<i class="fas ${icon}"></i> ${message}`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('toast-exit');
+    setTimeout(() => toast.remove(), 300);
+  }, 2500);
+}
+
+// ---- RENDER TABLE ----
+function renderTable() {
+  const tbody = document.getElementById('table-body');
+  const tasks = getFilteredTasks();
+  
+  tbody.innerHTML = tasks.map(task => {
+    const materiaColor = getMateriaColor(task.materia);
+    const estadoColor = getEstadoColor(task.estado);
+    const priorityColor = getPriorityColor(task.priority);
+    const priorityIcon = PRIORITIES[task.priority]?.icon || '';
+    const rowStyle = getConditionalRowStyle(task);
+
+    return `
+      <tr data-id="${task.id}" style="${rowStyle}">
+        <td class="cell-checkbox"><input type="checkbox" data-id="${task.id}"></td>
+        <td class="cell-name">
+          <i class="fas fa-file-alt task-icon"></i>
+          <span class="task-text" title="${escapeHtml(task.name)}">${escapeHtml(task.name)}</span>
+        </td>
+        <td class="cell-colored" data-field="materia" data-id="${task.id}">
+          <div class="cell-badge ${!task.materia ? 'empty-badge' : ''}" style="background:${task.materia ? materiaColor : ''};">
+            ${task.materia || '—'}
+          </div>
+        </td>
+        <td class="cell-colored" data-field="estado" data-id="${task.id}">
+          <div class="cell-badge" style="background:${estadoColor};">${task.estado}</div>
+        </td>
+        <td class="cell-colored" data-field="priority" data-id="${task.id}">
+          <div class="cell-badge" style="background:${priorityColor};">${priorityIcon} ${task.priority}</div>
+        </td>
+        <td class="cell-fecha">${formatDate(task.fecha)}</td>
+        <td style="padding:8px 12px;color:var(--text-muted);font-size:13px;">${escapeHtml(task.designado || '')}</td>
+        <td style="text-align:center;">
+          <button style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;" title="Eliminar" onclick="deleteTask(${task.id})">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  applyConditionalCellStyles();
+}
+
+// ---- RENDER KANBAN ----
+function renderKanban() {
+  const board = document.getElementById('kanban-board');
+  const tasks = getFilteredTasks();
+  const estadoOrder = ['Genericas', 'En espera', 'En Proceso', 'Finalizado'];
+
+  board.innerHTML = estadoOrder.map(estado => {
+    const color = getEstadoColor(estado);
+    const columnTasks = tasks.filter(t => t.estado === estado);
+
+    const cardsHtml = columnTasks.map(task => {
+      const priorityColor = getPriorityColor(task.priority);
+      const materiaColor = getMateriaColor(task.materia);
+      const priorityIcon = PRIORITIES[task.priority]?.icon || '';
+      const cardStyle = getConditionalCardStyle(task);
+
+      return `
+        <div class="kanban-card" draggable="true" data-id="${task.id}" style="${cardStyle}">
+          <div class="card-title">${escapeHtml(task.name)}</div>
+          ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
+          <div class="card-tags">
+            ${task.materia ? `<span class="card-tag" style="color:${materiaColor};border-left-color:${materiaColor};">${task.materia}</span>` : ''}
+            <span class="card-tag" style="color:${priorityColor};border-left-color:${priorityColor};">${priorityIcon} ${task.priority}</span>
+          </div>
+          <div class="card-footer">
+            <i class="far fa-comment"></i>
+            <i class="fas fa-paperclip"></i>
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="kanban-column" data-estado="${estado}">
+        <div class="kanban-column-header" style="background:${color};">
+          <div class="column-title">
+            <span>${estado}</span>
+            <span class="column-count">${columnTasks.length}</span>
+          </div>
+          <button class="column-add" data-estado="${estado}" title="Agregar tarea"><i class="fas fa-plus"></i></button>
+        </div>
+        <div class="kanban-cards" data-estado="${estado}">
+          ${cardsHtml}
+        </div>
+        <div class="kanban-add-item" data-estado="${estado}">
+          <i class="fas fa-plus"></i> Agregar elemento
+        </div>
+      </div>`;
+  }).join('');
+
+  setupDragAndDrop();
+}
+
+// ---- FILTERING ----
+function getFilteredTasks() {
+  if (!state.searchQuery) return state.tasks;
+  const q = state.searchQuery.toLowerCase();
+  return state.tasks.filter(t =>
+    t.name.toLowerCase().includes(q) ||
+    (t.materia && t.materia.toLowerCase().includes(q)) ||
+    t.estado.toLowerCase().includes(q) ||
+    t.priority.toLowerCase().includes(q)
+  );
+}
+
+// ---- VIEW SWITCHING ----
+function switchView(view) {
+  state.currentView = view;
+  document.getElementById('table-view').classList.toggle('hidden', view !== 'table');
+  document.getElementById('kanban-view').classList.toggle('hidden', view !== 'kanban');
+
+  document.querySelectorAll('.tab[data-view]').forEach(tab => {
+    tab.classList.toggle('active', tab.dataset.view === view);
+  });
+
+  if (view === 'table') renderTable();
+  else renderKanban();
+  saveState();
+}
+
+// ---- CELL EDITING DROPDOWN ----
+function showCellDropdown(td, taskId, field) {
+  closeCellDropdown();
+
+  let options;
+  if (field === 'materia') {
+    options = Object.entries(MATERIAS).map(([key, val]) => ({ key, label: val.label, color: val.color }));
+    options.unshift({ key: '', label: '— Ninguna —', color: '#555878' });
+  } else if (field === 'estado') {
+    options = Object.entries(ESTADOS).map(([key, val]) => ({ key, label: val.label, color: val.color }));
+  } else if (field === 'priority') {
+    options = Object.entries(PRIORITIES).map(([key, val]) => ({ key, label: (val.icon || '') + ' ' + val.label, color: val.color }));
+  } else return;
+
+  const dropdown = document.getElementById('cell-dropdown');
+  dropdown.innerHTML = options.map(opt =>
+    `<div class="cell-dropdown-item" data-value="${opt.key}">
+      <span class="dropdown-color" style="background:${opt.color};"></span>
+      <span>${opt.label}</span>
+    </div>`
+  ).join('');
+
+  // Position dropdown near the cell
+  const rect = td.getBoundingClientRect();
+  dropdown.style.top = rect.bottom + 4 + 'px';
+  dropdown.style.left = Math.min(rect.left, window.innerWidth - 190) + 'px';
+  dropdown.classList.remove('hidden');
+
+  // Handle clicks
+  dropdown.querySelectorAll('.cell-dropdown-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const value = item.dataset.value;
+      updateTask(taskId, field, value);
+      closeCellDropdown();
+    });
+  });
+}
+
+function closeCellDropdown() {
+  const dropdown = document.getElementById('cell-dropdown');
+  dropdown.classList.add('hidden');
+  dropdown.innerHTML = '';
+}
+
+function updateTask(taskId, field, value) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (task) {
+    task[field] = value;
+    saveState();
+    if (state.currentView === 'table') renderTable();
+    else renderKanban();
+    showToast('Tarea actualizada', 'success');
+  }
+}
+
+function deleteTask(taskId) {
+  state.tasks = state.tasks.filter(t => t.id !== taskId);
+  saveState();
+  if (state.currentView === 'table') renderTable();
+  else renderKanban();
+  showToast('Tarea eliminada', 'info');
+}
+
+// ---- NEW TASK MODAL ----
+function openNewTaskModal(presetEstado) {
+  const modal = document.getElementById('modal-new-task');
+  modal.classList.remove('hidden');
+  // Reset form
+  document.getElementById('task-name').value = '';
+  document.getElementById('task-materia').value = '';
+  document.getElementById('task-estado').value = presetEstado || '';
+  document.getElementById('task-priority').value = '';
+  document.getElementById('task-fecha').value = '';
+  document.getElementById('task-designado').value = '';
+  clearFormErrors();
+  // Focus on name
+  setTimeout(() => document.getElementById('task-name').focus(), 100);
+}
+
+function closeNewTaskModal() {
+  document.getElementById('modal-new-task').classList.add('hidden');
+}
+
+function clearFormErrors() {
+  document.querySelectorAll('.form-error').forEach(el => el.classList.remove('visible'));
+  document.querySelectorAll('.form-input, .form-select').forEach(el => el.classList.remove('error'));
+}
+
+function validateAndCreateTask() {
+  clearFormErrors();
+  let isValid = true;
+
+  const name = document.getElementById('task-name').value.trim();
+  const materia = document.getElementById('task-materia').value;
+  const estado = document.getElementById('task-estado').value;
+  const priority = document.getElementById('task-priority').value;
+  const fecha = document.getElementById('task-fecha').value;
+  const designado = document.getElementById('task-designado').value.trim();
+
+  if (!name) {
+    document.getElementById('task-name').classList.add('error');
+    document.getElementById('error-name').classList.add('visible');
+    isValid = false;
+  }
+  if (!materia) {
+    document.getElementById('task-materia').classList.add('error');
+    document.getElementById('error-materia').classList.add('visible');
+    isValid = false;
+  }
+  if (!estado) {
+    document.getElementById('task-estado').classList.add('error');
+    document.getElementById('error-estado').classList.add('visible');
+    isValid = false;
+  }
+  if (!priority) {
+    document.getElementById('task-priority').classList.add('error');
+    document.getElementById('error-priority').classList.add('visible');
+    isValid = false;
+  }
+  if (!fecha) {
+    document.getElementById('task-fecha').classList.add('error');
+    document.getElementById('error-fecha').classList.add('visible');
+    isValid = false;
+  }
+
+  if (!isValid) return;
+
+  const newTask = {
+    id: state.nextId++,
+    name,
+    materia,
+    estado,
+    priority,
+    fecha,
+    designado
+  };
+
+  state.tasks.push(newTask);
+  saveState();
+  closeNewTaskModal();
+
+  if (state.currentView === 'table') renderTable();
+  else renderKanban();
+
+  showToast('✨ Tarea creada exitosamente', 'success');
+}
+
+// ---- CONDITIONAL COLORING ----
+function openConditionalModal() {
+  document.getElementById('modal-conditional').classList.remove('hidden');
+  document.getElementById('toggle-color-rules').checked = state.colorRulesEnabled;
+  renderColorRules();
+}
+
+function closeConditionalModal() {
+  document.getElementById('modal-conditional').classList.add('hidden');
+}
+
+function renderColorRules() {
+  const list = document.getElementById('color-rules-list');
+  if (state.colorRules.length === 0) {
+    list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;padding:8px;">No hay reglas configuradas.</p>';
+    return;
+  }
+  list.innerHTML = state.colorRules.map((rule, i) => `
+    <div class="color-rule-item">
+      <div class="rule-preview" style="background:${rule.color};"></div>
+      <div class="rule-text">Si <span>${getFieldLabel(rule.column)}</span> es <span>${rule.value}</span> → ${rule.target === 'row' ? 'Fila' : 'Celda'}</div>
+      <button class="rule-delete" data-index="${i}" title="Eliminar regla"><i class="fas fa-times"></i></button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.rule-delete').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.colorRules.splice(parseInt(btn.dataset.index), 1);
+      saveState();
+      renderColorRules();
+      refreshCurrentView();
+    });
+  });
+}
+
+function getFieldLabel(field) {
+  return { materia: 'Materia', estado: 'Estado', priority: 'Prioridad' }[field] || field;
+}
+
+function updateRuleValueOptions() {
+  const column = document.getElementById('rule-column').value;
+  const valueSelect = document.getElementById('rule-value');
+  valueSelect.innerHTML = '<option value="">Valor...</option>';
+
+  let options = {};
+  if (column === 'materia') options = MATERIAS;
+  else if (column === 'estado') options = ESTADOS;
+  else if (column === 'priority') options = PRIORITIES;
+
+  Object.keys(options).forEach(key => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = key;
+    valueSelect.appendChild(opt);
+  });
+}
+
+function addColorRule() {
+  const column = document.getElementById('rule-column').value;
+  const value = document.getElementById('rule-value').value;
+  const target = document.getElementById('rule-target').value;
+  const color = document.getElementById('rule-color').value;
+
+  if (!column || !value) {
+    showToast('Selecciona columna y valor', 'error');
+    return;
+  }
+
+  state.colorRules.push({ column, value, target, color });
+  saveState();
+  renderColorRules();
+  refreshCurrentView();
+
+  // Reset form
+  document.getElementById('rule-column').value = '';
+  document.getElementById('rule-value').innerHTML = '<option value="">Valor...</option>';
+  showToast('Regla agregada', 'success');
+}
+
+function getConditionalRowStyle(task) {
+  if (!state.colorRulesEnabled || state.colorRules.length === 0) return '';
+  for (const rule of state.colorRules) {
+    if (rule.target === 'row' && task[rule.column] === rule.value) {
+      return `background: ${rule.color}22;`;
+    }
+  }
+  return '';
+}
+
+function getConditionalCardStyle(task) {
+  if (!state.colorRulesEnabled || state.colorRules.length === 0) return '';
+  for (const rule of state.colorRules) {
+    if (rule.target === 'row' && task[rule.column] === rule.value) {
+      return `border-left: 4px solid ${rule.color}; background: ${rule.color}18;`;
+    }
+  }
+  return '';
+}
+
+function applyConditionalCellStyles() {
+  if (!state.colorRulesEnabled) return;
+  state.colorRules.forEach(rule => {
+    if (rule.target === 'cell') {
+      document.querySelectorAll(`td.cell-colored[data-field="${rule.column}"]`).forEach(td => {
+        const taskId = parseInt(td.dataset.id);
+        const task = state.tasks.find(t => t.id === taskId);
+        if (task && task[rule.column] === rule.value) {
+          td.style.boxShadow = `inset 0 0 0 2px ${rule.color}`;
+          td.style.background = rule.color + '22';
+        }
+      });
+    }
+  });
+}
+
+// ---- BACKGROUND CUSTOMIZATION ----
+function openBackgroundModal() {
+  document.getElementById('modal-background').classList.remove('hidden');
+  renderBgColors();
+  renderBgGradients();
+  renderBgImagePreview();
+  document.getElementById('bg-opacity').value = state.background.opacity;
+  document.getElementById('opacity-value').textContent = state.background.opacity + '%';
+}
+
+function closeBackgroundModal() {
+  document.getElementById('modal-background').classList.add('hidden');
+}
+
+function renderBgColors() {
+  const grid = document.getElementById('bg-color-grid');
+  grid.innerHTML = BG_SOLID_COLORS.map(color => {
+    const selected = state.background.type === 'color' && state.background.value === color ? 'selected' : '';
+    return `<div class="bg-swatch ${selected}" data-type="color" data-value="${color}" style="background:${color};"></div>`;
+  }).join('');
+
+  grid.querySelectorAll('.bg-swatch').forEach(swatch => {
+    swatch.addEventListener('click', () => {
+      state.background.type = 'color';
+      state.background.value = swatch.dataset.value;
+      renderBgColors();
+      renderBgGradients();
+      applyBackground();
+    });
+  });
+}
+
+function renderBgGradients() {
+  const grid = document.getElementById('bg-gradient-grid');
+  grid.innerHTML = BG_GRADIENTS.map(g => {
+    const selected = state.background.type === 'gradient' && state.background.value === g.value ? 'selected' : '';
+    return `<div class="bg-gradient-swatch ${selected}" data-type="gradient" data-value="${g.value}" style="background:${g.value};" title="${g.name}"></div>`;
+  }).join('');
+
+  grid.querySelectorAll('.bg-gradient-swatch').forEach(swatch => {
+    swatch.addEventListener('click', () => {
+      state.background.type = 'gradient';
+      state.background.value = swatch.dataset.value;
+      renderBgColors();
+      renderBgGradients();
+      applyBackground();
+    });
+  });
+}
+
+function renderBgImagePreview() {
+  const container = document.getElementById('bg-image-preview-container');
+  if (state.background.type === 'image' && state.background.customImage) {
+    container.innerHTML = `
+      <div class="bg-image-preview" style="background-image:url('${state.background.customImage}');">
+        <button class="remove-image" id="remove-bg-image"><i class="fas fa-times"></i></button>
+      </div>`;
+    document.getElementById('remove-bg-image').addEventListener('click', () => {
+      state.background.type = 'default';
+      state.background.customImage = null;
+      state.background.value = null;
+      renderBgImagePreview();
+      applyBackground();
+      saveState();
+    });
+  } else {
+    container.innerHTML = '';
+  }
+}
+
+function handleBgImageUpload(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    state.background.type = 'image';
+    state.background.customImage = e.target.result;
+    state.background.value = e.target.result;
+    renderBgImagePreview();
+    renderBgColors();
+    renderBgGradients();
+    applyBackground();
+    saveState();
+    showToast('Imagen de fondo aplicada', 'success');
+  };
+  reader.readAsDataURL(file);
+}
+
+function applyBackground() {
+  const layer = document.getElementById('bg-layer');
+  const opacity = state.background.opacity / 100;
+
+  if (state.background.type === 'color' && state.background.value) {
+    layer.style.background = state.background.value;
+    layer.style.opacity = 1 - opacity;
+    layer.style.backgroundImage = 'none';
+  } else if (state.background.type === 'gradient' && state.background.value) {
+    layer.style.background = state.background.value;
+    layer.style.backgroundImage = state.background.value;
+    layer.style.opacity = 1 - opacity;
+  } else if (state.background.type === 'image' && state.background.customImage) {
+    layer.style.background = `url('${state.background.customImage}') center/cover no-repeat`;
+    layer.style.opacity = 1 - opacity;
+  } else {
+    layer.style.background = 'none';
+    layer.style.opacity = 0;
+  }
+}
+
+function resetBackground() {
+  state.background = { type: 'default', value: null, opacity: 85, customImage: null };
+  applyBackground();
+  renderBgColors();
+  renderBgGradients();
+  renderBgImagePreview();
+  document.getElementById('bg-opacity').value = 85;
+  document.getElementById('opacity-value').textContent = '85%';
+  saveState();
+  showToast('Fondo restablecido', 'info');
+}
+
+// ---- DRAG AND DROP ----
+function setupDragAndDrop() {
+  const cards = document.querySelectorAll('.kanban-card');
+  const dropZones = document.querySelectorAll('.kanban-cards');
+
+  cards.forEach(card => {
+    card.addEventListener('dragstart', (e) => {
+      card.classList.add('dragging');
+      e.dataTransfer.setData('text/plain', card.dataset.id);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      dropZones.forEach(zone => zone.classList.remove('drag-over'));
+    });
+  });
+
+  dropZones.forEach(zone => {
+    zone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      zone.classList.add('drag-over');
+    });
+
+    zone.addEventListener('dragleave', (e) => {
+      // Only remove if actually leaving the zone
+      if (!zone.contains(e.relatedTarget)) {
+        zone.classList.remove('drag-over');
+      }
+    });
+
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const taskId = parseInt(e.dataTransfer.getData('text/plain'));
+      const newEstado = zone.dataset.estado;
+      const task = state.tasks.find(t => t.id === taskId);
+      if (task && task.estado !== newEstado) {
+        task.estado = newEstado;
+        saveState();
+        renderKanban();
+        showToast(`Movido a "${newEstado}"`, 'success');
+      }
+    });
+  });
+}
+
+// ---- SEARCH ----
+function handleSearch(query) {
+  state.searchQuery = query;
+  refreshCurrentView();
+}
+
+// ---- UTILITY ----
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function refreshCurrentView() {
+  if (state.currentView === 'table') renderTable();
+  else renderKanban();
+}
+
+// ---- EVENT SETUP ----
+function setupEventListeners() {
+  // Tab switching
+  document.querySelectorAll('.tab[data-view]').forEach(tab => {
+    tab.addEventListener('click', () => switchView(tab.dataset.view));
+  });
+
+  // Add element button
+  document.getElementById('btn-add-element').addEventListener('click', () => openNewTaskModal());
+  document.getElementById('fab-add').addEventListener('click', () => openNewTaskModal());
+
+  // New task modal
+  document.getElementById('modal-task-close').addEventListener('click', closeNewTaskModal);
+  document.getElementById('modal-task-cancel').addEventListener('click', closeNewTaskModal);
+  document.getElementById('modal-task-save').addEventListener('click', validateAndCreateTask);
+
+  // Clear errors on input
+  ['task-name', 'task-materia', 'task-estado', 'task-priority', 'task-fecha'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => { el.classList.remove('error'); });
+    el.addEventListener('change', () => { el.classList.remove('error'); });
+  });
+
+  // Allow Enter to submit new task
+  document.getElementById('task-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') validateAndCreateTask();
+  });
+
+  // Search
+  document.getElementById('btn-search').addEventListener('click', () => {
+    const sc = document.getElementById('search-container');
+    const btnSearch = document.getElementById('btn-search');
+    sc.classList.toggle('open');
+    btnSearch.style.display = sc.classList.contains('open') ? 'none' : '';
+    if (sc.classList.contains('open')) document.getElementById('search-input').focus();
+  });
+
+  document.getElementById('search-close').addEventListener('click', () => {
+    document.getElementById('search-container').classList.remove('open');
+    document.getElementById('btn-search').style.display = '';
+    document.getElementById('search-input').value = '';
+    handleSearch('');
+  });
+
+  document.getElementById('search-input').addEventListener('input', (e) => {
+    handleSearch(e.target.value);
+  });
+
+  // More menu
+  document.getElementById('btn-more').addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('more-dropdown').classList.toggle('open');
+  });
+
+  // Conditional coloring
+  document.getElementById('btn-conditional-color').addEventListener('click', () => {
+    document.getElementById('more-dropdown').classList.remove('open');
+    openConditionalModal();
+  });
+
+  document.getElementById('modal-cond-close').addEventListener('click', closeConditionalModal);
+  document.getElementById('modal-cond-cancel').addEventListener('click', closeConditionalModal);
+
+  document.getElementById('toggle-color-rules').addEventListener('change', (e) => {
+    state.colorRulesEnabled = e.target.checked;
+    saveState();
+    refreshCurrentView();
+  });
+
+  document.getElementById('rule-column').addEventListener('change', updateRuleValueOptions);
+  document.getElementById('btn-add-rule').addEventListener('click', addColorRule);
+
+  // Background modal
+  document.getElementById('btn-bg-settings').addEventListener('click', openBackgroundModal);
+  document.getElementById('modal-bg-close').addEventListener('click', closeBackgroundModal);
+  document.getElementById('modal-bg-apply').addEventListener('click', () => {
+    saveState();
+    closeBackgroundModal();
+    showToast('Fondo guardado', 'success');
+  });
+  document.getElementById('btn-bg-reset').addEventListener('click', resetBackground);
+
+  // Background tabs
+  document.querySelectorAll('.bg-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.bg-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.bg-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById(`bg-panel-${tab.dataset.bgTab}`).classList.add('active');
+    });
+  });
+
+  // Background opacity slider
+  document.getElementById('bg-opacity').addEventListener('input', (e) => {
+    state.background.opacity = parseInt(e.target.value);
+    document.getElementById('opacity-value').textContent = e.target.value + '%';
+    applyBackground();
+  });
+
+  // Background image upload
+  document.getElementById('bg-file-input').addEventListener('change', (e) => {
+    handleBgImageUpload(e.target.files[0]);
+  });
+
+  // Table cell clicks for editing
+  document.getElementById('table-body').addEventListener('click', (e) => {
+    const td = e.target.closest('td.cell-colored');
+    if (td) {
+      const taskId = parseInt(td.dataset.id);
+      const field = td.dataset.field;
+      showCellDropdown(td, taskId, field);
+      e.stopPropagation();
+    }
+  });
+
+  // Kanban column add buttons
+  document.getElementById('kanban-board').addEventListener('click', (e) => {
+    const addBtn = e.target.closest('.column-add') || e.target.closest('.kanban-add-item');
+    if (addBtn) {
+      openNewTaskModal(addBtn.dataset.estado);
+    }
+  });
+
+  // Close dropdowns on outside click
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#cell-dropdown') && !e.target.closest('td.cell-colored')) {
+      closeCellDropdown();
+    }
+    if (!e.target.closest('.toolbar-menu')) {
+      document.getElementById('more-dropdown').classList.remove('open');
+    }
+  });
+
+  // Close modals on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        overlay.classList.add('hidden');
+      }
+    });
+  });
+
+  // Keyboard shortcut: Escape to close modals/dropdowns
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeCellDropdown();
+      document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden'));
+      document.getElementById('more-dropdown').classList.remove('open');
+    }
+  });
+
+  // Settings panel close
+  const settingsClose = document.getElementById('settings-close');
+  if (settingsClose) {
+    settingsClose.addEventListener('click', () => {
+      document.getElementById('kanban-settings').classList.toggle('hidden');
+    });
+  }
+}
+
+// ---- INITIALIZATION ----
+function init() {
+  loadState();
+  setupEventListeners();
+  applyBackground();
+
+  if (state.currentView === 'table') renderTable();
+  else {
+    switchView(state.currentView);
+  }
+
+  // Initial render for the active view
+  if (state.currentView === 'table') renderTable();
+}
+
+document.addEventListener('DOMContentLoaded', init);
