@@ -845,11 +845,18 @@ function setupEventListeners() {
     }
   });
 
-  // Settings panel close
+  // Settings panel toggle & close
+  const widgetSettingsBtn = document.getElementById('btn-widget-settings');
+  if (widgetSettingsBtn) {
+    widgetSettingsBtn.addEventListener('click', () => {
+      document.getElementById('kanban-settings').classList.toggle('hidden');
+    });
+  }
+
   const settingsClose = document.getElementById('settings-close');
   if (settingsClose) {
     settingsClose.addEventListener('click', () => {
-      document.getElementById('kanban-settings').classList.toggle('hidden');
+      document.getElementById('kanban-settings').classList.add('hidden');
     });
   }
 }
