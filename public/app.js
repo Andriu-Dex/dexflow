@@ -1088,6 +1088,24 @@ function setupEventListeners() {
   const btnAddCol = document.getElementById('btn-add-column');
   if (btnAddCol) btnAddCol.addEventListener('click', () => openColumnModal());
   
+  const btnLogout = document.getElementById('btn-logout');
+  if (btnLogout) {
+    btnLogout.addEventListener('click', () => {
+      localStorage.removeItem('andriu-token');
+      window.location.href = 'login.html';
+    });
+  }
+
+  const btnTheme = document.getElementById('btn-theme-toggle');
+  if (btnTheme) {
+    btnTheme.addEventListener('click', () => {
+      document.body.classList.toggle('light-mode');
+      const isLight = document.body.classList.contains('light-mode');
+      localStorage.setItem('andriu-theme', isLight ? 'light' : 'dark');
+      btnTheme.innerHTML = isLight ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+    });
+  }
+
   document.getElementById('fab-add').addEventListener('click', () => openNewTaskModal());
 
   // New task modal
@@ -1338,6 +1356,19 @@ function setupEventListeners() {
 
 // ---- INITIALIZATION ----
 function init() {
+  const token = localStorage.getItem('andriu-token');
+  if (!token && !window.location.href.includes('login.html')) {
+    window.location.href = 'login.html';
+    return;
+  }
+
+  const savedTheme = localStorage.getItem('andriu-theme');
+  if (savedTheme === 'light') {
+    document.body.classList.add('light-mode');
+    const btnTheme = document.getElementById('btn-theme-toggle');
+    if (btnTheme) btnTheme.innerHTML = '<i class="fas fa-sun"></i>';
+  }
+
   loadState();
   setupEventListeners();
   applyBackground();

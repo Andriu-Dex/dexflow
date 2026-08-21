@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Andriu Works</title>
+  <link rel="icon" type="image/png" href="img/Logo.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="login.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div id="bg-layer" style="background: var(--bg-primary); opacity: 1;"></div>
+  
+  <div class="login-container">
+    <div class="login-box">
+      <div class="login-header">
+        <img src="img/Logo.png" alt="Logo" class="login-logo">
+        <h2>Andriu Dex</h2>
+        <p>Inicia sesión para continuar a tu espacio de trabajo</p>
+      </div>
+
+      <div class="login-tabs">
+        <button class="login-tab active" data-tab="login">Ingresar</button>
+        <button class="login-tab" data-tab="register">Registrarse</button>
+      </div>
+
+      <div id="tab-login" class="tab-content active">
+        <form id="form-login">
+          <div class="form-group">
+            <label>Correo Electrónico</label>
+            <input type="email" id="login-email" required placeholder="tu@correo.com">
+          </div>
+          <div class="form-group">
+            <label>Contraseña</label>
+            <input type="password" id="login-password" required placeholder="••••••••">
+          </div>
+          <div class="forgot-pass-link">
+            <a href="#" id="link-forgot">¿Olvidaste tu contraseña?</a>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%">Ingresar</button>
+        </form>
+        
+        <div class="divider">
+          <span>O ingresa con</span>
+        </div>
+
+        <div id="google-btn-wrapper" style="display:flex; justify-content:center; margin-top:16px;">
+          <!-- Google Sign-In button will be rendered here -->
+        </div>
+      </div>
+
+      <div id="tab-register" class="tab-content">
+        <form id="form-register">
+          <div class="form-group">
+            <label>Nombre Completo</label>
+            <input type="text" id="reg-name" required placeholder="Tu Nombre">
+          </div>
+          <div class="form-group">
+            <label>Correo Electrónico</label>
+            <input type="email" id="reg-email" required placeholder="tu@correo.com">
+          </div>
+          <div class="form-group">
+            <label>Contraseña</label>
+            <input type="password" id="reg-password" required placeholder="••••••••">
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%">Crear Cuenta</button>
+        </form>
+      </div>
+
+      <div id="tab-forgot" class="tab-content">
+        <h3>Recuperar Contraseña</h3>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Ingresa tu correo y te enviaremos un enlace para restablecer tu contraseña.</p>
+        <form id="form-forgot">
+          <div class="form-group">
+            <label>Correo Electrónico</label>
+            <input type="email" id="forgot-email" required placeholder="tu@correo.com">
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;margin-bottom:12px;">Enviar Instrucciones</button>
+          <button type="button" class="btn-secondary" id="btn-back-login" style="width:100%">Volver</button>
+        </form>
+      </div>
+
+      <div id="tab-reset" class="tab-content">
+        <h3>Nueva Contraseña</h3>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Ingresa tu código de recuperación y tu nueva contraseña.</p>
+        <form id="form-reset">
+          <div class="form-group">
+            <label>Código de recuperación (Token)</label>
+            <input type="text" id="reset-token" required placeholder="Token">
+          </div>
+          <div class="form-group">
+            <label>Nueva Contraseña</label>
+            <input type="password" id="reset-password" required placeholder="••••••••">
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%">Actualizar Contraseña</button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <script src="login.js"></script>
+</body>
+</html>
