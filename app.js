@@ -11,12 +11,7 @@ const MATERIAS = {
   'IA': { color: '#ff5ac4', label: 'IA' }
 };
 
-const ESTADOS = {
-  'Genericas': { color: '#e2445c', label: 'Genericas' },
-  'En espera': { color: '#fdab3d', label: 'En espera' },
-  'En Proceso': { color: '#00c875', label: 'En Proceso' },
-  'Finalizado': { color: '#579bfc', label: 'Finalizado' }
-};
+
 
 const PRIORITIES = {
   'Low': { color: '#579bfc', label: 'Low' },
@@ -68,6 +63,13 @@ const STORAGE_KEY = 'andriu-works-data';
 // ---- STATE ----
 let state = {
   tasks: [],
+  columns: [
+    { id: 'col_1', label: 'Genericas', color: '#e2445c', isDone: false },
+    { id: 'col_2', label: 'En espera', color: '#fdab3d', isDone: false },
+    { id: 'col_3', label: 'En Proceso', color: '#00c875', isDone: false },
+    { id: 'col_4', label: 'Finalizado', color: '#579bfc', isDone: true }
+  ],
+  celebrationImages: [],
   currentView: 'table',
   colorRules: [],
   colorRulesEnabled: false,
@@ -89,6 +91,16 @@ function loadState() {
     if (saved) {
       const parsed = JSON.parse(saved);
       state = { ...state, ...parsed };
+      // Migrate old states to columns if columns is empty or doesn't exist
+      if (!state.columns || state.columns.length === 0) {
+        state.columns = [
+          { id: 'col_1', label: 'Genericas', color: '#e2445c', isDone: false },
+          { id: 'col_2', label: 'En espera', color: '#fdab3d', isDone: false },
+          { id: 'col_3', label: 'En Proceso', color: '#00c875', isDone: false },
+          { id: 'col_4', label: 'Finalizado', color: '#579bfc', isDone: true }
+        ];
+      }
+      if (!state.celebrationImages) state.celebrationImages = [];
     } else {
       state.tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
     }
@@ -107,7 +119,10 @@ function formatDate(dateStr) {
 }
 
 function getMateriaColor(m) { return MATERIAS[m]?.color || '#555878'; }
-function getEstadoColor(e) { return ESTADOS[e]?.color || '#555878'; }
+function getEstadoColor(e) {
+  const col = state.columns.find(c => c.label === e);
+  return col ? col.color : '#555878';
+}
 function getPriorityColor(p) { return PRIORITIES[p]?.color || '#555878'; }
 
 // ---- TOAST NOTIFICATIONS ----
@@ -171,11 +186,9 @@ function renderTable() {
 function renderKanban() {
   const board = document.getElementById('kanban-board');
   const tasks = getFilteredTasks();
-  const estadoOrder = ['Genericas', 'En espera', 'En Proceso', 'Finalizado'];
 
-  board.innerHTML = estadoOrder.map(estado => {
-    const color = getEstadoColor(estado);
-    const columnTasks = tasks.filter(t => t.estado === estado);
+  board.innerHTML = state.columns.map(col => {
+    const columnTasks = tasks.filter(t => t.estado === col.label);
 
     const cardsHtml = columnTasks.map(task => {
       const priorityColor = getPriorityColor(task.priority);
@@ -184,9 +197,10 @@ function renderKanban() {
       const cardStyle = getConditionalCardStyle(task);
 
       const hasNotes = task.notes && task.notes.trim().length > 0;
+      const doneClass = col.isDone ? 'is-done-task' : '';
 
       return `
-        <div class="kanban-card" draggable="true" data-id="${task.id}" style="${cardStyle}">
+        <div class="kanban-card ${doneClass}" draggable="true" data-id="${task.id}" style="${cardStyle}">
           <div class="card-title">${escapeHtml(task.name)}</div>
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
           <div class="card-tags">
@@ -201,18 +215,18 @@ function renderKanban() {
     }).join('');
 
     return `
-      <div class="kanban-column" data-estado="${estado}">
-        <div class="kanban-column-header" style="background:${color};">
+      <div class="kanban-column" data-estado="${col.label}">
+        <div class="kanban-column-header" style="background:${col.color};">
           <div class="column-title">
-            <span>${estado}</span>
+            <span>${col.label} ${col.isDone ? '<i class="fas fa-check-circle" style="font-size:10px;margin-left:4px;opacity:0.8;" title="Columna de Finalización"></i>' : ''}</span>
             <span class="column-count">${columnTasks.length}</span>
           </div>
-          <button class="column-add" data-estado="${estado}" title="Agregar tarea"><i class="fas fa-plus"></i></button>
+          <button class="column-edit" data-id="${col.id}" title="Editar columna"><i class="fas fa-pen"></i></button>
         </div>
-        <div class="kanban-cards" data-estado="${estado}">
+        <div class="kanban-cards" data-estado="${col.label}">
           ${cardsHtml}
         </div>
-        <div class="kanban-add-item" data-estado="${estado}">
+        <div class="kanban-add-item" data-estado="${col.label}">
           <i class="fas fa-plus"></i> Agregar elemento
         </div>
       </div>`;
@@ -257,7 +271,7 @@ function showCellDropdown(td, taskId, field) {
     options = Object.entries(MATERIAS).map(([key, val]) => ({ key, label: val.label, color: val.color }));
     options.unshift({ key: '', label: '— Ninguna —', color: '#555878' });
   } else if (field === 'estado') {
-    options = Object.entries(ESTADOS).map(([key, val]) => ({ key, label: val.label, color: val.color }));
+    options = state.columns.map(col => ({ key: col.label, label: col.label, color: col.color }));
   } else if (field === 'priority') {
     options = Object.entries(PRIORITIES).map(([key, val]) => ({ key, label: (val.icon || '') + ' ' + val.label, color: val.color }));
   } else return;
@@ -315,6 +329,11 @@ function deleteTask(taskId) {
 function openNewTaskModal(presetEstado) {
   const modal = document.getElementById('modal-new-task');
   modal.classList.remove('hidden');
+  // Populate dynamic select for estados
+  const estadoSelect = document.getElementById('task-estado');
+  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' + 
+    state.columns.map(c => `<option value="${c.label}">${c.label}</option>`).join('');
+
   // Reset form
   document.getElementById('task-name').value = '';
   document.getElementById('task-materia').value = '';
@@ -460,6 +479,11 @@ function openEditTaskModal(taskId) {
   // Close other modals
   closeTaskDetailModal();
   closeContextMenu();
+
+  // Populate dynamic select for estados
+  const estadoSelect = document.getElementById('edit-estado');
+  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' + 
+    state.columns.map(c => `<option value="${c.label}">${c.label}</option>`).join('');
 
   document.getElementById('edit-task-id').value = taskId;
   document.getElementById('edit-name').value = task.name;
@@ -625,16 +649,19 @@ function updateRuleValueOptions() {
   valueSelect.innerHTML = '<option value="">Valor...</option>';
 
   let options = {};
-  if (column === 'materia') options = MATERIAS;
-  else if (column === 'estado') options = ESTADOS;
-  else if (column === 'priority') options = PRIORITIES;
-
-  Object.keys(options).forEach(key => {
-    const opt = document.createElement('option');
-    opt.value = key;
-    opt.textContent = key;
-    valueSelect.appendChild(opt);
-  });
+  if (column === 'materia') {
+    Object.keys(MATERIAS).forEach(key => {
+      valueSelect.innerHTML += `<option value="${key}">${key}</option>`;
+    });
+  } else if (column === 'estado') {
+    state.columns.forEach(col => {
+      valueSelect.innerHTML += `<option value="${col.label}">${col.label}</option>`;
+    });
+  } else if (column === 'priority') {
+    Object.keys(PRIORITIES).forEach(key => {
+      valueSelect.innerHTML += `<option value="${key}">${key}</option>`;
+    });
+  }
 }
 
 function addColorRule() {
@@ -854,13 +881,182 @@ function setupDragAndDrop() {
       const newEstado = zone.dataset.estado;
       const task = state.tasks.find(t => t.id === taskId);
       if (task && task.estado !== newEstado) {
+        const oldEstado = task.estado;
         task.estado = newEstado;
         saveState();
         renderKanban();
         showToast(`Movido a "${newEstado}"`, 'success');
+
+        // Celebration logic
+        const oldCol = state.columns.find(c => c.label === oldEstado);
+        const newCol = state.columns.find(c => c.label === newEstado);
+        if (newCol && newCol.isDone && (!oldCol || !oldCol.isDone)) {
+          playCelebration();
+        }
       }
     });
   });
+}
+
+// ---- CELEBRATION LOGIC ----
+function playCelebration() {
+  const container = document.getElementById('celebration-container');
+  container.innerHTML = ''; // clear
+
+  // 1. Confetti
+  const colors = ['#ff5ac4', '#00c875', '#579bfc', '#fdab3d', '#e2445c'];
+  for (let i = 0; i < 60; i++) {
+    const conf = document.createElement('div');
+    conf.className = 'confetti';
+    conf.style.left = Math.random() * 100 + 'vw';
+    conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    conf.style.animationDuration = (Math.random() * 2 + 2) + 's';
+    container.appendChild(conf);
+  }
+
+  // 2. Hologram Image (if any)
+  if (state.celebrationImages && state.celebrationImages.length > 0) {
+    const randomImg = state.celebrationImages[Math.floor(Math.random() * state.celebrationImages.length)];
+    const img = document.createElement('img');
+    img.src = randomImg;
+    img.className = 'celebration-img';
+    container.appendChild(img);
+  }
+
+  // Cleanup after animation
+  setTimeout(() => {
+    container.innerHTML = '';
+  }, 4000);
+}
+
+// ---- ANIMATION SETTINGS ----
+function renderAnimationImages() {
+  const grid = document.getElementById('anim-img-grid');
+  if (!grid) return;
+  grid.innerHTML = (state.celebrationImages || []).map((img, idx) => `
+    <div class="anim-img-item" style="background-image:url('${img}');">
+      <button class="remove-btn" data-idx="${idx}"><i class="fas fa-times"></i></button>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.remove-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const idx = parseInt(btn.dataset.idx);
+      state.celebrationImages.splice(idx, 1);
+      saveState();
+      renderAnimationImages();
+    });
+  });
+}
+
+function handleAnimationUpload(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    if (!state.celebrationImages) state.celebrationImages = [];
+    state.celebrationImages.push(e.target.result);
+    saveState();
+    renderAnimationImages();
+    showToast('Imagen de animación subida', 'success');
+  };
+  reader.readAsDataURL(file);
+}
+
+// ---- COLUMN MODAL ----
+let editingColumnId = null;
+
+function openColumnModal(colId = null) {
+  editingColumnId = colId;
+  const modal = document.getElementById('modal-edit-column');
+  const title = document.getElementById('modal-col-title');
+  const deleteBtn = document.getElementById('modal-col-delete');
+
+  document.getElementById('error-col-name').classList.remove('visible');
+  document.getElementById('col-name').classList.remove('error');
+
+  if (colId) {
+    const col = state.columns.find(c => c.id === colId);
+    if (!col) return;
+    title.innerHTML = '<i class="fas fa-edit" style="color:var(--accent);margin-right:8px;"></i>Editar Columna';
+    document.getElementById('col-name').value = col.label;
+    document.getElementById('col-color').value = col.color;
+    document.getElementById('col-is-done').checked = col.isDone;
+    deleteBtn.style.display = 'block';
+  } else {
+    title.innerHTML = '<i class="fas fa-columns" style="color:var(--accent);margin-right:8px;"></i>Nueva Columna';
+    document.getElementById('col-name').value = '';
+    document.getElementById('col-color').value = '#00c875'; // default
+    document.getElementById('col-is-done').checked = false;
+    deleteBtn.style.display = 'none';
+  }
+
+  modal.classList.remove('hidden');
+}
+
+function closeColumnModal() {
+  document.getElementById('modal-edit-column').classList.add('hidden');
+  editingColumnId = null;
+}
+
+function saveColumn() {
+  const nameInput = document.getElementById('col-name');
+  const name = nameInput.value.trim();
+  const color = document.getElementById('col-color').value;
+  const isDone = document.getElementById('col-is-done').checked;
+
+  if (!name) {
+    nameInput.classList.add('error');
+    document.getElementById('error-col-name').classList.add('visible');
+    return;
+  }
+
+  if (editingColumnId) {
+    // Edit existing
+    const col = state.columns.find(c => c.id === editingColumnId);
+    if (col) {
+      // Update tasks if name changed
+      if (col.label !== name) {
+        state.tasks.forEach(t => {
+          if (t.estado === col.label) t.estado = name;
+        });
+      }
+      col.label = name;
+      col.color = color;
+      col.isDone = isDone;
+    }
+  } else {
+    // Create new
+    state.columns.push({
+      id: 'col_' + Date.now(),
+      label: name,
+      color: color,
+      isDone: isDone
+    });
+  }
+
+  saveState();
+  closeColumnModal();
+  refreshCurrentView();
+  showToast(editingColumnId ? 'Columna actualizada' : 'Columna creada', 'success');
+}
+
+function deleteColumn() {
+  if (!editingColumnId) return;
+  const colIndex = state.columns.findIndex(c => c.id === editingColumnId);
+  if (colIndex !== -1) {
+    const col = state.columns[colIndex];
+    // Check if there are tasks in this column
+    const hasTasks = state.tasks.some(t => t.estado === col.label);
+    if (hasTasks) {
+      alert('No se puede eliminar la columna porque contiene tareas. Mueve las tareas a otra columna primero.');
+      return;
+    }
+    state.columns.splice(colIndex, 1);
+    saveState();
+    closeColumnModal();
+    refreshCurrentView();
+    showToast('Columna eliminada', 'success');
+  }
 }
 
 // ---- SEARCH ----
@@ -888,8 +1084,10 @@ function setupEventListeners() {
     tab.addEventListener('click', () => switchView(tab.dataset.view));
   });
 
-  // Add element button
-  document.getElementById('btn-add-element').addEventListener('click', () => openNewTaskModal());
+  // Top buttons
+  const btnAddCol = document.getElementById('btn-add-column');
+  if (btnAddCol) btnAddCol.addEventListener('click', () => openColumnModal());
+  
   document.getElementById('fab-add').addEventListener('click', () => openNewTaskModal());
 
   // New task modal
@@ -1032,6 +1230,27 @@ function setupEventListeners() {
     }
   });
 
+  // Kanban column edit click
+  document.getElementById('kanban-board').addEventListener('click', (e) => {
+    const editBtn = e.target.closest('.column-edit');
+    if (editBtn) {
+      e.stopPropagation();
+      openColumnModal(editBtn.dataset.id);
+    }
+  });
+
+  // Column Modal Buttons
+  document.getElementById('modal-col-close').addEventListener('click', closeColumnModal);
+  document.getElementById('modal-col-cancel').addEventListener('click', closeColumnModal);
+  document.getElementById('modal-col-save').addEventListener('click', saveColumn);
+  document.getElementById('modal-col-delete').addEventListener('click', deleteColumn);
+
+  // Animation Upload
+  const animUploadInput = document.getElementById('anim-upload-input');
+  if (animUploadInput) {
+    animUploadInput.addEventListener('change', (e) => handleAnimationUpload(e.target.files[0]));
+  }
+
   // Context menu actions
   document.getElementById('ctx-edit').addEventListener('click', () => {
     if (contextMenuTaskId) openEditTaskModal(contextMenuTaskId);
@@ -1122,14 +1341,10 @@ function init() {
   loadState();
   setupEventListeners();
   applyBackground();
+  renderAnimationImages();
 
   if (state.currentView === 'table') renderTable();
-  else {
-    switchView(state.currentView);
-  }
-
-  // Initial render for the active view
-  if (state.currentView === 'table') renderTable();
+  else switchView(state.currentView);
 }
 
 document.addEventListener('DOMContentLoaded', init);

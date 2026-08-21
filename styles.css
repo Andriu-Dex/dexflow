@@ -582,7 +582,7 @@ html, body {
   font-weight: 500;
 }
 
-.column-add {
+.column-add, .column-edit {
   width: 26px;
   height: 26px;
   display: flex;
@@ -597,7 +597,7 @@ html, body {
   transition: var(--transition-fast);
 }
 
-.column-add:hover { background: rgba(255,255,255,0.3); }
+.column-add:hover, .column-edit:hover { background: rgba(255,255,255,0.3); }
 
 .kanban-cards {
   padding: 8px;
@@ -1547,6 +1547,93 @@ tr.row-highlight td::before {
 .card-footer .comment-btn:hover { color: var(--accent); }
 
 .card-footer .comment-btn.has-notes { color: var(--success); }
+
+/* ===== DONE TASKS ===== */
+.kanban-card.is-done-task {
+  opacity: 0.55;
+  filter: grayscale(40%);
+  transition: all var(--transition-normal);
+}
+
+.kanban-card.is-done-task:hover {
+  opacity: 0.8;
+  filter: grayscale(10%);
+}
+
+/* ===== CELEBRATION ANIMATION ===== */
+#celebration-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.celebration-img {
+  max-width: 300px;
+  max-height: 300px;
+  object-fit: contain;
+  animation: popInAndFloat 3s ease-in-out forwards;
+  filter: drop-shadow(0 0 20px rgba(0, 255, 255, 0.4));
+}
+
+@keyframes popInAndFloat {
+  0% { transform: scale(0) translateY(50px); opacity: 0; }
+  15% { transform: scale(1.1) translateY(-10px); opacity: 1; }
+  30% { transform: scale(1) translateY(0); }
+  70% { transform: scale(1) translateY(-15px); opacity: 1; }
+  100% { transform: scale(0.8) translateY(-30px); opacity: 0; }
+}
+
+.confetti {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background-color: #f00;
+  animation: confettiFall 3s linear forwards;
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+
+/* Animation Settings Images */
+.anim-img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.anim-img-item {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  border: 1px solid var(--border-color);
+}
+
+.anim-img-item .remove-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: var(--danger);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 /* ===== RESPONSIVE ===== */
 @media (max-width: 900px) {
