@@ -26,19 +26,19 @@ const PRIORITIES = {
 };
 
 const DEFAULT_TASKS = [
-  { id: 1, name: 'DAS: Diapositivas y Prototipo a mano de una restaurante de reserva de almuerzos', materia: 'DAS', estado: 'Finalizado', priority: 'Low', fecha: '2026-08-17', designado: '' },
-  { id: 2, name: 'Presentación e Informe- Caso de Negocio', materia: 'Gestión De Proyectos', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-19', designado: '' },
-  { id: 3, name: 'Viernes 2pm-3pm ir a comprobar turno de hospital en el subcentro', materia: '', estado: 'Genericas', priority: 'Low', fecha: '2026-08-14', designado: '' },
-  { id: 4, name: 'Crear un blog del equipo', materia: 'DAS', estado: 'Finalizado', priority: 'High', fecha: '2026-08-17', designado: '' },
-  { id: 5, name: 'Deber-Estrategias de Busqueda', materia: 'IA', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-20', designado: '' },
-  { id: 6, name: 'Instalar Odoo, intentar usar el escriñt del repositorio de Yenthe666, instalar la version 1...', materia: 'Gestión De Calidad', estado: 'Finalizado', priority: 'High', fecha: '2026-08-18', designado: '' },
-  { id: 7, name: 'reloj pilas', materia: '', estado: 'Genericas', priority: 'Low', fecha: '', designado: '' },
-  { id: 8, name: 'Mapa conceptual del video y presentación', materia: 'Auditoria', estado: 'Finalizado', priority: 'Medium', fecha: '2026-08-19', designado: '' },
-  { id: 9, name: 'Subir los prototipos a el blog, requirimientos, planificación y prototipo', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-19', designado: '' },
-  { id: 10, name: 'Evaluación de las primeras diapositivas, 2 artículos', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '' },
-  { id: 11, name: 'APE1-Publicar en el blog', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '' },
-  { id: 12, name: 'Descargar los links', materia: 'Gestión De Calidad', estado: 'En espera', priority: 'Medium', fecha: '2026-08-21', designado: '' },
-  { id: 13, name: 'Investigación y presentación', materia: 'Auditoria', estado: 'En espera', priority: 'High', fecha: '2026-08-20', designado: '' }
+  { id: 1, name: 'DAS: Diapositivas y Prototipo a mano de una restaurante de reserva de almuerzos', materia: 'DAS', estado: 'Finalizado', priority: 'Low', fecha: '2026-08-17', designado: '', notes: '' },
+  { id: 2, name: 'Presentación e Informe- Caso de Negocio', materia: 'Gestión De Proyectos', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-19', designado: '', notes: '' },
+  { id: 3, name: 'Viernes 2pm-3pm ir a comprobar turno de hospital en el subcentro', materia: '', estado: 'Genericas', priority: 'Low', fecha: '2026-08-14', designado: '', notes: '' },
+  { id: 4, name: 'Crear un blog del equipo', materia: 'DAS', estado: 'Finalizado', priority: 'High', fecha: '2026-08-17', designado: '', notes: '' },
+  { id: 5, name: 'Deber-Estrategias de Busqueda', materia: 'IA', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-20', designado: '', notes: '' },
+  { id: 6, name: 'Instalar Odoo, intentar usar el escriñt del repositorio de Yenthe666, instalar la version 1...', materia: 'Gestión De Calidad', estado: 'Finalizado', priority: 'High', fecha: '2026-08-18', designado: '', notes: '' },
+  { id: 7, name: 'reloj pilas', materia: '', estado: 'Genericas', priority: 'Low', fecha: '', designado: '', notes: '' },
+  { id: 8, name: 'Mapa conceptual del video y presentación', materia: 'Auditoria', estado: 'Finalizado', priority: 'Medium', fecha: '2026-08-19', designado: '', notes: '' },
+  { id: 9, name: 'Subir los prototipos a el blog, requirimientos, planificación y prototipo', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-19', designado: '', notes: '' },
+  { id: 10, name: 'Evaluación de las primeras diapositivas, 2 artículos', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '', notes: '' },
+  { id: 11, name: 'APE1-Publicar en el blog', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '', notes: '' },
+  { id: 12, name: 'Descargar los links', materia: 'Gestión De Calidad', estado: 'En espera', priority: 'Medium', fecha: '2026-08-21', designado: '', notes: '' },
+  { id: 13, name: 'Investigación y presentación', materia: 'Auditoria', estado: 'En espera', priority: 'High', fecha: '2026-08-20', designado: '', notes: '' }
 ];
 
 const BG_SOLID_COLORS = [
@@ -183,6 +183,8 @@ function renderKanban() {
       const priorityIcon = PRIORITIES[task.priority]?.icon || '';
       const cardStyle = getConditionalCardStyle(task);
 
+      const hasNotes = task.notes && task.notes.trim().length > 0;
+
       return `
         <div class="kanban-card" draggable="true" data-id="${task.id}" style="${cardStyle}">
           <div class="card-title">${escapeHtml(task.name)}</div>
@@ -192,7 +194,7 @@ function renderKanban() {
             <span class="card-tag" style="color:${priorityColor};border-left-color:${priorityColor};">${priorityIcon} ${task.priority}</span>
           </div>
           <div class="card-footer">
-            <i class="far fa-comment"></i>
+            <i class="far fa-comment comment-btn ${hasNotes ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasNotes ? 'Ver/editar notas' : 'Agregar notas'}"></i>
             <i class="fas fa-paperclip"></i>
           </div>
         </div>`;
@@ -380,7 +382,8 @@ function validateAndCreateTask() {
     estado,
     priority,
     fecha,
-    designado
+    designado,
+    notes: ''
   };
 
   state.tasks.push(newTask);
@@ -391,6 +394,190 @@ function validateAndCreateTask() {
   else renderKanban();
 
   showToast('✨ Tarea creada exitosamente', 'success');
+}
+
+// ---- TASK DETAIL MODAL ----
+let currentDetailTaskId = null;
+
+function openTaskDetailModal(taskId) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  currentDetailTaskId = taskId;
+
+  const materiaColor = getMateriaColor(task.materia);
+  const estadoColor = getEstadoColor(task.estado);
+  const priorityColor = getPriorityColor(task.priority);
+  const priorityIcon = PRIORITIES[task.priority]?.icon || '';
+
+  const body = document.getElementById('detail-body');
+  body.innerHTML = `
+    <div class="detail-title">${escapeHtml(task.name)}</div>
+    <div class="detail-grid">
+      <div class="detail-row">
+        <span class="detail-label">Materia</span>
+        <span class="detail-value">
+          ${task.materia ? `<span class="detail-badge" style="background:${materiaColor};">${task.materia}</span>` : '<span style="color:var(--text-muted);">— Sin asignar —</span>'}
+        </span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Estado</span>
+        <span class="detail-value"><span class="detail-badge" style="background:${estadoColor};">${task.estado}</span></span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Prioridad</span>
+        <span class="detail-value"><span class="detail-badge" style="background:${priorityColor};">${priorityIcon} ${task.priority}</span></span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Fecha</span>
+        <span class="detail-value">${task.fecha ? `<i class="far fa-calendar" style="margin-right:4px;"></i>${formatDate(task.fecha)}` : '<span style="color:var(--text-muted);">— Sin fecha —</span>'}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Designado a</span>
+        <span class="detail-value">${task.designado ? escapeHtml(task.designado) : '<span style="color:var(--text-muted);">— Sin asignar —</span>'}</span>
+      </div>
+    </div>
+    <div class="detail-notes-section">
+      <div class="detail-notes-header"><i class="far fa-comment"></i> Notas / Detalles</div>
+      ${task.notes && task.notes.trim() ? `<div class="detail-notes-content">${escapeHtml(task.notes)}</div>` : '<p class="detail-notes-empty">No hay notas agregadas. Haz clic en el ícono de comentario para agregar.</p>'}
+    </div>`;
+
+  document.getElementById('modal-task-detail').classList.remove('hidden');
+}
+
+function closeTaskDetailModal() {
+  document.getElementById('modal-task-detail').classList.add('hidden');
+  currentDetailTaskId = null;
+}
+
+// ---- EDIT TASK MODAL ----
+let currentEditTaskId = null;
+
+function openEditTaskModal(taskId) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  currentEditTaskId = taskId;
+
+  // Close other modals
+  closeTaskDetailModal();
+  closeContextMenu();
+
+  document.getElementById('edit-task-id').value = taskId;
+  document.getElementById('edit-name').value = task.name;
+  document.getElementById('edit-materia').value = task.materia;
+  document.getElementById('edit-estado').value = task.estado;
+  document.getElementById('edit-priority').value = task.priority;
+  document.getElementById('edit-fecha').value = task.fecha;
+  document.getElementById('edit-designado').value = task.designado || '';
+
+  // Clear errors
+  document.querySelectorAll('#modal-edit-task .form-error').forEach(el => el.classList.remove('visible'));
+  document.querySelectorAll('#modal-edit-task .form-input, #modal-edit-task .form-select').forEach(el => el.classList.remove('error'));
+
+  document.getElementById('modal-edit-task').classList.remove('hidden');
+  setTimeout(() => document.getElementById('edit-name').focus(), 100);
+}
+
+function closeEditTaskModal() {
+  document.getElementById('modal-edit-task').classList.add('hidden');
+  currentEditTaskId = null;
+}
+
+function validateAndSaveEdit() {
+  // Clear errors
+  document.querySelectorAll('#modal-edit-task .form-error').forEach(el => el.classList.remove('visible'));
+  document.querySelectorAll('#modal-edit-task .form-input, #modal-edit-task .form-select').forEach(el => el.classList.remove('error'));
+
+  let isValid = true;
+  const name = document.getElementById('edit-name').value.trim();
+  const materia = document.getElementById('edit-materia').value;
+  const estado = document.getElementById('edit-estado').value;
+  const priority = document.getElementById('edit-priority').value;
+  const fecha = document.getElementById('edit-fecha').value;
+  const designado = document.getElementById('edit-designado').value.trim();
+
+  if (!name) { document.getElementById('edit-name').classList.add('error'); document.getElementById('edit-error-name').classList.add('visible'); isValid = false; }
+  if (!materia) { document.getElementById('edit-materia').classList.add('error'); document.getElementById('edit-error-materia').classList.add('visible'); isValid = false; }
+  if (!estado) { document.getElementById('edit-estado').classList.add('error'); document.getElementById('edit-error-estado').classList.add('visible'); isValid = false; }
+  if (!priority) { document.getElementById('edit-priority').classList.add('error'); document.getElementById('edit-error-priority').classList.add('visible'); isValid = false; }
+  if (!fecha) { document.getElementById('edit-fecha').classList.add('error'); document.getElementById('edit-error-fecha').classList.add('visible'); isValid = false; }
+
+  if (!isValid) return;
+
+  const task = state.tasks.find(t => t.id === currentEditTaskId);
+  if (task) {
+    task.name = name;
+    task.materia = materia;
+    task.estado = estado;
+    task.priority = priority;
+    task.fecha = fecha;
+    task.designado = designado;
+    saveState();
+    closeEditTaskModal();
+    refreshCurrentView();
+    showToast('✏️ Tarea actualizada', 'success');
+  }
+}
+
+// ---- NOTES MODAL ----
+let currentNotesTaskId = null;
+
+function openNotesModal(taskId) {
+  const task = state.tasks.find(t => t.id === taskId);
+  if (!task) return;
+  currentNotesTaskId = taskId;
+
+  // Close other modals/menus
+  closeContextMenu();
+
+  document.getElementById('notes-task-id').value = taskId;
+  document.getElementById('notes-task-name').textContent = task.name;
+  document.getElementById('notes-content').value = task.notes || '';
+
+  document.getElementById('modal-notes').classList.remove('hidden');
+  setTimeout(() => document.getElementById('notes-content').focus(), 100);
+}
+
+function closeNotesModal() {
+  document.getElementById('modal-notes').classList.add('hidden');
+  currentNotesTaskId = null;
+}
+
+function saveNotes() {
+  const task = state.tasks.find(t => t.id === currentNotesTaskId);
+  if (task) {
+    task.notes = document.getElementById('notes-content').value;
+    saveState();
+    closeNotesModal();
+    refreshCurrentView();
+    showToast('📝 Notas guardadas', 'success');
+  }
+}
+
+// ---- CONTEXT MENU (right-click) ----
+let contextMenuTaskId = null;
+
+function showContextMenu(e, taskId) {
+  e.preventDefault();
+  contextMenuTaskId = taskId;
+
+  const menu = document.getElementById('context-menu');
+  menu.classList.remove('hidden');
+
+  // Position menu at cursor, clamped to viewport
+  const menuW = 180;
+  const menuH = 140;
+  let x = e.clientX;
+  let y = e.clientY;
+  if (x + menuW > window.innerWidth) x = window.innerWidth - menuW - 8;
+  if (y + menuH > window.innerHeight) y = window.innerHeight - menuH - 8;
+
+  menu.style.top = y + 'px';
+  menu.style.left = x + 'px';
+}
+
+function closeContextMenu() {
+  document.getElementById('context-menu').classList.add('hidden');
+  contextMenuTaskId = null;
 }
 
 // ---- CONDITIONAL COLORING ----
@@ -809,21 +996,89 @@ function setupEventListeners() {
     }
   });
 
-  // Kanban column add buttons
+  // Kanban board click delegation
   document.getElementById('kanban-board').addEventListener('click', (e) => {
+    // Comment/notes icon click
+    const commentBtn = e.target.closest('.comment-btn');
+    if (commentBtn) {
+      e.stopPropagation();
+      const taskId = parseInt(commentBtn.dataset.id);
+      openNotesModal(taskId);
+      return;
+    }
+
+    // Column add buttons
     const addBtn = e.target.closest('.column-add') || e.target.closest('.kanban-add-item');
     if (addBtn) {
       openNewTaskModal(addBtn.dataset.estado);
+      return;
+    }
+
+    // Card click → open detail modal (but not if clicking footer icons)
+    const card = e.target.closest('.kanban-card');
+    if (card && !e.target.closest('.card-footer')) {
+      const taskId = parseInt(card.dataset.id);
+      openTaskDetailModal(taskId);
+      return;
     }
   });
 
-  // Close dropdowns on outside click
+  // Kanban card right-click → context menu
+  document.getElementById('kanban-board').addEventListener('contextmenu', (e) => {
+    const card = e.target.closest('.kanban-card');
+    if (card) {
+      const taskId = parseInt(card.dataset.id);
+      showContextMenu(e, taskId);
+    }
+  });
+
+  // Context menu actions
+  document.getElementById('ctx-edit').addEventListener('click', () => {
+    if (contextMenuTaskId) openEditTaskModal(contextMenuTaskId);
+    closeContextMenu();
+  });
+  document.getElementById('ctx-notes').addEventListener('click', () => {
+    if (contextMenuTaskId) openNotesModal(contextMenuTaskId);
+    closeContextMenu();
+  });
+  document.getElementById('ctx-delete').addEventListener('click', () => {
+    if (contextMenuTaskId) deleteTask(contextMenuTaskId);
+    closeContextMenu();
+  });
+
+  // Task detail modal buttons
+  document.getElementById('modal-detail-close').addEventListener('click', closeTaskDetailModal);
+  document.getElementById('detail-btn-close').addEventListener('click', closeTaskDetailModal);
+  document.getElementById('detail-btn-edit').addEventListener('click', () => {
+    if (currentDetailTaskId) openEditTaskModal(currentDetailTaskId);
+  });
+  document.getElementById('detail-btn-delete').addEventListener('click', () => {
+    if (currentDetailTaskId) {
+      deleteTask(currentDetailTaskId);
+      closeTaskDetailModal();
+    }
+  });
+
+  // Edit task modal buttons
+  document.getElementById('modal-edit-close').addEventListener('click', closeEditTaskModal);
+  document.getElementById('modal-edit-cancel').addEventListener('click', closeEditTaskModal);
+  document.getElementById('modal-edit-save').addEventListener('click', validateAndSaveEdit);
+
+  // Notes modal buttons
+  document.getElementById('modal-notes-close').addEventListener('click', closeNotesModal);
+  document.getElementById('modal-notes-cancel').addEventListener('click', closeNotesModal);
+  document.getElementById('modal-notes-save').addEventListener('click', saveNotes);
+
+  // Close dropdowns and context menu on outside click
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#cell-dropdown') && !e.target.closest('td.cell-colored')) {
       closeCellDropdown();
     }
     if (!e.target.closest('.toolbar-menu')) {
       document.getElementById('more-dropdown').classList.remove('open');
+    }
+    if (!e.target.closest('#context-menu')) {
+      closeContextMenu();
     }
   });
 
@@ -836,10 +1091,11 @@ function setupEventListeners() {
     });
   });
 
-  // Keyboard shortcut: Escape to close modals/dropdowns
+  // Keyboard shortcut: Escape to close modals/dropdowns/context menu
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeCellDropdown();
+      closeContextMenu();
       document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden'));
       document.getElementById('more-dropdown').classList.remove('open');
     }
