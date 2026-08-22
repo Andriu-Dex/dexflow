@@ -3,3 +3,4 @@ node_modules/
 server/uploads/*
 !server/uploads/.gitkeep
 .DS_Store
+scripts

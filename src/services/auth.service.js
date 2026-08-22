@@ -2,11 +2,55 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
-const config = require('../config/env');
+const pool = require('../config/database');
 const userRepository = require('../repositories/users.repository');
 const { UnauthorizedError, ConflictError, ValidationError, NotFoundError } = require('../errors/AppError');
 
 const googleClient = new OAuth2Client(config.google.clientId);
+
+// Plantilla por defecto 
+async function seedDefaults(userId) {
+  try {
+    // Seed default columns
+    await pool.query(`
+      INSERT INTO columns (user_id, name, color, is_done, position_order) VALUES 
+      ($1, 'Generic tasks', '#e2445c', false, 0),
+      ($1, 'Waiting tasks', '#fdab3d', false, 1),
+      ($1, 'In progress tasks', '#00c875', false, 2),
+      ($1, 'Done tasks', '#579bfc', true, 3)
+      ON CONFLICT (user_id, name) DO NOTHING
+    `, [userId]);
+
+    // Seed default subjects
+    await pool.query(`
+      INSERT INTO subjects (user_id, name, color) VALUES 
+      ($1, 'Subject 1', '#579bfc'),
+      ($1, 'Subject 2', '#00c875'),
+      ($1, 'Subject 3', '#fdab3d'),
+      ($1, 'Subject 4', '#a25ddc'),
+      ($1, 'Subject 5', '#ff5ac4')
+      ON CONFLICT (user_id, name) DO NOTHING
+    `, [userId]);
+
+    // Seed default priorities
+    await pool.query(`
+      INSERT INTO priorities (user_id, name, color, icon, level) VALUES 
+      ($1, 'Low', '#579bfc', '', 1),
+      ($1, 'Medium', '#fdab3d', '', 2),
+      ($1, 'High', '#ff642e', '', 3),
+      ($1, 'Critical', '#e2445c', '⚠', 4)
+      ON CONFLICT (user_id, name) DO NOTHING
+    `, [userId]);
+
+    // Seed default user settings
+    await pool.query(`
+      INSERT INTO user_settings (user_id) VALUES ($1)
+      ON CONFLICT (user_id) DO NOTHING
+    `, [userId]);
+  } catch (err) {
+    console.error('Error seeding default user data:', err);
+  }
+}
 
 function generateToken(user) {
   return jwt.sign(
@@ -40,13 +84,15 @@ async function register({ name, email, password }) {
     password_hash: passwordHash
   });
 
+  await seedDefaults(user.id);
+
   const token = generateToken(user);
   return { user: toPublicUser(user), token };
 }
 
 async function login({ email, password }) {
   const user = await userRepository.findByEmail(email);
-  
+
   if (!user || !user.password_hash) {
     // Si no tiene password_hash es porque se registró con Google exclusively
     throw new UnauthorizedError('Credenciales incorrectas o la cuenta requiere Google Sign-In.');
@@ -67,7 +113,7 @@ async function googleLogin({ idToken }) {
       idToken,
       audience: config.google.clientId
     });
-    
+
     const payload = ticket.getPayload();
     const { email, name, sub: googleId, picture: avatarUrl } = payload;
 
@@ -82,6 +128,7 @@ async function googleLogin({ idToken }) {
         google_id: googleId,
         avatar_url: avatarUrl
       });
+      await seedDefaults(user.id);
     }
 
     const token = generateToken(user);
@@ -94,10 +141,10 @@ async function googleLogin({ idToken }) {
 
 async function forgotPassword({ email }) {
   const user = await userRepository.findByEmail(email);
-  
+
   // No revelar si existe o no por seguridad, pero si no existe terminamos sin hacer nada
   if (!user) return;
-  
+
   // Evitar recuperación para usuarios que solo usan Google
   if (!user.password_hash) {
     // Si queremos informar, lanzamos error, de lo contrario silencio
@@ -112,15 +159,15 @@ async function forgotPassword({ email }) {
 
   // In a real app, send an email here using a mail adapter
   console.log(`[SIMULATED EMAIL] Password reset token for ${email}: ${resetToken}`);
-  
+
   return resetToken; // Usually not returned to client, returned here for dev/testing
 }
 
 async function resetPassword({ token, newPassword }) {
   const resetTokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  
+
   const user = await userRepository.findByResetTokenHash(resetTokenHash);
-  
+
   if (!user || !user.reset_token_expires || new Date() > user.reset_token_expires) {
     throw new UnauthorizedError('El token es inválido o ha expirado.');
   }
@@ -135,7 +182,7 @@ async function logout(token) {
   try {
     const decoded = jwt.verify(token, config.jwt.secret);
     const expiresAt = new Date(decoded.exp * 1000);
-    
+
     // Add to blacklist
     await userRepository.revokeToken(token, expiresAt);
   } catch (err) {
