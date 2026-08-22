@@ -1,0 +1,35 @@
+const { z } = require('zod');
+
+const taskSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(1, 'El nombre de la tarea es obligatorio').max(255),
+    notes: z.string().optional(),
+    due_date: z.string().optional().nullable(),
+    assignee: z.string().max(100).optional(),
+    column_id: z.number().int().positive('La columna es obligatoria'),
+    subject_id: z.number().int().positive().optional().nullable(),
+    priority_id: z.number().int().positive().optional().nullable(),
+    position_order: z.number().int().optional()
+  })
+});
+
+const reorderTaskSchema = z.object({
+  body: z.object({
+    column_id: z.number().int().positive(),
+    position_order: z.number().int()
+  })
+});
+
+const subtaskSchema = z.object({
+  body: z.object({
+    title: z.string().trim().min(1, 'El título es obligatorio').max(255),
+    is_completed: z.boolean().optional(),
+    position_order: z.number().int().optional()
+  })
+});
+
+module.exports = {
+  taskSchema,
+  reorderTaskSchema,
+  subtaskSchema
+};

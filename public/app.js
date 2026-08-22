@@ -85,28 +85,59 @@ function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
 }
 
-function loadState() {
+async function loadState() {
   try {
+    // Show a small loading indicator if possible, or just wait
+    console.log("Cargando datos desde la API...");
+    
+    // Fetch all catalogs and tasks concurrently
+    const [tasksRes, columnsRes, subjectsRes, prioritiesRes] = await Promise.all([
+      window.api.getTasks(),
+      window.api.getColumns(),
+      window.api.get('/catalogs/subjects'),
+      window.api.get('/catalogs/priorities')
+    ]);
+
+    // Update global mappings if needed (or just use them directly)
+    state.columns = columnsRes.map(c => ({
+      id: c.id, 
+      label: c.name, 
+      color: c.color, 
+      isDone: c.is_done 
+    }));
+    
+    state.subjects = subjectsRes;
+    state.priorities = prioritiesRes;
+    
+    // We could overwrite the constants, but let's keep it simple
+    // Map backend tasks to frontend structure
+    state.tasks = tasksRes.map(t => ({
+      id: t.id,
+      name: t.name,
+      notes: t.notes || '',
+      materia: t.subject_name || '',
+      estado: t.column_name || '',
+      priority: t.priority_name || '',
+      fecha: t.due_date ? t.due_date.split('T')[0] : '',
+      designado: t.assignee || ''
+    }));
+
+    // If there is any celebration image state in local, keep it for now
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      state = { ...state, ...parsed };
-      // Migrate old states to columns if columns is empty or doesn't exist
-      if (!state.columns || state.columns.length === 0) {
-        state.columns = [
-          { id: 'col_1', label: 'Genericas', color: '#e2445c', isDone: false },
-          { id: 'col_2', label: 'En espera', color: '#fdab3d', isDone: false },
-          { id: 'col_3', label: 'En Proceso', color: '#00c875', isDone: false },
-          { id: 'col_4', label: 'Finalizado', color: '#579bfc', isDone: true }
-        ];
-      }
-      if (!state.celebrationImages) state.celebrationImages = [];
+      state.celebrationImages = parsed.celebrationImages || [];
+      state.background = parsed.background || { type: 'default', value: null, opacity: 85, customImage: null };
+      state.colorRules = parsed.colorRules || [];
+      state.colorRulesEnabled = parsed.colorRulesEnabled || false;
+      state.currentView = parsed.currentView || 'table';
     } else {
-      state.tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+      state.celebrationImages = [];
     }
+
   } catch (e) {
-    console.error('Error loading state:', e);
-    state.tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+    console.error('Error loading state from API:', e);
+    showToast('Error de conexión al cargar datos', 'error');
   }
 }
 
@@ -118,12 +149,18 @@ function formatDate(dateStr) {
   return `${months[d.getMonth()]} ${d.getDate()}`;
 }
 
-function getMateriaColor(m) { return MATERIAS[m]?.color || '#555878'; }
+function getMateriaColor(m) { 
+  const subj = state.subjects?.find(s => s.name === m);
+  return subj ? subj.color : '#555878'; 
+}
 function getEstadoColor(e) {
   const col = state.columns.find(c => c.label === e);
   return col ? col.color : '#555878';
 }
-function getPriorityColor(p) { return PRIORITIES[p]?.color || '#555878'; }
+function getPriorityColor(p) { 
+  const prio = state.priorities?.find(pr => pr.name === p);
+  return prio ? prio.color : '#555878'; 
+}
 
 // ---- TOAST NOTIFICATIONS ----
 function showToast(message, type = 'info') {
@@ -148,7 +185,8 @@ function renderTable() {
     const materiaColor = getMateriaColor(task.materia);
     const estadoColor = getEstadoColor(task.estado);
     const priorityColor = getPriorityColor(task.priority);
-    const priorityIcon = PRIORITIES[task.priority]?.icon || '';
+    const prio = state.priorities?.find(p => p.name === task.priority);
+    const priorityIcon = prio ? prio.icon : '';
     const rowStyle = getConditionalRowStyle(task);
 
     return `
@@ -193,7 +231,8 @@ function renderKanban() {
     const cardsHtml = columnTasks.map(task => {
       const priorityColor = getPriorityColor(task.priority);
       const materiaColor = getMateriaColor(task.materia);
-      const priorityIcon = PRIORITIES[task.priority]?.icon || '';
+      const prio = state.priorities?.find(p => p.name === task.priority);
+      const priorityIcon = prio ? prio.icon : '';
       const cardStyle = getConditionalCardStyle(task);
 
       const hasNotes = task.notes && task.notes.trim().length > 0;
@@ -268,12 +307,12 @@ function showCellDropdown(td, taskId, field) {
 
   let options;
   if (field === 'materia') {
-    options = Object.entries(MATERIAS).map(([key, val]) => ({ key, label: val.label, color: val.color }));
+    options = (state.subjects || []).map(s => ({ key: s.name, label: s.name, color: s.color }));
     options.unshift({ key: '', label: '— Ninguna —', color: '#555878' });
   } else if (field === 'estado') {
     options = state.columns.map(col => ({ key: col.label, label: col.label, color: col.color }));
   } else if (field === 'priority') {
-    options = Object.entries(PRIORITIES).map(([key, val]) => ({ key, label: (val.icon || '') + ' ' + val.label, color: val.color }));
+    options = (state.priorities || []).map(p => ({ key: p.name, label: (p.icon || '') + ' ' + p.name, color: p.color }));
   } else return;
 
   const dropdown = document.getElementById('cell-dropdown');
@@ -306,23 +345,52 @@ function closeCellDropdown() {
   dropdown.innerHTML = '';
 }
 
-function updateTask(taskId, field, value) {
-  const task = state.tasks.find(t => t.id === taskId);
-  if (task) {
-    task[field] = value;
-    saveState();
+async function updateTask(taskId, field, value) {
+  try {
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) return;
+
+    let payload = { name: task.name, column_id: state.columns.find(c => c.label === task.estado)?.id || state.columns[0].id };
+
+    if (field === 'estado') {
+      payload.column_id = state.columns.find(c => c.label === value)?.id || payload.column_id;
+    } else if (field === 'materia') {
+      const subj = state.subjects?.find(s => s.name === value);
+      if (subj) payload.subject_id = subj.id;
+    } else if (field === 'priority') {
+      const prio = state.priorities?.find(p => p.name === value);
+      if (prio) payload.priority_id = prio.id;
+    } else if (field === 'name') {
+      payload.name = value;
+    } else if (field === 'fecha') {
+      payload.due_date = value;
+    } else if (field === 'notes') {
+      payload.notes = value;
+    }
+
+    await window.api.updateTask(taskId, payload);
+    await loadState();
+
     if (state.currentView === 'table') renderTable();
     else renderKanban();
     showToast('Tarea actualizada', 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('Error al actualizar tarea', 'error');
   }
 }
 
-function deleteTask(taskId) {
-  state.tasks = state.tasks.filter(t => t.id !== taskId);
-  saveState();
-  if (state.currentView === 'table') renderTable();
-  else renderKanban();
-  showToast('Tarea eliminada', 'info');
+async function deleteTask(taskId) {
+  try {
+    await window.api.deleteTask(taskId);
+    await loadState();
+    if (state.currentView === 'table') renderTable();
+    else renderKanban();
+    showToast('Tarea eliminada', 'info');
+  } catch (err) {
+    console.error(err);
+    showToast('Error al eliminar tarea', 'error');
+  }
 }
 
 // ---- NEW TASK MODAL ----
@@ -355,7 +423,7 @@ function clearFormErrors() {
   document.querySelectorAll('.form-input, .form-select').forEach(el => el.classList.remove('error'));
 }
 
-function validateAndCreateTask() {
+async function validateAndCreateTask() {
   clearFormErrors();
   let isValid = true;
 
@@ -371,48 +439,44 @@ function validateAndCreateTask() {
     document.getElementById('error-name').classList.add('visible');
     isValid = false;
   }
-  if (!materia) {
-    document.getElementById('task-materia').classList.add('error');
-    document.getElementById('error-materia').classList.add('visible');
-    isValid = false;
-  }
   if (!estado) {
     document.getElementById('task-estado').classList.add('error');
     document.getElementById('error-estado').classList.add('visible');
     isValid = false;
   }
-  if (!priority) {
-    document.getElementById('task-priority').classList.add('error');
-    document.getElementById('error-priority').classList.add('visible');
-    isValid = false;
-  }
-  if (!fecha) {
-    document.getElementById('task-fecha').classList.add('error');
-    document.getElementById('error-fecha').classList.add('visible');
-    isValid = false;
-  }
+  // Other validations could be added
 
   if (!isValid) return;
 
-  const newTask = {
-    id: state.nextId++,
-    name,
-    materia,
-    estado,
-    priority,
-    fecha,
-    designado,
-    notes: ''
-  };
+  try {
+    const col = state.columns.find(c => c.label === estado);
+    const subj = state.subjects?.find(s => s.name === materia);
+    const prio = state.priorities?.find(p => p.name === priority);
 
-  state.tasks.push(newTask);
-  saveState();
-  closeNewTaskModal();
+    const payload = {
+      name,
+      column_id: col ? col.id : state.columns[0].id,
+      notes: ''
+    };
+    if (subj) payload.subject_id = subj.id;
+    if (prio) payload.priority_id = prio.id;
+    if (fecha) payload.due_date = fecha;
+    if (designado) payload.assignee = designado;
 
-  if (state.currentView === 'table') renderTable();
-  else renderKanban();
+    const newTask = await window.api.createTask(payload);
+    
+    // Refresh fully from server or manually insert
+    await loadState();
 
-  showToast('✨ Tarea creada exitosamente', 'success');
+    closeNewTaskModal();
+    if (state.currentView === 'table') renderTable();
+    else renderKanban();
+
+    showToast('✨ Tarea creada exitosamente', 'success');
+  } catch (error) {
+    console.error(error);
+    showToast('Error al crear tarea', 'error');
+  }
 }
 
 // ---- TASK DETAIL MODAL ----
@@ -506,7 +570,7 @@ function closeEditTaskModal() {
   currentEditTaskId = null;
 }
 
-function validateAndSaveEdit() {
+async function validateAndSaveEdit() {
   // Clear errors
   document.querySelectorAll('#modal-edit-task .form-error').forEach(el => el.classList.remove('visible'));
   document.querySelectorAll('#modal-edit-task .form-input, #modal-edit-task .form-select').forEach(el => el.classList.remove('error'));
@@ -520,25 +584,33 @@ function validateAndSaveEdit() {
   const designado = document.getElementById('edit-designado').value.trim();
 
   if (!name) { document.getElementById('edit-name').classList.add('error'); document.getElementById('edit-error-name').classList.add('visible'); isValid = false; }
-  if (!materia) { document.getElementById('edit-materia').classList.add('error'); document.getElementById('edit-error-materia').classList.add('visible'); isValid = false; }
   if (!estado) { document.getElementById('edit-estado').classList.add('error'); document.getElementById('edit-error-estado').classList.add('visible'); isValid = false; }
-  if (!priority) { document.getElementById('edit-priority').classList.add('error'); document.getElementById('edit-error-priority').classList.add('visible'); isValid = false; }
-  if (!fecha) { document.getElementById('edit-fecha').classList.add('error'); document.getElementById('edit-error-fecha').classList.add('visible'); isValid = false; }
-
+  
   if (!isValid) return;
 
-  const task = state.tasks.find(t => t.id === currentEditTaskId);
-  if (task) {
-    task.name = name;
-    task.materia = materia;
-    task.estado = estado;
-    task.priority = priority;
-    task.fecha = fecha;
-    task.designado = designado;
-    saveState();
+  try {
+    const col = state.columns.find(c => c.label === estado);
+    const subj = state.subjects?.find(s => s.name === materia);
+    const prio = state.priorities?.find(p => p.name === priority);
+
+    const payload = {
+      name,
+      column_id: col ? col.id : state.columns[0].id
+    };
+    if (subj) payload.subject_id = subj.id;
+    if (prio) payload.priority_id = prio.id;
+    if (fecha) payload.due_date = fecha;
+    if (designado) payload.assignee = designado;
+
+    await window.api.updateTask(currentEditTaskId, payload);
+    await loadState();
+
     closeEditTaskModal();
     refreshCurrentView();
     showToast('✏️ Tarea actualizada', 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('Error al actualizar la tarea', 'error');
   }
 }
 
@@ -566,14 +638,18 @@ function closeNotesModal() {
   currentNotesTaskId = null;
 }
 
-function saveNotes() {
-  const task = state.tasks.find(t => t.id === currentNotesTaskId);
-  if (task) {
-    task.notes = document.getElementById('notes-content').value;
-    saveState();
+async function saveNotes() {
+  try {
+    const task = state.tasks.find(t => t.id === currentNotesTaskId);
+    if (!task) return;
+    
+    const notesContent = document.getElementById('notes-content').value;
+    // We already have updateTask which we can use
+    await updateTask(currentNotesTaskId, 'notes', notesContent);
     closeNotesModal();
-    refreshCurrentView();
-    showToast('📝 Notas guardadas', 'success');
+  } catch (err) {
+    console.error(err);
+    showToast('Error al guardar notas', 'error');
   }
 }
 
@@ -874,18 +950,18 @@ function setupDragAndDrop() {
       }
     });
 
-    zone.addEventListener('drop', (e) => {
+    zone.addEventListener('drop', async (e) => {
       e.preventDefault();
       zone.classList.remove('drag-over');
       const taskId = parseInt(e.dataTransfer.getData('text/plain'));
       const newEstado = zone.dataset.estado;
       const task = state.tasks.find(t => t.id === taskId);
+      
       if (task && task.estado !== newEstado) {
         const oldEstado = task.estado;
-        task.estado = newEstado;
-        saveState();
-        renderKanban();
-        showToast(`Movido a "${newEstado}"`, 'success');
+        
+        // Optimistic UI update could go here, but let's just let updateTask do it
+        await updateTask(taskId, 'estado', newEstado);
 
         // Celebration logic
         const oldCol = state.columns.find(c => c.label === oldEstado);
@@ -998,7 +1074,7 @@ function closeColumnModal() {
   editingColumnId = null;
 }
 
-function saveColumn() {
+async function saveColumn() {
   const nameInput = document.getElementById('col-name');
   const name = nameInput.value.trim();
   const color = document.getElementById('col-color').value;
@@ -1010,52 +1086,41 @@ function saveColumn() {
     return;
   }
 
-  if (editingColumnId) {
-    // Edit existing
-    const col = state.columns.find(c => c.id === editingColumnId);
-    if (col) {
-      // Update tasks if name changed
-      if (col.label !== name) {
-        state.tasks.forEach(t => {
-          if (t.estado === col.label) t.estado = name;
-        });
-      }
-      col.label = name;
-      col.color = color;
-      col.isDone = isDone;
+  try {
+    const payload = { name, color, is_done: isDone };
+    if (editingColumnId) {
+      // Edit existing
+      await window.api.updateColumn(editingColumnId, payload);
+    } else {
+      // Create new
+      await window.api.createColumn(payload);
     }
-  } else {
-    // Create new
-    state.columns.push({
-      id: 'col_' + Date.now(),
-      label: name,
-      color: color,
-      isDone: isDone
-    });
-  }
 
-  saveState();
-  closeColumnModal();
-  refreshCurrentView();
-  showToast(editingColumnId ? 'Columna actualizada' : 'Columna creada', 'success');
+    await loadState();
+    closeColumnModal();
+    refreshCurrentView();
+    showToast(editingColumnId ? 'Columna actualizada' : 'Columna creada', 'success');
+  } catch (error) {
+    console.error(error);
+    showToast('Error al guardar columna', 'error');
+  }
 }
 
-function deleteColumn() {
+async function deleteColumn() {
   if (!editingColumnId) return;
-  const colIndex = state.columns.findIndex(c => c.id === editingColumnId);
-  if (colIndex !== -1) {
-    const col = state.columns[colIndex];
-    // Check if there are tasks in this column
-    const hasTasks = state.tasks.some(t => t.estado === col.label);
-    if (hasTasks) {
-      alert('No se puede eliminar la columna porque contiene tareas. Mueve las tareas a otra columna primero.');
-      return;
-    }
-    state.columns.splice(colIndex, 1);
-    saveState();
+  try {
+    await window.api.deleteColumn(editingColumnId);
+    await loadState();
     closeColumnModal();
     refreshCurrentView();
     showToast('Columna eliminada', 'success');
+  } catch (err) {
+    console.error(err);
+    if (err.message.includes('restrict') || err.message.includes('contiene')) {
+      alert('No se puede eliminar la columna porque contiene tareas. Mueve las tareas a otra columna primero.');
+    } else {
+      showToast('Error al eliminar columna', 'error');
+    }
   }
 }
 
@@ -1355,7 +1420,7 @@ function setupEventListeners() {
 }
 
 // ---- INITIALIZATION ----
-function init() {
+async function init() {
   const token = localStorage.getItem('andriu-token');
   if (!token && !window.location.href.includes('login.html')) {
     window.location.href = 'login.html';
@@ -1369,7 +1434,7 @@ function init() {
     if (btnTheme) btnTheme.innerHTML = '<i class="fas fa-sun"></i>';
   }
 
-  loadState();
+  await loadState();
   setupEventListeners();
   applyBackground();
   renderAnimationImages();

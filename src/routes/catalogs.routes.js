@@ -1,0 +1,56 @@
+const { Router } = require('express');
+const catalogsController = require('../controllers/catalogs.controller');
+const authenticate = require('../middlewares/authenticate.middleware');
+const validate = require('../middlewares/validate.middleware');
+const schemas = require('../validators/catalog.schemas');
+
+const router = Router();
+
+// All catalog routes require authentication
+router.use(authenticate);
+
+// Subjects
+router.get('/subjects', catalogsController.getAllSubjects);
+
+router.post(
+  '/subjects', 
+  validate(schemas.subjectSchema), 
+  catalogsController.createSubject
+);
+
+router.put(
+  '/subjects/:id', 
+  validate(schemas.idParamSchema),
+  validate(schemas.subjectSchema),
+  catalogsController.updateSubject
+);
+
+router.delete(
+  '/subjects/:id', 
+  validate(schemas.idParamSchema),
+  catalogsController.deleteSubject
+);
+
+// Priorities
+router.get('/priorities', catalogsController.getAllPriorities);
+
+router.post(
+  '/priorities', 
+  validate(schemas.prioritySchema), 
+  catalogsController.createPriority
+);
+
+router.put(
+  '/priorities/:id', 
+  validate(schemas.idParamSchema),
+  validate(schemas.prioritySchema),
+  catalogsController.updatePriority
+);
+
+router.delete(
+  '/priorities/:id', 
+  validate(schemas.idParamSchema),
+  catalogsController.deletePriority
+);
+
+module.exports = router;

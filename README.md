@@ -1,59 +1,80 @@
-# Andriu Works - Plataforma de Gestión de Proyectos
+# Andriu Works
 
-Andriu Works es una plataforma de gestión de trabajos y proyectos inspirada en Monday.com, construida con Vanilla JavaScript, HTML y CSS en el frontend, y un robusto backend en Node.js, Express y PostgreSQL.
+Andriu Works es una plataforma de gestión de tareas académicas y proyectos diseñada con una arquitectura serverless moderna y una interfaz responsiva, dinámica y personalizable.
 
-## Características 🚀
+## 🚀 Arquitectura
 
-- **Tablero Kanban Dinámico:** Arrastra y suelta tarjetas entre columnas, o reordena las columnas mismas.
-- **Autenticación Completa:** Inicio de sesión con correo/contraseña, recuperación de contraseña y soporte para **Google Sign-In**.
-- **Múltiples Vistas:** Vista Kanban para control ágil y Vista Tabla para una gestión estructurada.
-- **Catálogos 100% Dinámicos (3FN):** Las columnas, materias y prioridades son completamente personalizables, gestionadas desde un modal centralizado.
-- **Modo Claro / Oscuro:** Cambia el tema con un solo clic en la barra superior.
-- **Celebraciones Animadas:** Al finalizar una tarea (moviéndola a una columna de Finalización), se desata una animación de confeti configurable con hologramas o GIFs de tu elección.
-- **Personalización de Entorno:** Configura el nivel de opacidad, y sube imágenes o selecciona degradados para el fondo de tu espacio de trabajo.
+El proyecto está diseñado para funcionar en un entorno **Serverless** y está optimizado para despliegues gratuitos o de bajo costo:
+- **Frontend:** Vanilla JS, HTML y CSS interactivo (Monolito SPA).
+- **Backend:** Node.js (Vercel Serverless Functions) con Express.
+- **Base de Datos:** PostgreSQL alojado en **Neon**.
+- **Imágenes y Multimedia:** Cloudinary (carga directa desde el cliente mediante firmas seguras).
+- **Rate Limiting / Sesiones:** Upstash Redis.
 
-## Arquitectura y Stack 🛠️
+## 📦 Estructura del Proyecto
 
-- **Frontend:** Vanilla JS, CSS (Grid/Flexbox), HTML5. Sin frameworks pesados para máxima velocidad.
-- **Backend:** Node.js, Express.js.
-- **Base de Datos:** PostgreSQL (Modelo relacional en Tercera Forma Normal - 3FN).
-- **Seguridad:** JWT (JSON Web Tokens), contraseñas encriptadas con `bcryptjs`.
-- **Almacenamiento de Archivos:** Las imágenes subidas utilizan `multer` y se guardan físicamente en el servidor (`server/uploads/`) para mantener la base de datos ligera y rápida.
+```
+andriu-works/
+├── public/                 # Archivos estáticos servidos (Frontend)
+│   ├── index.html          # Interfaz principal
+│   ├── app.js              # Lógica de la interfaz UI
+│   ├── api.js              # Cliente de conexión con el backend
+│   └── styles/             # Estilos CSS
+├── src/                    # Lógica del Backend
+│   ├── config/             # Configuración (BD, Redis, Cloudinary)
+│   ├── controllers/        # Controladores (HTTP handlers)
+│   ├── errors/             # Manejo centralizado de errores
+│   ├── integrations/       # Adaptadores de terceros (Cloudinary)
+│   ├── middlewares/        # Middlewares de Express (Autenticación)
+│   ├── repositories/       # Capa de acceso a datos (PostgreSQL)
+│   ├── routes/             # Rutas API
+│   ├── services/           # Reglas de negocio
+│   └── validators/         # Esquemas de validación Zod
+├── .env                    # Variables de entorno
+├── dev.js                  # Servidor de desarrollo local
+└── vercel.json             # Configuración de despliegue para Vercel
+```
 
-## Requisitos Previos
+## 🛠️ Configuración Local
 
-- Node.js (v18+)
-- PostgreSQL (v13+)
-
-## Instalación y Ejecución 💻
-
-### 1. Base de Datos
-1. Asegúrate de tener PostgreSQL ejecutándose (por ejemplo, en `localhost:5432`).
-2. Configura tu cadena de conexión en el archivo `.env` en la raíz del proyecto:
-   ```env
-   DATABASE_URL=postgresql://usuario:contraseña@localhost:5432/academicevents
-   JWT_SECRET=tu_secreto_seguro_jwt
-   GOOGLE_CLIENT_ID=tu_cliente_id_de_google
-   ```
-3. La base de datos será creada y poblada mediante scripts.
-
-### 2. Iniciar el Servidor (Backend)
-1. Abre una terminal y dirígete a la carpeta `server/`:
+1. **Instalar Dependencias:**
    ```bash
-   cd server
    npm install
    ```
-2. Inicia el servidor de desarrollo:
+
+2. **Variables de Entorno (`.env`):**
+   Asegúrate de configurar las siguientes variables:
+   ```env
+   DATABASE_URL=postgresql://user:pass@host/dbname
+   JWT_SECRET=tu_secreto_seguro
+   CLOUDINARY_CLOUD_NAME=tu_cloud_name
+   CLOUDINARY_API_KEY=tu_api_key
+   CLOUDINARY_API_SECRET=tu_api_secret
+   UPSTASH_REDIS_REST_URL=opcional
+   UPSTASH_REDIS_REST_TOKEN=opcional
+   ```
+
+3. **Ejecutar el Esquema de BD:**
+   Corre el archivo `src/schema.sql` en tu base de datos Neon PostgreSQL.
+
+4. **Levantar el Servidor de Desarrollo:**
    ```bash
    npm run dev
-   # o
-   npx nodemon server.js
    ```
-3. El backend correrá por defecto en `http://localhost:3000`.
+   La aplicación estará disponible en `http://localhost:3000`.
 
-### 3. Frontend
-Abre el archivo `login.html` directamente en tu navegador o levántalo con un servidor estático (como Live Server de VSCode). Al iniciar sesión, serás redirigido a tu entorno de trabajo privado (`index.html`).
+## 🔒 Seguridad
+- **JWT Stateless**: Las sesiones se manejan mediante JWT (con una tabla de revocación en BD para el Logout).
+- **Inyección SQL**: El acceso a la base de datos se realiza parametrizado mediante la librería `pg`.
+- **Validación Estricta**: Todas las peticiones son validadas por `Zod` antes de llegar a los controladores.
+- **Carga de Archivos**: Los archivos se suben directamente a Cloudinary tras recibir una firma criptográfica (SHA) desde el backend.
+
+## 🚀 Despliegue (Vercel)
+El proyecto incluye un archivo `vercel.json` configurado como monorepo.
+Al desplegar en Vercel, asegúrate de:
+1. Configurar Vercel para que sirva la carpeta `/public` como directorio principal de salida (Output Directory).
+2. Configurar las variables de entorno en el panel de Vercel.
+3. Los Serverless Functions se construirán automáticamente a partir de `/src/app.js`.
 
 ---
-
-*Desarrollado con arquitectura limpia, principios SOLID y optimizado para una experiencia de usuario (UX) excepcional.*
+*Hecho con dedicación para la mejor organización académica.*

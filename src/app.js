@@ -14,9 +14,20 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
 });
 
-// Import and use routes (to be implemented)
-// const authRoutes = require('./routes/auth.routes');
-// app.use('/api/auth', authRoutes);
+// Import and use routes
+const authRoutes = require('./routes/auth.routes');
+const cronRoutes = require('./routes/cron.routes');
+const catalogsRoutes = require('./routes/catalogs.routes');
+const columnsRoutes = require('./routes/columns.routes');
+const tasksRoutes = require('./routes/tasks.routes');
+const imagesRoutes = require('./routes/images.routes');
+
+app.use('/api/auth', authRoutes);
+app.use('/api/cron', cronRoutes);
+app.use('/api/catalogs', catalogsRoutes);
+app.use('/api/columns', columnsRoutes);
+app.use('/api/tasks', tasksRoutes);
+app.use('/api/images', imagesRoutes);
 
 // Centralized error handler
 app.use(errorHandler);

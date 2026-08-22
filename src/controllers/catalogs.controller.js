@@ -1,0 +1,86 @@
+const catalogsService = require('../services/catalogs.service');
+
+// Subjects
+async function getAllSubjects(req, res, next) {
+  try {
+    const subjects = await catalogsService.getAllSubjects(req.user.id);
+    res.status(200).json({ data: subjects });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createSubject(req, res, next) {
+  try {
+    const subject = await catalogsService.createSubject(req.user.id, req.body);
+    res.status(201).json({ data: subject });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateSubject(req, res, next) {
+  try {
+    const subject = await catalogsService.updateSubject(req.user.id, req.params.id, req.body);
+    res.status(200).json({ data: subject });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function deleteSubject(req, res, next) {
+  try {
+    await catalogsService.deleteSubject(req.user.id, req.params.id);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Priorities
+async function getAllPriorities(req, res, next) {
+  try {
+    const priorities = await catalogsService.getAllPriorities(req.user.id);
+    res.status(200).json({ data: priorities });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createPriority(req, res, next) {
+  try {
+    const priority = await catalogsService.createPriority(req.user.id, req.body);
+    res.status(201).json({ data: priority });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updatePriority(req, res, next) {
+  try {
+    const priority = await catalogsService.updatePriority(req.user.id, req.params.id, req.body);
+    res.status(200).json({ data: priority });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function deletePriority(req, res, next) {
+  try {
+    await catalogsService.deletePriority(req.user.id, req.params.id);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = {
+  getAllSubjects,
+  createSubject,
+  updateSubject,
+  deleteSubject,
+  getAllPriorities,
+  createPriority,
+  updatePriority,
+  deletePriority
+};

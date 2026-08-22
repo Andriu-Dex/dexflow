@@ -26,9 +26,14 @@ class ApiClient {
         return;
       }
       
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'API Error');
-      return data;
+      const json = await res.json();
+      
+      if (!res.ok) {
+        const errorMsg = json.error?.message || json.error || 'API Error';
+        throw new Error(errorMsg);
+      }
+      
+      return json.data !== undefined ? json.data : json;
     } catch (err) {
       console.error('API Request failed:', err);
       throw err;
@@ -57,3 +62,46 @@ class ApiClient {
 }
 
 window.api = ApiClient;
+
+  // Cloudinary Direct Upload
+  static async uploadImageToCloudinary(file, taskId) {
+    // 1. Get signature from our backend
+    const signatureRes = await this.get('/images/signature');
+    const { signature, timestamp, folder, apiKey, cloudName } = signatureRes;
+
+    // 2. Upload directly to Cloudinary
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('api_key', apiKey);
+    formData.append('timestamp', timestamp);
+    formData.append('signature', signature);
+    formData.append('folder', folder);
+
+    const cloudinaryUrl = \https://api.cloudinary.com/v1_1/\/auto/upload\;
+    const uploadRes = await fetch(cloudinaryUrl, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!uploadRes.ok) {
+      throw new Error('Failed to upload image to Cloudinary');
+    }
+
+    const cloudData = await uploadRes.json();
+
+    // 3. Save metadata to our backend
+    const metaData = {
+      task_id: taskId,
+      asset_id: cloudData.asset_id,
+      public_id: cloudData.public_id,
+      original_filename: cloudData.original_filename,
+      secure_url: cloudData.secure_url,
+      resource_type: cloudData.resource_type,
+      format: cloudData.format,
+      version: cloudData.version,
+      signature: cloudData.signature
+    };
+
+    return this.post('/images', metaData);
+  }
+
