@@ -629,7 +629,7 @@ html, body {
   font-weight: 500;
 }
 
-.column-add, .column-edit {
+.column-add, .column-edit, .column-delete {
   width: 26px;
   height: 26px;
   display: flex;
@@ -640,11 +640,17 @@ html, body {
   border-radius: var(--radius-xs);
   color: white;
   cursor: pointer;
-  font-size: 14px;
-  transition: var(--transition-fast);
+  transition: all 0.2s;
 }
 
-.column-add:hover, .column-edit:hover { background: rgba(255,255,255,0.3); }
+.column-add:hover, .column-edit:hover, .column-delete:hover {
+  background: rgba(255,255,255,0.3);
+}
+
+.column-actions {
+  display: flex;
+  gap: 4px;
+}
 
 .kanban-cards {
   padding: 8px;

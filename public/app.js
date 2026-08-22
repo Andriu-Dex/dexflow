@@ -267,7 +267,10 @@ function renderKanban() {
             <span>${col.label} ${col.isDone ? '<i class="fas fa-check-circle" style="font-size:10px;margin-left:4px;opacity:0.8;" title="Columna de Finalización"></i>' : ''}</span>
             <span class="column-count">${columnTasks.length}</span>
           </div>
-          <button class="column-edit" data-id="${col.id}" title="Editar columna"><i class="fas fa-pen"></i></button>
+          <div class="column-actions">
+            <button class="column-edit" data-id="${col.id}" title="Editar columna"><i class="fas fa-pen"></i></button>
+            <button class="column-delete" data-id="${col.id}" title="Eliminar columna"><i class="fas fa-trash-alt"></i></button>
+          </div>
         </div>
         <div class="kanban-cards" data-estado="${col.label}">
           ${cardsHtml}
@@ -1453,7 +1456,46 @@ function setupEventListeners() {
     const editBtn = e.target.closest('.column-edit');
     if (editBtn) {
       e.stopPropagation();
-      openColumnModal(editBtn.dataset.id);
+      openColumnModal(parseInt(editBtn.dataset.id));
+    }
+  });
+
+  // Kanban column delete click
+  document.getElementById('kanban-board').addEventListener('click', async (e) => {
+    const deleteBtn = e.target.closest('.column-delete');
+    if (deleteBtn) {
+      e.stopPropagation();
+      const colId = parseInt(deleteBtn.dataset.id);
+      const col = state.columns.find(c => c.id === colId);
+      if (!col) return;
+      
+      const columnTasks = state.tasks.filter(t => t.estado === col.label);
+      if (columnTasks.length > 0) {
+        if (!confirm(`La columna "${col.label}" contiene ${columnTasks.length} tareas. ¿Estás seguro de eliminar la columna y TODAS sus tareas?`)) {
+          return;
+        }
+        try {
+          for (const task of columnTasks) {
+            await window.api.deleteTask(task.id);
+          }
+        } catch (err) {
+          showToast('Error al eliminar las tareas de la columna', 'error');
+          return;
+        }
+      } else {
+        if (!confirm(`¿Estás seguro de eliminar la columna "${col.label}"?`)) {
+          return;
+        }
+      }
+      
+      try {
+        await window.api.deleteColumn(colId);
+        await loadState();
+        refreshCurrentView();
+        showToast('Columna eliminada', 'success');
+      } catch (err) {
+        showToast('Error al eliminar la columna', 'error');
+      }
     }
   });
 
