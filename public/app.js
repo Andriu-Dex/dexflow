@@ -1170,14 +1170,57 @@ function playCelebration() {
 }
 
 // ---- ANIMATION SETTINGS ----
+let showingAllImages = false;
+
 function renderAnimationImages() {
   const grid = document.getElementById('anim-img-grid');
   if (!grid) return;
-  grid.innerHTML = (state.celebrationImages || []).map((img, idx) => `
+  
+  const images = state.celebrationImages || [];
+  const limit = 6;
+  const hasMore = images.length > limit;
+  const visibleImages = showingAllImages ? images : images.slice(0, limit);
+  
+  let html = visibleImages.map((img, idx) => `
     <div class="anim-img-item" style="background-image:url('${img}');">
       <button class="remove-btn" data-idx="${idx}"><i class="fas fa-times"></i></button>
     </div>
   `).join('');
+
+  if (hasMore) {
+    if (showingAllImages) {
+      html += `
+        <div class="anim-img-item toggle-more-btn" style="background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s;">
+          <div style="text-align: center; color: var(--text-secondary);">
+            <i class="fas fa-chevron-up" style="font-size: 20px; margin-bottom: 5px;"></i><br>
+            <span style="font-size: 12px; font-weight: 500;">Ver menos</span>
+          </div>
+        </div>
+      `;
+    } else {
+      const remaining = images.length - limit;
+      html += `
+        <div class="anim-img-item toggle-more-btn" style="background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s;">
+          <div style="text-align: center; color: var(--text-secondary);">
+            <i class="fas fa-plus" style="font-size: 20px; margin-bottom: 5px;"></i><br>
+            <span style="font-size: 12px; font-weight: 500;">+${remaining} más</span>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  grid.innerHTML = html;
+  
+  const toggleBtn = grid.querySelector('.toggle-more-btn');
+  if (toggleBtn) {
+    toggleBtn.addEventListener('mouseover', () => toggleBtn.style.background = 'rgba(255,255,255,0.1)');
+    toggleBtn.addEventListener('mouseout', () => toggleBtn.style.background = 'rgba(255,255,255,0.05)');
+    toggleBtn.addEventListener('click', () => {
+      showingAllImages = !showingAllImages;
+      renderAnimationImages();
+    });
+  }
 
   grid.querySelectorAll('.remove-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
