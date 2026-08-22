@@ -512,6 +512,24 @@
     </div>
   </div>
 
+  <!-- ===== MODAL: CONFIRMACIÓN GENERAL ===== -->
+  <div id="modal-confirm" class="modal-overlay hidden">
+    <div class="modal" style="max-width: 400px; text-align: center;">
+      <div class="modal-header">
+        <h2 style="font-size: 18px; margin: 0 auto; color: var(--text-danger, #e2445c);">
+          <i class="fas fa-exclamation-triangle"></i> Confirmar Acción
+        </h2>
+      </div>
+      <div class="modal-body" style="padding: 24px 20px;">
+        <p id="modal-confirm-message" style="margin: 0; font-size: 15px; color: var(--text-primary);"></p>
+      </div>
+      <div class="modal-footer" style="justify-content: center; gap: 16px;">
+        <button class="btn btn-ghost" id="modal-confirm-cancel">Cancelar</button>
+        <button class="btn" style="background: var(--text-danger, #e2445c); color: white;" id="modal-confirm-yes">Sí, estoy seguro</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast container -->
   <div class="toast-container" id="toast-container"></div>
 

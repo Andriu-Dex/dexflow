@@ -183,6 +183,32 @@ function showToast(message, type = 'info') {
   }, 2500);
 }
 
+// ---- CUSTOM CONFIRM MODAL ----
+function showConfirmModal(message) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('modal-confirm');
+    const msgEl = document.getElementById('modal-confirm-message');
+    const btnCancel = document.getElementById('modal-confirm-cancel');
+    const btnYes = document.getElementById('modal-confirm-yes');
+    
+    msgEl.textContent = message;
+    modal.classList.remove('hidden');
+    
+    // Clean up event listeners after response
+    const cleanup = () => {
+      modal.classList.add('hidden');
+      btnCancel.removeEventListener('click', onCancel);
+      btnYes.removeEventListener('click', onYes);
+    };
+    
+    const onCancel = () => { cleanup(); resolve(false); };
+    const onYes = () => { cleanup(); resolve(true); };
+    
+    btnCancel.addEventListener('click', onCancel);
+    btnYes.addEventListener('click', onYes);
+  });
+}
+
 // ---- RENDER TABLE ----
 function renderTable() {
   const tbody = document.getElementById('table-body');
@@ -1471,9 +1497,8 @@ function setupEventListeners() {
       
       const columnTasks = state.tasks.filter(t => t.estado === col.label);
       if (columnTasks.length > 0) {
-        if (!confirm(`La columna "${col.label}" contiene ${columnTasks.length} tareas. ¿Estás seguro de eliminar la columna y TODAS sus tareas?`)) {
-          return;
-        }
+        const confirmed = await showConfirmModal(`La columna "${col.label}" contiene ${columnTasks.length} tareas. ¿Estás seguro de eliminar la columna y TODAS sus tareas?`);
+        if (!confirmed) return;
         try {
           for (const task of columnTasks) {
             await window.api.deleteTask(task.id);
@@ -1483,9 +1508,8 @@ function setupEventListeners() {
           return;
         }
       } else {
-        if (!confirm(`¿Estás seguro de eliminar la columna "${col.label}"?`)) {
-          return;
-        }
+        const confirmed = await showConfirmModal(`¿Estás seguro de eliminar la columna "${col.label}"?`);
+        if (!confirmed) return;
       }
       
       try {
