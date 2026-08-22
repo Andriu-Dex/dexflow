@@ -1187,39 +1187,45 @@ function renderAnimationImages() {
     </div>
   `).join('');
 
-  if (hasMore) {
-    if (showingAllImages) {
-      html += `
-        <div class="anim-img-item toggle-more-btn" style="background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s;">
-          <div style="text-align: center; color: var(--text-secondary);">
-            <i class="fas fa-chevron-up" style="font-size: 20px; margin-bottom: 5px;"></i><br>
-            <span style="font-size: 12px; font-weight: 500;">Ver menos</span>
-          </div>
-        </div>
-      `;
-    } else {
-      const remaining = images.length - limit;
-      html += `
-        <div class="anim-img-item toggle-more-btn" style="background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s;">
-          <div style="text-align: center; color: var(--text-secondary);">
-            <i class="fas fa-plus" style="font-size: 20px; margin-bottom: 5px;"></i><br>
-            <span style="font-size: 12px; font-weight: 500;">+${remaining} más</span>
-          </div>
-        </div>
-      `;
-    }
-  }
-
   grid.innerHTML = html;
   
-  const toggleBtn = grid.querySelector('.toggle-more-btn');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('mouseover', () => toggleBtn.style.background = 'rgba(255,255,255,0.1)');
-    toggleBtn.addEventListener('mouseout', () => toggleBtn.style.background = 'rgba(255,255,255,0.05)');
-    toggleBtn.addEventListener('click', () => {
-      showingAllImages = !showingAllImages;
-      renderAnimationImages();
-    });
+  // Appply max-height and scroll if expanded
+  if (showingAllImages) {
+    grid.style.maxHeight = '280px';
+    grid.style.overflowY = 'auto';
+    grid.style.paddingRight = '4px'; // para el scrollbar
+  } else {
+    grid.style.maxHeight = 'none';
+    grid.style.overflowY = 'visible';
+    grid.style.paddingRight = '0';
+  }
+
+  const toggleContainer = document.getElementById('anim-img-toggle-container');
+  if (toggleContainer) {
+    if (hasMore) {
+      if (showingAllImages) {
+        toggleContainer.innerHTML = `
+          <button class="btn btn-ghost toggle-more-btn" style="width: 100%; font-size: 13px;">
+            <i class="fas fa-chevron-up"></i> Ver menos
+          </button>
+        `;
+      } else {
+        const remaining = images.length - limit;
+        toggleContainer.innerHTML = `
+          <button class="btn btn-ghost toggle-more-btn" style="width: 100%; font-size: 13px;">
+            <i class="fas fa-plus"></i> Mostrar ${remaining} imágenes más
+          </button>
+        `;
+      }
+      
+      const toggleBtn = toggleContainer.querySelector('.toggle-more-btn');
+      toggleBtn.addEventListener('click', () => {
+        showingAllImages = !showingAllImages;
+        renderAnimationImages();
+      });
+    } else {
+      toggleContainer.innerHTML = '';
+    }
   }
 
   grid.querySelectorAll('.remove-btn').forEach(btn => {
