@@ -4,5 +4,3 @@ server/uploads/*
 !server/uploads/.gitkeep
 .DS_Store
 scripts
-plan.md
-AGENTS.md
