@@ -287,7 +287,7 @@ function renderKanban() {
     }).join('');
 
     return `
-      <div class="kanban-column" data-estado="${col.label}">
+      <div class="kanban-column" data-estado="${col.label}" data-id="${col.id}" draggable="true">
         <div class="kanban-column-header" style="background:${col.color};">
           <div class="column-title">
             <span>${col.label} ${col.isDone ? '<i class="fas fa-check-circle" style="font-size:10px;margin-left:4px;opacity:0.8;" title="Columna de Finalización"></i>' : ''}</span>
@@ -967,6 +967,7 @@ function resetBackground() {
 
 // ---- DRAG AND DROP ----
 function setupDragAndDrop() {
+  // ---- CARD DRAG AND DROP ----
   const cards = document.querySelectorAll('.kanban-card');
   const dropZones = document.querySelectorAll('.kanban-cards');
 
@@ -985,19 +986,20 @@ function setupDragAndDrop() {
 
   dropZones.forEach(zone => {
     zone.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer.types.includes('text/plain')) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       zone.classList.add('drag-over');
     });
 
     zone.addEventListener('dragleave', (e) => {
-      // Only remove if actually leaving the zone
       if (!zone.contains(e.relatedTarget)) {
         zone.classList.remove('drag-over');
       }
     });
 
     zone.addEventListener('drop', async (e) => {
+      if (!e.dataTransfer.types.includes('text/plain')) return;
       e.preventDefault();
       zone.classList.remove('drag-over');
       const taskId = parseInt(e.dataTransfer.getData('text/plain'));
@@ -1006,11 +1008,8 @@ function setupDragAndDrop() {
 
       if (task && task.estado !== newEstado) {
         const oldEstado = task.estado;
-
-        // Optimistic UI update could go here, but let's just let updateTask do it
         await updateTask(taskId, 'estado', newEstado);
 
-        // Celebration logic
         const oldCol = state.columns.find(c => c.label === oldEstado);
         const newCol = state.columns.find(c => c.label === newEstado);
         if (newCol && newCol.isDone && (!oldCol || !oldCol.isDone)) {
@@ -1019,7 +1018,72 @@ function setupDragAndDrop() {
       }
     });
   });
+
+  // ---- COLUMN DRAG AND DROP ----
+  const columns = document.querySelectorAll('.kanban-column');
+  const board = document.getElementById('kanban-board');
+
+  columns.forEach(col => {
+    col.addEventListener('dragstart', (e) => {
+      if (!e.target.classList.contains('kanban-column')) return;
+      e.dataTransfer.setData('text/column-id', col.dataset.id);
+      e.dataTransfer.effectAllowed = 'move';
+      
+      // Añadimos la clase en un setTimeout para que el "fantasma" que sigue al mouse se vea sólido y normal, 
+      // mientras que el hueco original se vea como un placeholder punteado.
+      setTimeout(() => {
+        col.classList.add('dragging-col');
+        col.style.opacity = ''; // quitamos el estilo inline para usar la clase CSS
+      }, 0);
+    });
+
+    col.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer.types.includes('text/column-id')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      
+      const draggingCol = document.querySelector('.dragging-col');
+      if (draggingCol && draggingCol !== col) {
+        const rect = col.getBoundingClientRect();
+        const next = (e.clientX - rect.left) > (rect.width / 2);
+        if (next) {
+          col.parentNode.insertBefore(draggingCol, col.nextSibling);
+        } else {
+          col.parentNode.insertBefore(draggingCol, col);
+        }
+      }
+    });
+
+    col.addEventListener('dragend', async (e) => {
+      if (!e.target.classList.contains('kanban-column')) return;
+      col.classList.remove('dragging-col');
+      col.style.opacity = '1';
+      
+      const newOrderIds = Array.from(board.querySelectorAll('.kanban-column')).map(c => parseInt(c.dataset.id));
+      
+      // Update local state positions
+      state.columns.forEach(c => {
+        c.position_order = newOrderIds.indexOf(c.id);
+      });
+      state.columns.sort((a, b) => a.position_order - b.position_order);
+      
+      // Call backend for the dragged column
+      const colId = parseInt(col.dataset.id);
+      const newPos = newOrderIds.indexOf(colId);
+      
+      try {
+        await window.api.reorderColumn(colId, newPos);
+        saveState();
+      } catch (err) {
+        console.error(err);
+        showToast('Error al reordenar la columna', 'error');
+        await loadState();
+        renderKanban();
+      }
+    });
+  });
 }
+
 
 const CELEBRATION_EFFECTS = {
   bounce: 'effect-bounce',

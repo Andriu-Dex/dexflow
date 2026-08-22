@@ -58,6 +58,7 @@ class ApiClient {
   static async getColumns() { return this.get('/columns'); }
   static async createColumn(data) { return this.post('/columns', data); }
   static async updateColumn(id, data) { return this.put(`/columns/${id}`, data); }
+  static async reorderColumn(id, positionOrder) { return this.request(`/columns/${id}/reorder`, 'PATCH', { position_order: positionOrder }); }
   static async deleteColumn(id) { return this.delete(`/columns/${id}`); }
 
   static async getCatalogs() { return this.get('/catalogs'); }
