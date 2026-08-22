@@ -1622,16 +1622,66 @@ tr.row-highlight td::before {
   max-width: 300px;
   max-height: 300px;
   object-fit: contain;
-  animation: popInAndFloat 3s ease-in-out forwards;
   filter: drop-shadow(0 0 20px rgba(0, 255, 255, 0.4));
+  position: absolute; /* Using absolute inside fixed container */
 }
 
-@keyframes popInAndFloat {
+/* Base effect modifier classes */
+.celebration-img.effect-bounce {
+  animation: celebrationBounce 3s ease-in-out forwards;
+}
+
+.celebration-img.effect-fall {
+  animation: celebrationFall 2s ease-out forwards;
+}
+
+.celebration-img.effect-spin {
+  animation: celebrationSpin 2s ease-out forwards;
+  transform-origin: center center;
+}
+
+.celebration-img.effect-slide {
+  animation: celebrationSlide 2s ease-out forwards;
+}
+
+/* Keyframes */
+@keyframes celebrationBounce {
   0% { transform: scale(0) translateY(50px); opacity: 0; }
   15% { transform: scale(1.1) translateY(-10px); opacity: 1; }
   30% { transform: scale(1) translateY(0); }
   70% { transform: scale(1) translateY(-15px); opacity: 1; }
   100% { transform: scale(0.8) translateY(-30px); opacity: 0; }
+}
+
+@keyframes celebrationFall {
+  0% { transform: translateY(-100vh); opacity: 0; }
+  15% { transform: translateY(0); opacity: 1; }
+  30% { transform: translateY(-20px); }
+  45% { transform: translateY(0); }
+  70% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(50px); opacity: 0; }
+}
+
+@keyframes celebrationSpin {
+  0% { transform: scale(0) rotate(-720deg); opacity: 0; }
+  30% { transform: scale(1) rotate(0deg); opacity: 1; }
+  70% { transform: scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0.8) rotate(180deg); opacity: 0; }
+}
+
+@keyframes celebrationSlide {
+  0% { transform: translateX(-100vw); opacity: 0; }
+  25% { transform: translateX(20px); opacity: 1; }
+  35% { transform: translateX(0); opacity: 1; }
+  70% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(100vw); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebration-img {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 .confetti {

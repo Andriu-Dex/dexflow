@@ -127,12 +127,14 @@ async function loadState() {
     if (saved) {
       const parsed = JSON.parse(saved);
       state.celebrationImages = parsed.celebrationImages || [];
+      state.celebrationEffect = parsed.celebrationEffect || 'bounce';
       state.background = parsed.background || { type: 'default', value: null, opacity: 85, customImage: null };
       state.colorRules = parsed.colorRules || [];
       state.colorRulesEnabled = parsed.colorRulesEnabled || false;
       state.currentView = parsed.currentView || 'table';
     } else {
       state.celebrationImages = [];
+      state.celebrationEffect = 'bounce';
     }
 
   } catch (e) {
@@ -985,6 +987,13 @@ function setupDragAndDrop() {
   });
 }
 
+const CELEBRATION_EFFECTS = {
+  bounce: 'effect-bounce',
+  fall: 'effect-fall',
+  spin: 'effect-spin',
+  slide: 'effect-slide'
+};
+
 // ---- CELEBRATION LOGIC ----
 function playCelebration() {
   const container = document.getElementById('celebration-container');
@@ -1006,7 +1015,14 @@ function playCelebration() {
     const randomImg = state.celebrationImages[Math.floor(Math.random() * state.celebrationImages.length)];
     const img = document.createElement('img');
     img.src = randomImg;
-    img.className = 'celebration-img';
+    
+    const effect = CELEBRATION_EFFECTS[state.celebrationEffect] ? state.celebrationEffect : 'bounce';
+    img.classList.add('celebration-img', CELEBRATION_EFFECTS[effect]);
+    
+    // Position randomly using left/top to avoid transform conflicts
+    img.style.left = (Math.random() * 60 + 20) + 'vw';
+    img.style.top = (Math.random() * 50 + 20) + 'vh';
+    
     container.appendChild(img);
   }
 
@@ -1034,6 +1050,11 @@ function renderAnimationImages() {
       renderAnimationImages();
     });
   });
+
+  const effectSelect = document.getElementById('celebration-effect-select');
+  if (effectSelect) {
+    effectSelect.value = CELEBRATION_EFFECTS[state.celebrationEffect] ? state.celebrationEffect : 'bounce';
+  }
 }
 
 async function handleAnimationUpload(fileList) {
@@ -1395,6 +1416,15 @@ function setupEventListeners() {
   const animFolderInput = document.getElementById('anim-folder-input');
   if (animFolderInput) {
     animFolderInput.addEventListener('change', (e) => handleAnimationUpload(e.target.files));
+  }
+
+  const effectSelect = document.getElementById('celebration-effect-select');
+  if (effectSelect) {
+    effectSelect.addEventListener('change', (e) => {
+      const value = e.target.value;
+      state.celebrationEffect = CELEBRATION_EFFECTS[value] ? value : 'bounce';
+      saveState();
+    });
   }
 
   // Context menu actions
