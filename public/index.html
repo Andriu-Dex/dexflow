@@ -138,10 +138,16 @@
           <div class="settings-group">
             <label>Animaciones de Finalización <span class="info-icon"><i class="fas fa-magic"></i></span></label>
             <p style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Sube imágenes o GIFs (hologramas, etc.) que aparecerán al mover tareas a una columna de finalización.</p>
-            <label class="bg-upload-btn" style="width:100%;text-align:center;justify-content:center;">
-              <i class="fas fa-upload"></i> Subir Animación
-              <input type="file" accept="image/*" id="anim-upload-input" style="display:none;">
-            </label>
+            <div style="display: flex; gap: 8px;">
+              <label class="bg-upload-btn" style="flex: 1; text-align:center; justify-content:center; padding: 6px 12px; font-size: 13px;">
+                <i class="fas fa-images"></i> Imágenes
+                <input type="file" accept="image/*" multiple id="anim-upload-input" style="display:none;">
+              </label>
+              <label class="bg-upload-btn" style="flex: 1; text-align:center; justify-content:center; padding: 6px 12px; font-size: 13px;">
+                <i class="fas fa-folder-open"></i> Carpeta
+                <input type="file" accept="image/*" webkitdirectory multiple id="anim-folder-input" style="display:none;">
+              </label>
+            </div>
             <div class="anim-img-grid" id="anim-img-grid">
               <!-- Rendered by JS -->
             </div>

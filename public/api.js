@@ -61,7 +61,7 @@ class ApiClient {
   static async deleteCatalogItem(id, type) { return this.delete(`/catalogs/${id}?type=${type}`); }
 
   // Cloudinary Direct Upload
-  static async uploadImageToCloudinary(file, taskId) {
+  static async uploadImageToCloudinary(file, taskId = null) {
     // 1. Get signature from our backend
     const signatureRes = await this.get('/images/signature');
     const { signature, timestamp, folder, apiKey, cloudName } = signatureRes;
@@ -86,7 +86,15 @@ class ApiClient {
 
     const cloudData = await uploadRes.json();
 
-    // 3. Save metadata to our backend
+    // If no taskId is provided (e.g., animations/backgrounds), just return the URL
+    if (!taskId) {
+      return {
+        url: cloudData.secure_url,
+        publicId: cloudData.public_id
+      };
+    }
+
+    // 3. Save metadata to our backend (for task images)
     const metaData = {
       task_id: taskId,
       asset_id: cloudData.asset_id,

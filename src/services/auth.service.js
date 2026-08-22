@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
+const config = require('../config/env');
 const pool = require('../config/database');
 const userRepository = require('../repositories/users.repository');
 const { UnauthorizedError, ConflictError, ValidationError, NotFoundError } = require('../errors/AppError');

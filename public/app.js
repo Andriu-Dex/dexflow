@@ -868,21 +868,32 @@ function renderBgImagePreview() {
   }
 }
 
-function handleBgImageUpload(file) {
+async function handleBgImageUpload(file) {
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function (e) {
+
+  const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+  if (file.size > MAX_IMAGE_SIZE) {
+    showToast('La imagen excede el límite de 10MB.', 'error');
+    return;
+  }
+
+  showToast('Subiendo fondo...', 'info');
+
+  try {
+    const result = await window.api.uploadImageToCloudinary(file);
     state.background.type = 'image';
-    state.background.customImage = e.target.result;
-    state.background.value = e.target.result;
+    state.background.customImage = result.url;
+    state.background.value = result.url;
     renderBgImagePreview();
     renderBgColors();
     renderBgGradients();
     applyBackground();
     saveState();
     showToast('Imagen de fondo aplicada', 'success');
-  };
-  reader.readAsDataURL(file);
+  } catch (error) {
+    console.error('Error uploading background:', error);
+    showToast('Error al subir el fondo', 'error');
+  }
 }
 
 function applyBackground() {
@@ -1025,17 +1036,65 @@ function renderAnimationImages() {
   });
 }
 
-function handleAnimationUpload(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    if (!state.celebrationImages) state.celebrationImages = [];
-    state.celebrationImages.push(e.target.result);
+async function handleAnimationUpload(fileList) {
+  if (!fileList || fileList.length === 0) return;
+
+  const files = Array.from(fileList);
+  const imageFiles = files.filter(file => file.type && file.type.startsWith('image/'));
+
+  if (imageFiles.length === 0) {
+    showToast('No se encontraron imágenes válidas.', 'error');
+    return;
+  }
+
+  const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
+  const validImageFiles = imageFiles.filter(file => file.size <= MAX_IMAGE_SIZE);
+
+  if (validImageFiles.length < imageFiles.length) {
+    showToast(`Se omitieron ${imageFiles.length - validImageFiles.length} imágenes por exceder 10MB.`, 'warning');
+  }
+
+  if (validImageFiles.length === 0) return;
+
+  if (!state.celebrationImages) state.celebrationImages = [];
+
+  const CONCURRENCY = 4;
+  let completed = 0;
+  const total = validImageFiles.length;
+  let successCount = 0;
+  let failCount = 0;
+
+  showToast(`Subiendo imágenes... 0/${total}`, 'info');
+
+  for (let i = 0; i < validImageFiles.length; i += CONCURRENCY) {
+    const batch = validImageFiles.slice(i, i + CONCURRENCY);
+
+    const results = await Promise.allSettled(
+      batch.map(file => window.api.uploadImageToCloudinary(file))
+    );
+
+    for (const result of results) {
+      completed++;
+      if (result.status === 'fulfilled') {
+        state.celebrationImages.push(result.value.url);
+        successCount++;
+      } else {
+        console.error('Error al subir imagen:', result.reason);
+        failCount++;
+      }
+      showToast(`Subiendo imágenes... ${completed}/${total}`, 'info');
+    }
+
+    // Save and render after each batch to show partial progress
     saveState();
     renderAnimationImages();
-    showToast('Imagen de animación subida', 'success');
-  };
-  reader.readAsDataURL(file);
+  }
+
+  if (failCount === 0) {
+    showToast(`${successCount} imágenes subidas correctamente.`, 'success');
+  } else {
+    showToast(`${successCount} subidas, ${failCount} fallidas.`, 'warning');
+  }
 }
 
 // ---- COLUMN MODAL ----
@@ -1117,7 +1176,7 @@ async function deleteColumn() {
   } catch (err) {
     console.error(err);
     if (err.message.includes('restrict') || err.message.includes('contiene')) {
-      alert('No se puede eliminar la columna porque contiene tareas. Mueve las tareas a otra columna primero.');
+      showToast('No se puede eliminar la columna porque contiene tareas. Mueve las tareas a otra columna primero.', 'error');
     } else {
       showToast('Error al eliminar columna', 'error');
     }
@@ -1331,7 +1390,11 @@ function setupEventListeners() {
   // Animation Upload
   const animUploadInput = document.getElementById('anim-upload-input');
   if (animUploadInput) {
-    animUploadInput.addEventListener('change', (e) => handleAnimationUpload(e.target.files[0]));
+    animUploadInput.addEventListener('change', (e) => handleAnimationUpload(e.target.files));
+  }
+  const animFolderInput = document.getElementById('anim-folder-input');
+  if (animFolderInput) {
+    animFolderInput.addEventListener('change', (e) => handleAnimationUpload(e.target.files));
   }
 
   // Context menu actions
