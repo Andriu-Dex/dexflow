@@ -1628,58 +1628,59 @@ tr.row-highlight td::before {
 
 /* Base effect modifier classes */
 .celebration-img.effect-bounce {
-  animation: celebrationBounce 3s ease-in-out forwards;
+  animation: celebrationBounce var(--celebration-duration, 1.5s) cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
 .celebration-img.effect-fall {
-  animation: celebrationFall 2s ease-out forwards;
+  animation: celebrationFall var(--celebration-duration, 1.5s) cubic-bezier(0.215, 0.61, 0.355, 1) forwards;
 }
 
 .celebration-img.effect-spin {
-  animation: celebrationSpin 2s ease-out forwards;
+  animation: celebrationSpin var(--celebration-duration, 1.5s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
   transform-origin: center center;
 }
 
 .celebration-img.effect-slide {
-  animation: celebrationSlide 2s ease-out forwards;
+  animation: celebrationSlide var(--celebration-duration, 1.5s) cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
 }
 
 /* Keyframes */
 @keyframes celebrationBounce {
-  0% { transform: scale(0) translateY(50px); opacity: 0; }
-  15% { transform: scale(1.1) translateY(-10px); opacity: 1; }
-  30% { transform: scale(1) translateY(0); }
-  70% { transform: scale(1) translateY(-15px); opacity: 1; }
-  100% { transform: scale(0.8) translateY(-30px); opacity: 0; }
+  0% { transform: scale(0) translateY(50px) rotate(calc(var(--celebration-rotation, 0deg) - 10deg)); opacity: 0; }
+  20% { transform: scale(calc(var(--celebration-scale, 1) * 1.1)) translateY(-10px) rotate(var(--celebration-rotation, 0deg)); opacity: 1; }
+  35% { transform: scale(var(--celebration-scale, 1)) translateY(0) rotate(var(--celebration-rotation, 0deg)); opacity: 1; }
+  75% { transform: scale(var(--celebration-scale, 1)) translateY(-15px) rotate(var(--celebration-rotation, 0deg)); opacity: 1; }
+  100% { transform: scale(calc(var(--celebration-scale, 1) * 0.8)) translateY(-30px) rotate(var(--celebration-rotation, 0deg)); opacity: 0; }
 }
 
 @keyframes celebrationFall {
-  0% { transform: translateY(-100vh); opacity: 0; }
-  15% { transform: translateY(0); opacity: 1; }
-  30% { transform: translateY(-20px); }
-  45% { transform: translateY(0); }
-  70% { transform: translateY(0); opacity: 1; }
-  100% { transform: translateY(50px); opacity: 0; }
+  0% { transform: translateY(-100vh) rotate(calc(var(--celebration-rotation, 0deg) - 15deg)) scale(var(--celebration-scale, 1)); opacity: 0; }
+  20% { transform: translateY(0) rotate(var(--celebration-rotation, 0deg)) scale(var(--celebration-scale, 1)); opacity: 1; }
+  40% { transform: translateY(-20px) rotate(var(--celebration-rotation, 0deg)) scale(var(--celebration-scale, 1)); opacity: 1; }
+  60% { transform: translateY(0) rotate(var(--celebration-rotation, 0deg)) scale(var(--celebration-scale, 1)); opacity: 1; }
+  80% { transform: translateY(0) rotate(var(--celebration-rotation, 0deg)) scale(var(--celebration-scale, 1)); opacity: 1; }
+  100% { transform: translateY(50px) rotate(var(--celebration-rotation, 0deg)) scale(calc(var(--celebration-scale, 1) * 0.8)); opacity: 0; }
 }
 
 @keyframes celebrationSpin {
-  0% { transform: scale(0) rotate(-720deg); opacity: 0; }
-  30% { transform: scale(1) rotate(0deg); opacity: 1; }
-  70% { transform: scale(1) rotate(0deg); opacity: 1; }
-  100% { transform: scale(0.8) rotate(180deg); opacity: 0; }
+  0% { transform: scale(0) rotate(calc(var(--celebration-rotation, 0deg) - 720deg)); opacity: 0; }
+  30% { transform: scale(var(--celebration-scale, 1)) rotate(var(--celebration-rotation, 0deg)); opacity: 1; }
+  75% { transform: scale(var(--celebration-scale, 1)) rotate(var(--celebration-rotation, 0deg)); opacity: 1; }
+  100% { transform: scale(calc(var(--celebration-scale, 1) * 0.8)) rotate(calc(var(--celebration-rotation, 0deg) + 180deg)); opacity: 0; }
 }
 
 @keyframes celebrationSlide {
-  0% { transform: translateX(-100vw); opacity: 0; }
-  25% { transform: translateX(20px); opacity: 1; }
-  35% { transform: translateX(0); opacity: 1; }
-  70% { transform: translateX(0); opacity: 1; }
-  100% { transform: translateX(100vw); opacity: 0; }
+  0% { transform: translateX(-100vw) rotate(calc(var(--celebration-rotation, 0deg) - 20deg)) scale(var(--celebration-scale, 1)); opacity: 0; }
+  25% { transform: translateX(20px) rotate(var(--celebration-rotation, 0deg)) scale(var(--celebration-scale, 1)); opacity: 1; }
+  40% { transform: translateX(0) rotate(var(--celebration-rotation, 0deg)) scale(var(--celebration-scale, 1)); opacity: 1; }
+  75% { transform: translateX(0) rotate(var(--celebration-rotation, 0deg)) scale(var(--celebration-scale, 1)); opacity: 1; }
+  100% { transform: translateX(100vw) rotate(calc(var(--celebration-rotation, 0deg) + 20deg)) scale(calc(var(--celebration-scale, 1) * 0.8)); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .celebration-img {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
   }
 }

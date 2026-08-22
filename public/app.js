@@ -128,6 +128,9 @@ async function loadState() {
       const parsed = JSON.parse(saved);
       state.celebrationImages = parsed.celebrationImages || [];
       state.celebrationEffect = parsed.celebrationEffect || 'bounce';
+      state.celebrationDuration = Math.min(3, Math.max(0.8, Number(parsed.celebrationDuration) || 1.5));
+      state.celebrationIntensity = Math.min(5, Math.max(1, Number(parsed.celebrationIntensity) || 1));
+      
       state.background = parsed.background || { type: 'default', value: null, opacity: 85, customImage: null };
       state.colorRules = parsed.colorRules || [];
       state.colorRulesEnabled = parsed.colorRulesEnabled || false;
@@ -135,6 +138,8 @@ async function loadState() {
     } else {
       state.celebrationImages = [];
       state.celebrationEffect = 'bounce';
+      state.celebrationDuration = 1.5;
+      state.celebrationIntensity = 1;
     }
 
   } catch (e) {
@@ -1010,26 +1015,65 @@ function playCelebration() {
     container.appendChild(conf);
   }
 
-  // 2. Hologram Image (if any)
+  // 2. Hologram Images
   if (state.celebrationImages && state.celebrationImages.length > 0) {
-    const randomImg = state.celebrationImages[Math.floor(Math.random() * state.celebrationImages.length)];
-    const img = document.createElement('img');
-    img.src = randomImg;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const effectiveIntensity = prefersReducedMotion ? 1 : state.celebrationIntensity;
+    
+    // Choose images uniquely if possible
+    let available = [...state.celebrationImages];
+    // Simple shuffle
+    available.sort(() => Math.random() - 0.5);
+    
+    const imageCount = Math.min(effectiveIntensity, available.length > 0 ? (state.celebrationImages.length >= effectiveIntensity ? effectiveIntensity : available.length) : 1);
     
     const effect = CELEBRATION_EFFECTS[state.celebrationEffect] ? state.celebrationEffect : 'bounce';
-    img.classList.add('celebration-img', CELEBRATION_EFFECTS[effect]);
+    const effectClass = CELEBRATION_EFFECTS[effect];
+    const duration = state.celebrationDuration || 1.5;
     
-    // Position randomly using left/top to avoid transform conflicts
-    img.style.left = (Math.random() * 60 + 20) + 'vw';
-    img.style.top = (Math.random() * 50 + 20) + 'vh';
+    const baseX = 40; // vw (approx center, adjusting for image width)
+    const baseY = 30; // vh (approx center, adjusting for image height)
     
-    container.appendChild(img);
-  }
+    const CELEBRATION_STAGGER_MS = 100;
 
-  // Cleanup after animation
-  setTimeout(() => {
-    container.innerHTML = '';
-  }, 4000);
+    for (let i = 0; i < imageCount; i++) {
+      // Loop available if intensity > available
+      const src = available[i % available.length];
+      const img = document.createElement('img');
+      img.src = src;
+      img.classList.add('celebration-img', effectClass);
+      
+      const offsetX = (Math.random() * 30 - 15); // larger vw offset (-15 to +15)
+      const offsetY = (Math.random() * 30 - 15); // larger vh offset (-15 to +15)
+      
+      img.style.left = `${baseX + offsetX}vw`;
+      img.style.top = `${baseY + offsetY}vh`;
+      
+      img.style.animationDelay = `${i * CELEBRATION_STAGGER_MS}ms`;
+      img.style.setProperty('--celebration-duration', `${duration}s`);
+      
+      const rotation = Math.floor(Math.random() * 21) - 10;
+      img.style.setProperty('--celebration-rotation', `${rotation}deg`);
+      
+      const scale = 0.9 + Math.random() * 0.2;
+      img.style.setProperty('--celebration-scale', scale);
+      
+      container.appendChild(img);
+    }
+    
+    // Cleanup after animation
+    const maxStagger = (imageCount - 1) * CELEBRATION_STAGGER_MS;
+    const durationMs = duration * 1000;
+    const cleanupMs = durationMs + maxStagger + 250;
+    
+    setTimeout(() => {
+      container.innerHTML = '';
+    }, cleanupMs);
+  } else {
+    setTimeout(() => {
+      container.innerHTML = '';
+    }, 4000);
+  }
 }
 
 // ---- ANIMATION SETTINGS ----
@@ -1054,6 +1098,18 @@ function renderAnimationImages() {
   const effectSelect = document.getElementById('celebration-effect-select');
   if (effectSelect) {
     effectSelect.value = CELEBRATION_EFFECTS[state.celebrationEffect] ? state.celebrationEffect : 'bounce';
+  }
+  
+  const durationInput = document.getElementById('celebration-duration');
+  if (durationInput) {
+    durationInput.value = state.celebrationDuration || 1.5;
+    document.getElementById('celebration-duration-label').textContent = `${state.celebrationDuration || 1.5}s`;
+  }
+  
+  const intensityInput = document.getElementById('celebration-intensity');
+  if (intensityInput) {
+    intensityInput.value = state.celebrationIntensity || 1;
+    document.getElementById('celebration-intensity-label').textContent = state.celebrationIntensity || 1;
   }
 }
 
@@ -1423,6 +1479,34 @@ function setupEventListeners() {
       const value = e.target.value;
       state.celebrationEffect = CELEBRATION_EFFECTS[value] ? value : 'bounce';
       saveState();
+    });
+  }
+
+  const durationInput = document.getElementById('celebration-duration');
+  if (durationInput) {
+    let timeoutId;
+    durationInput.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      document.getElementById('celebration-duration-label').textContent = `${val}s`;
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        state.celebrationDuration = val;
+        saveState();
+      }, 400);
+    });
+  }
+
+  const intensityInput = document.getElementById('celebration-intensity');
+  if (intensityInput) {
+    let timeoutId;
+    intensityInput.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      document.getElementById('celebration-intensity-label').textContent = val;
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        state.celebrationIntensity = val;
+        saveState();
+      }, 400);
     });
   }
 
