@@ -1,11 +1,11 @@
-const API_URL = 'http://localhost:3000/api';
+const API_URL = '/api';
 
 class ApiClient {
   static getHeaders() {
     const token = localStorage.getItem('andriu-token');
     return {
       'Content-Type': 'application/json',
-      ...(token ? { 'Authorization': \`Bearer \${token}\` } : {})
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
     };
   }
 
@@ -17,7 +17,7 @@ class ApiClient {
       };
       if (body) options.body = JSON.stringify(body);
 
-      const res = await fetch(\`\${API_URL}\${endpoint}\`, options);
+      const res = await fetch(`${API_URL}${endpoint}`, options);
       
       if (res.status === 401) {
         // Unauthorized, clear token and redirect to login
@@ -48,20 +48,17 @@ class ApiClient {
   // Specific API calls
   static async getTasks() { return this.get('/tasks'); }
   static async createTask(data) { return this.post('/tasks', data); }
-  static async updateTask(id, data) { return this.put(\`/tasks/\${id}\`, data); }
-  static async deleteTask(id) { return this.delete(\`/tasks/\${id}\`); }
+  static async updateTask(id, data) { return this.put(`/tasks/${id}`, data); }
+  static async deleteTask(id) { return this.delete(`/tasks/${id}`); }
 
   static async getColumns() { return this.get('/columns'); }
   static async createColumn(data) { return this.post('/columns', data); }
-  static async updateColumn(id, data) { return this.put(\`/columns/\${id}\`, data); }
-  static async deleteColumn(id) { return this.delete(\`/columns/\${id}\`); }
+  static async updateColumn(id, data) { return this.put(`/columns/${id}`, data); }
+  static async deleteColumn(id) { return this.delete(`/columns/${id}`); }
 
   static async getCatalogs() { return this.get('/catalogs'); }
   static async createCatalogItem(data) { return this.post('/catalogs', data); }
-  static async deleteCatalogItem(id, type) { return this.delete(\`/catalogs/\${id}?type=\${type}\`); }
-}
-
-window.api = ApiClient;
+  static async deleteCatalogItem(id, type) { return this.delete(`/catalogs/${id}?type=${type}`); }
 
   // Cloudinary Direct Upload
   static async uploadImageToCloudinary(file, taskId) {
@@ -77,7 +74,7 @@ window.api = ApiClient;
     formData.append('signature', signature);
     formData.append('folder', folder);
 
-    const cloudinaryUrl = \https://api.cloudinary.com/v1_1/\/auto/upload\;
+    const cloudinaryUrl = `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`;
     const uploadRes = await fetch(cloudinaryUrl, {
       method: 'POST',
       body: formData
@@ -104,4 +101,6 @@ window.api = ApiClient;
 
     return this.post('/images', metaData);
   }
+}
 
+window.api = ApiClient;

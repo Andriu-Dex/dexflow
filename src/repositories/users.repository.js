@@ -72,7 +72,7 @@ module.exports = {
 };
 
 async function findByResetTokenHash(hash) {
-  const result = await pool.query('SELECT * FROM users WHERE reset_token_hash = ', [hash]);
+  const result = await pool.query('SELECT * FROM users WHERE reset_token_hash = $1', [hash]);
   return result.rows[0] || null;
 }
 module.exports.findByResetTokenHash = findByResetTokenHash;
