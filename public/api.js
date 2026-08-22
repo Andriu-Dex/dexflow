@@ -26,6 +26,10 @@ class ApiClient {
         return;
       }
       
+      if (res.status === 204) {
+        return null;
+      }
+      
       const json = await res.json();
       
       if (!res.ok) {
