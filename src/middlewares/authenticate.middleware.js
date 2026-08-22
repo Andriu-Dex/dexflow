@@ -11,6 +11,7 @@ async function authenticate(req, res, next) {
     }
 
     const token = authHeader.split(' ')[1];
+    console.log('--- AUTHENTICATING TOKEN ---', token.substring(0, 15) + '...');
 
     // Check if token is in blacklist
     const isRevoked = await userRepository.isTokenRevoked(token);
@@ -32,6 +33,7 @@ async function authenticate(req, res, next) {
     } else if (error.name === 'JsonWebTokenError') {
       next(new UnauthorizedError('Firma de token inválida.'));
     } else {
+      console.error('--- AUTHENTICATING UNEXPECTED ERROR ---', error);
       next(error);
     }
   }

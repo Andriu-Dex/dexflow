@@ -1,26 +1,35 @@
-const API_URL = 'http://localhost:3000/api';
+const API_URL = '/api';
+
+function initGoogleSignIn() {
+  console.log('Google Identity Services cargado');
+  console.log('Origin:', window.location.origin);
+
+  google.accounts.id.initialize({
+    client_id: "733050984795-ipfh4mvct7trh6kr5ej6prrs9ur2kinn.apps.googleusercontent.com",
+    callback: handleGoogleCredentialResponse
+  });
+
+  const wrapper = document.getElementById("google-btn-wrapper");
+  if (!wrapper) {
+    console.error('No existe #google-btn-wrapper');
+    return;
+  }
+
+  google.accounts.id.renderButton(wrapper, {
+    theme: "outline",
+    size: "large",
+    width: 340
+  });
+}
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Configuración de Google Sign-In
-  window.onload = function () {
-    if(window.google) {
-      google.accounts.id.initialize({
-        client_id: "TU_GOOGLE_CLIENT_ID_AQUI", // El usuario lo configurará luego
-        callback: handleGoogleCredentialResponse
-      });
-      google.accounts.id.renderButton(
-        document.getElementById("google-btn-wrapper"),
-        { theme: "outline", size: "large", width: "100%" }
-      );
-    }
-  };
 
   // Tabs
   document.querySelectorAll('.login-tab').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.login-tab').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      
+
       btn.classList.add('active');
       document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
     });
@@ -52,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const email = document.getElementById('login-email').value;
     const password = document.getElementById('login-password').value;
-    
+
     try {
       const res = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
@@ -60,9 +69,10 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ email, password })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Error al iniciar sesión');
-      
-      localStorage.setItem('andriu-token', data.token);
+      if (!res.ok) throw new Error(data.error?.message || data.error || 'Error al iniciar sesión');
+
+      const token = data.data ? data.data.token : data.token;
+      localStorage.setItem('andriu-token', token);
       window.location.href = 'index.html';
     } catch (err) {
       showToast(err.message, 'error');
@@ -74,7 +84,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const name = document.getElementById('reg-name').value;
     const email = document.getElementById('reg-email').value;
     const password = document.getElementById('reg-password').value;
-    
+    const confirmPassword = document.getElementById('reg-confirm-password').value;
+
+    if (password !== confirmPassword) {
+      showToast('Las contraseñas no coinciden', 'error');
+      return;
+    }
+
     try {
       const res = await fetch(`${API_URL}/auth/register`, {
         method: 'POST',
@@ -82,9 +98,10 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ name, email, password })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Error al registrarse');
-      
-      localStorage.setItem('andriu-token', data.token);
+      if (!res.ok) throw new Error(data.error?.message || data.error || 'Error al registrarse');
+
+      const token = data.data ? data.data.token : data.token;
+      localStorage.setItem('andriu-token', token);
       window.location.href = 'index.html';
     } catch (err) {
       showToast(err.message, 'error');
@@ -102,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error');
-      
+
       showToast(data.message, 'success');
       // For local testing, log token or show it
       if (data.token) {
@@ -131,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error');
-      
+
       showToast('Contraseña actualizada. Ahora puedes iniciar sesión.', 'success');
       setTimeout(() => {
         window.location.href = 'login.html';
@@ -141,19 +158,51 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Toggle Password Visibility
+  document.querySelectorAll('.toggle-password').forEach(icon => {
+    icon.addEventListener('click', function () {
+      const targetId = this.getAttribute('data-target');
+      const input = document.getElementById(targetId);
+
+      if (input.type === 'password') {
+        input.type = 'text';
+        this.classList.remove('fa-eye');
+        this.classList.add('fa-eye-slash');
+      } else {
+        input.type = 'password';
+        this.classList.remove('fa-eye-slash');
+        this.classList.add('fa-eye');
+      }
+    });
+  });
+
 });
 
 async function handleGoogleCredentialResponse(response) {
+  if (!response.credential) {
+    console.error('Google response error:', response);
+    showToast('Error de autenticación con Google', 'error');
+    return;
+  }
   try {
     const res = await fetch(`${API_URL}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: response.credential })
+      body: JSON.stringify({ idToken: response.credential })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Error al iniciar con Google');
     
-    localStorage.setItem('andriu-token', data.token);
+    if (!res.ok) {
+      let errorMsg = 'Error al iniciar con Google';
+      if (typeof data.error === 'string') errorMsg = data.error;
+      else if (data.error && data.error.length > 0) errorMsg = data.error[0].message; // Para errores de Zod
+      else if (typeof data.message === 'string') errorMsg = data.message;
+      else if (data.error?.message) errorMsg = data.error.message;
+      throw new Error(errorMsg);
+    }
+
+    const token = data.data ? data.data.token : data.token;
+    localStorage.setItem('andriu-token', token);
     window.location.href = 'index.html';
   } catch (err) {
     showToast(err.message, 'error');

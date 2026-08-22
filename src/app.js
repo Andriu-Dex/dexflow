@@ -31,7 +31,12 @@ app.use('/api/auth', authRoutes);
 app.use('/api/cron', cronRoutes);
 app.use('/api/catalogs', catalogsRoutes);
 app.use('/api/columns', columnsRoutes);
-app.use('/api/tasks', tasksRoutes);
+
+app.use('/api/tasks', (req, res, next) => {
+  console.log('--- REQ to /api/tasks ---');
+  next();
+}, tasksRoutes);
+
 app.use('/api/images', imagesRoutes);
 
 // Catch-all route to serve the SPA (index.html)
