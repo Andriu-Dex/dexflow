@@ -1251,7 +1251,6 @@ function setupEventListeners() {
     });
   }
 
-  document.getElementById('fab-add').addEventListener('click', () => openNewTaskModal());
 
   // New task modal
   document.getElementById('modal-task-close').addEventListener('click', closeNewTaskModal);
