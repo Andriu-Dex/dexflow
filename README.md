@@ -1,6 +1,6 @@
-# Andriu Works
+# DexFlow
 
-Andriu Works es una plataforma de gestión de tareas académicas y proyectos diseñada con una arquitectura serverless moderna y una interfaz responsiva, dinámica y personalizable.
+DexFlow es una plataforma de gestión de tareas académicas y proyectos diseñada con una arquitectura serverless moderna y una interfaz responsiva, dinámica y personalizable.
 
 ## 🚀 Arquitectura
 
@@ -14,7 +14,7 @@ El proyecto está diseñado para funcionar en un entorno **Serverless** y está 
 ## 📦 Estructura del Proyecto
 
 ```
-andriu-works/
+dex-flow/
 ├── public/                 # Archivos estáticos servidos (Frontend)
 │   ├── index.html          # Interfaz principal
 │   ├── app.js              # Lógica de la interfaz UI

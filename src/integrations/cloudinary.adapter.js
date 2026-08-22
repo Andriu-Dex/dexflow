@@ -16,9 +16,9 @@ if (config.cloudinary.cloudName && config.cloudinary.apiKey && config.cloudinary
  * @param {string} folder Target folder in Cloudinary
  * @returns {Object} signature, timestamp, apiKey, cloudName
  */
-function generateUploadSignature(folder = 'andriu_works') {
+function generateUploadSignature(folder = 'dex_flow') {
   const timestamp = Math.round((new Date).getTime() / 1000);
-  
+
   // To restrict the upload further, we could add 'tags', 'allowed_formats' etc. to the signature.
   const paramsToSign = {
     timestamp,
@@ -59,7 +59,7 @@ async function deleteAsset(publicId) {
  */
 function verifySignature(publicId, version, signature) {
   const expectedSignature = cloudinary.utils.api_sign_request(
-    { public_id: publicId, version }, 
+    { public_id: publicId, version },
     config.cloudinary.apiSecret
   );
   return expectedSignature === signature;

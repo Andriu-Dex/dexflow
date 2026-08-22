@@ -1,5 +1,5 @@
 // ============================================
-// ANDRIU WORKS — Project Management App
+// DEXFLOW — Project Management App
 // ============================================
 
 // ---- CONSTANTS ----
@@ -58,7 +58,7 @@ const BG_GRADIENTS = [
   { name: 'Nebula', value: 'linear-gradient(135deg, #4e54c8 0%, #8f94fb 100%)' }
 ];
 
-const STORAGE_KEY = 'andriu-works-data';
+const STORAGE_KEY = 'dex-flow-data';
 
 // ---- STATE ----
 let state = {
@@ -89,7 +89,7 @@ async function loadState() {
   try {
     // Show a small loading indicator if possible, or just wait
     console.log("Cargando datos desde la API...");
-    
+
     // Fetch all catalogs and tasks concurrently
     const [tasksRes, columnsRes, subjectsRes, prioritiesRes] = await Promise.all([
       window.api.getTasks(),
@@ -100,15 +100,15 @@ async function loadState() {
 
     // Update global mappings if needed (or just use them directly)
     state.columns = columnsRes.map(c => ({
-      id: c.id, 
-      label: c.name, 
-      color: c.color, 
-      isDone: c.is_done 
+      id: c.id,
+      label: c.name,
+      color: c.color,
+      isDone: c.is_done
     }));
-    
+
     state.subjects = subjectsRes;
     state.priorities = prioritiesRes;
-    
+
     // We could overwrite the constants, but let's keep it simple
     // Map backend tasks to frontend structure
     state.tasks = tasksRes.map(t => ({
@@ -130,7 +130,7 @@ async function loadState() {
       state.celebrationEffect = parsed.celebrationEffect || 'bounce';
       state.celebrationDuration = Math.min(3, Math.max(0.8, Number(parsed.celebrationDuration) || 1.5));
       state.celebrationIntensity = Math.min(5, Math.max(1, Number(parsed.celebrationIntensity) || 1));
-      
+
       state.background = parsed.background || { type: 'default', value: null, opacity: 85, customImage: null };
       state.colorRules = parsed.colorRules || [];
       state.colorRulesEnabled = parsed.colorRulesEnabled || false;
@@ -156,17 +156,17 @@ function formatDate(dateStr) {
   return `${months[d.getMonth()]} ${d.getDate()}`;
 }
 
-function getMateriaColor(m) { 
+function getMateriaColor(m) {
   const subj = state.subjects?.find(s => s.name === m);
-  return subj ? subj.color : '#555878'; 
+  return subj ? subj.color : '#555878';
 }
 function getEstadoColor(e) {
   const col = state.columns.find(c => c.label === e);
   return col ? col.color : '#555878';
 }
-function getPriorityColor(p) { 
+function getPriorityColor(p) {
   const prio = state.priorities?.find(pr => pr.name === p);
-  return prio ? prio.color : '#555878'; 
+  return prio ? prio.color : '#555878';
 }
 
 // ---- TOAST NOTIFICATIONS ----
@@ -187,7 +187,7 @@ function showToast(message, type = 'info') {
 function renderTable() {
   const tbody = document.getElementById('table-body');
   const tasks = getFilteredTasks();
-  
+
   tbody.innerHTML = tasks.map(task => {
     const materiaColor = getMateriaColor(task.materia);
     const estadoColor = getEstadoColor(task.estado);
@@ -406,7 +406,7 @@ function openNewTaskModal(presetEstado) {
   modal.classList.remove('hidden');
   // Populate dynamic select for estados
   const estadoSelect = document.getElementById('task-estado');
-  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' + 
+  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' +
     state.columns.map(c => `<option value="${c.label}">${c.label}</option>`).join('');
 
   // Reset form
@@ -471,7 +471,7 @@ async function validateAndCreateTask() {
     if (designado) payload.assignee = designado;
 
     const newTask = await window.api.createTask(payload);
-    
+
     // Refresh fully from server or manually insert
     await loadState();
 
@@ -553,7 +553,7 @@ function openEditTaskModal(taskId) {
 
   // Populate dynamic select for estados
   const estadoSelect = document.getElementById('edit-estado');
-  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' + 
+  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' +
     state.columns.map(c => `<option value="${c.label}">${c.label}</option>`).join('');
 
   document.getElementById('edit-task-id').value = taskId;
@@ -592,7 +592,7 @@ async function validateAndSaveEdit() {
 
   if (!name) { document.getElementById('edit-name').classList.add('error'); document.getElementById('edit-error-name').classList.add('visible'); isValid = false; }
   if (!estado) { document.getElementById('edit-estado').classList.add('error'); document.getElementById('edit-error-estado').classList.add('visible'); isValid = false; }
-  
+
   if (!isValid) return;
 
   try {
@@ -649,7 +649,7 @@ async function saveNotes() {
   try {
     const task = state.tasks.find(t => t.id === currentNotesTaskId);
     if (!task) return;
-    
+
     const notesContent = document.getElementById('notes-content').value;
     // We already have updateTask which we can use
     await updateTask(currentNotesTaskId, 'notes', notesContent);
@@ -974,10 +974,10 @@ function setupDragAndDrop() {
       const taskId = parseInt(e.dataTransfer.getData('text/plain'));
       const newEstado = zone.dataset.estado;
       const task = state.tasks.find(t => t.id === taskId);
-      
+
       if (task && task.estado !== newEstado) {
         const oldEstado = task.estado;
-        
+
         // Optimistic UI update could go here, but let's just let updateTask do it
         await updateTask(taskId, 'estado', newEstado);
 
@@ -1019,21 +1019,21 @@ function playCelebration() {
   if (state.celebrationImages && state.celebrationImages.length > 0) {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const effectiveIntensity = prefersReducedMotion ? 1 : state.celebrationIntensity;
-    
+
     // Choose images uniquely if possible
     let available = [...state.celebrationImages];
     // Simple shuffle
     available.sort(() => Math.random() - 0.5);
-    
+
     const imageCount = Math.min(effectiveIntensity, available.length > 0 ? (state.celebrationImages.length >= effectiveIntensity ? effectiveIntensity : available.length) : 1);
-    
+
     const effect = CELEBRATION_EFFECTS[state.celebrationEffect] ? state.celebrationEffect : 'bounce';
     const effectClass = CELEBRATION_EFFECTS[effect];
     const duration = state.celebrationDuration || 1.5;
-    
+
     const baseX = 40; // vw (approx center, adjusting for image width)
     const baseY = 30; // vh (approx center, adjusting for image height)
-    
+
     const CELEBRATION_STAGGER_MS = 100;
 
     for (let i = 0; i < imageCount; i++) {
@@ -1042,30 +1042,30 @@ function playCelebration() {
       const img = document.createElement('img');
       img.src = src;
       img.classList.add('celebration-img', effectClass);
-      
+
       const offsetX = (Math.random() * 30 - 15); // larger vw offset (-15 to +15)
       const offsetY = (Math.random() * 30 - 15); // larger vh offset (-15 to +15)
-      
+
       img.style.left = `${baseX + offsetX}vw`;
       img.style.top = `${baseY + offsetY}vh`;
-      
+
       img.style.animationDelay = `${i * CELEBRATION_STAGGER_MS}ms`;
       img.style.setProperty('--celebration-duration', `${duration}s`);
-      
+
       const rotation = Math.floor(Math.random() * 21) - 10;
       img.style.setProperty('--celebration-rotation', `${rotation}deg`);
-      
+
       const scale = 0.9 + Math.random() * 0.2;
       img.style.setProperty('--celebration-scale', scale);
-      
+
       container.appendChild(img);
     }
-    
+
     // Cleanup after animation
     const maxStagger = (imageCount - 1) * CELEBRATION_STAGGER_MS;
     const durationMs = duration * 1000;
     const cleanupMs = durationMs + maxStagger + 250;
-    
+
     setTimeout(() => {
       container.innerHTML = '';
     }, cleanupMs);
@@ -1099,13 +1099,13 @@ function renderAnimationImages() {
   if (effectSelect) {
     effectSelect.value = CELEBRATION_EFFECTS[state.celebrationEffect] ? state.celebrationEffect : 'bounce';
   }
-  
+
   const durationInput = document.getElementById('celebration-duration');
   if (durationInput) {
     durationInput.value = state.celebrationDuration || 1.5;
     document.getElementById('celebration-duration-label').textContent = `${state.celebrationDuration || 1.5}s`;
   }
-  
+
   const intensityInput = document.getElementById('celebration-intensity');
   if (intensityInput) {
     intensityInput.value = state.celebrationIntensity || 1;
@@ -1288,7 +1288,7 @@ function setupEventListeners() {
   // Top buttons
   const btnAddCol = document.getElementById('btn-add-column');
   if (btnAddCol) btnAddCol.addEventListener('click', () => openColumnModal());
-  
+
   const btnLogout = document.getElementById('btn-logout');
   if (btnLogout) {
     btnLogout.addEventListener('click', () => {
