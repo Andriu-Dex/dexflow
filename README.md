@@ -1,80 +1,85 @@
 # DexFlow
 
-DexFlow es una plataforma de gestión de tareas académicas y proyectos diseñada con una arquitectura serverless moderna y una interfaz responsiva, dinámica y personalizable.
+DexFlow es una aplicación moderna y dinámica para la gestión de tareas, diseñada para maximizar la productividad con una interfaz atractiva y altamente personalizable. Ofrece vistas de Kanban y Tabla interactiva, además de un sistema de animaciones de finalización único.
 
-## 🚀 Arquitectura
+## 🚀 Características Principales
 
-El proyecto está diseñado para funcionar en un entorno **Serverless** y está optimizado para despliegues gratuitos o de bajo costo:
-- **Frontend:** Vanilla JS, HTML y CSS interactivo (Monolito SPA).
-- **Backend:** Node.js (Vercel Serverless Functions) con Express.
-- **Base de Datos:** PostgreSQL alojado en **Neon**.
-- **Imágenes y Multimedia:** Cloudinary (carga directa desde el cliente mediante firmas seguras).
-- **Rate Limiting / Sesiones:** Upstash Redis.
+*   **Vistas Flexibles:**
+    *   **Tablero Kanban:** Gestión visual de tareas mediante un sistema de arrastrar y soltar (drag-and-drop). Reordena tareas y columnas libremente.
+    *   **Vista de Tabla:** Interfaz detallada y compacta con edición en línea para gestionar grandes volúmenes de tareas rápidamente.
+*   **Gestión de Tareas Avanzada:**
+    *   Asignación de prioridades, fechas de vencimiento, materias/etiquetas y notas detalladas.
+*   **Diseño Premium y Personalizable:**
+    *   Interfaz con modo oscuro por defecto, utilizando diseño "Glassmorphism" y micro-animaciones.
+    *   Personalización de fondo: Elige entre una selección de colores sólidos, degradados modernos o sube tu propia imagen de fondo.
+*   **Sistema de Celebración (Gamificación):**
+    *   ¡Celebra tus victorias! Al mover una tarea a una columna de "Finalización", DexFlow despliega animaciones y hologramas personalizados (imágenes o GIFs) que puedes configurar en los ajustes.
+*   **Rendimiento y Seguridad:**
+    *   Backend robusto construido con Node.js y Express.
+    *   Base de datos PostgreSQL.
+    *   Validación estricta de datos utilizando Zod.
 
-## 📦 Estructura del Proyecto
+## 🛠️ Tecnologías Utilizadas
 
-```
-dex-flow/
-├── public/                 # Archivos estáticos servidos (Frontend)
-│   ├── index.html          # Interfaz principal
-│   ├── app.js              # Lógica de la interfaz UI
-│   ├── api.js              # Cliente de conexión con el backend
-│   └── styles/             # Estilos CSS
-├── src/                    # Lógica del Backend
-│   ├── config/             # Configuración (BD, Redis, Cloudinary)
-│   ├── controllers/        # Controladores (HTTP handlers)
-│   ├── errors/             # Manejo centralizado de errores
-│   ├── integrations/       # Adaptadores de terceros (Cloudinary)
-│   ├── middlewares/        # Middlewares de Express (Autenticación)
-│   ├── repositories/       # Capa de acceso a datos (PostgreSQL)
-│   ├── routes/             # Rutas API
-│   ├── services/           # Reglas de negocio
-│   └── validators/         # Esquemas de validación Zod
-├── .env                    # Variables de entorno
-├── dev.js                  # Servidor de desarrollo local
-└── vercel.json             # Configuración de despliegue para Vercel
-```
+*   **Frontend:**
+    *   HTML5, CSS3 (Vanilla puro, sin frameworks pesados).
+    *   JavaScript (Vanilla).
+    *   FontAwesome (Iconografía estándar).
+*   **Backend:**
+    *   Node.js con Express.
+    *   Zod (Validación de esquemas).
+    *   PostgreSQL (Despliegue compatible con Neon DB).
 
-## 🛠️ Configuración Local
+## 📦 Instalación y Configuración
 
-1. **Instalar Dependencias:**
+Sigue estos pasos para ejecutar DexFlow en tu entorno local:
+
+1. **Clonar el repositorio:**
+   ```bash
+   git clone https://github.com/Andriu-Dex/dexflow.git
+   cd dexflow
+   ```
+
+2. **Instalar dependencias:**
    ```bash
    npm install
    ```
 
-2. **Variables de Entorno (`.env`):**
-   Asegúrate de configurar las siguientes variables:
+3. **Configurar variables de entorno:**
+   Crea un archivo `.env` en la raíz del proyecto. Deberás configurar la conexión a tu base de datos:
    ```env
-   DATABASE_URL=postgresql://user:pass@host/dbname
-   JWT_SECRET=tu_secreto_seguro
-   CLOUDINARY_CLOUD_NAME=tu_cloud_name
-   CLOUDINARY_API_KEY=tu_api_key
-   CLOUDINARY_API_SECRET=tu_api_secret
-   UPSTASH_REDIS_REST_URL=opcional
-   UPSTASH_REDIS_REST_TOKEN=opcional
+   PORT=3000
+   DATABASE_URL=postgres://usuario:password@localhost:5432/dexflow
    ```
 
-3. **Ejecutar el Esquema de BD:**
-   Corre el archivo `src/schema.sql` en tu base de datos Neon PostgreSQL.
+4. **Iniciar la aplicación:**
+   *   Para entorno de desarrollo (requiere `nodemon` en tus scripts de package.json o usar el archivo de entrada correspondiente):
+       ```bash
+       node dev.js
+       ```
+   *   Para producción:
+       ```bash
+       npm start
+       ```
 
-4. **Levantar el Servidor de Desarrollo:**
-   ```bash
-   npm run dev
-   ```
-   La aplicación estará disponible en `http://localhost:3000`.
+5. **Acceder a la aplicación:**
+   Abre tu navegador web y visita `http://localhost:3000`.
 
-## 🔒 Seguridad
-- **JWT Stateless**: Las sesiones se manejan mediante JWT (con una tabla de revocación en BD para el Logout).
-- **Inyección SQL**: El acceso a la base de datos se realiza parametrizado mediante la librería `pg`.
-- **Validación Estricta**: Todas las peticiones son validadas por `Zod` antes de llegar a los controladores.
-- **Carga de Archivos**: Los archivos se suben directamente a Cloudinary tras recibir una firma criptográfica (SHA) desde el backend.
+## 🎨 Personalización Visual
 
-## 🚀 Despliegue (Vercel)
-El proyecto incluye un archivo `vercel.json` configurado como monorepo.
-Al desplegar en Vercel, asegúrate de:
-1. Configurar Vercel para que sirva la carpeta `/public` como directorio principal de salida (Output Directory).
-2. Configurar las variables de entorno en el panel de Vercel.
-3. Los Serverless Functions se construirán automáticamente a partir de `/src/app.js`.
+DexFlow destaca por su estética. En el panel lateral de **Ajustes del widget**, puedes:
+- Cambiar la imagen o color de fondo y su nivel de opacidad.
+- Seleccionar y previsualizar imágenes/GIFs de celebración.
+- Configurar la intensidad y el efecto de la animación (ej. caída, rebote, rotación) que se ejecuta al finalizar tareas importantes.
+
+## 🤝 Contribución
+
+¡Las contribuciones son bienvenidas! Si deseas mejorar DexFlow:
+1. Haz un Fork del proyecto.
+2. Crea una rama con tu nueva característica (`git checkout -b feature/nueva-caracteristica`).
+3. Haz commit de tus cambios (`git commit -m 'Añadir nueva característica'`).
+4. Haz push a la rama (`git push origin feature/nueva-caracteristica`).
+5. Abre un Pull Request.
 
 ---
-*Hecho con dedicación para la mejor organización académica.*
+*Desarrollado con pasión para una gestión del tiempo más dinámica e interactiva.*

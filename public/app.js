@@ -75,6 +75,7 @@ let state = {
   colorRulesEnabled: false,
   background: { type: 'default', value: null, opacity: 85, customImage: null },
   searchQuery: '',
+  sortBy: null,
   nextId: 14
 };
 
@@ -135,13 +136,14 @@ async function loadState() {
       state.colorRules = parsed.colorRules || [];
       state.colorRulesEnabled = parsed.colorRulesEnabled || false;
       state.currentView = parsed.currentView || 'table';
+      state.sortBy = parsed.sortBy || null;
     } else {
       state.celebrationImages = [];
       state.celebrationEffect = 'bounce';
       state.celebrationDuration = 1.5;
       state.celebrationIntensity = 1;
     }
-
+    applySort();
   } catch (e) {
     console.error('Error loading state from API:', e);
     showToast('Error de conexión al cargar datos', 'error');
@@ -310,6 +312,33 @@ function renderKanban() {
   setupDragAndDrop();
 }
 
+function applySort() {
+  if (!state.sortBy) return;
+  const { field, order } = state.sortBy;
+  const multiplier = order === 'desc' ? -1 : 1;
+  
+  state.tasks.sort((a, b) => {
+    let valA = a[field] || '';
+    let valB = b[field] || '';
+    
+    if (field === 'priority') {
+      const pWeights = { 'Critical': 4, 'High': 3, 'Medium': 2, 'Low': 1, '': 0 };
+      valA = pWeights[valA];
+      valB = pWeights[valB];
+    } else if (field === 'fecha') {
+      valA = valA ? new Date(valA).getTime() : 0;
+      valB = valB ? new Date(valB).getTime() : 0;
+    } else if (typeof valA === 'string' && typeof valB === 'string') {
+      valA = valA.toLowerCase();
+      valB = valB.toLowerCase();
+    }
+    
+    if (valA < valB) return -1 * multiplier;
+    if (valA > valB) return 1 * multiplier;
+    return 0;
+  });
+}
+
 // ---- FILTERING ----
 function getFilteredTasks() {
   if (!state.searchQuery) return state.tasks;
@@ -386,20 +415,34 @@ async function updateTask(taskId, field, value) {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
 
-    let payload = { name: task.name, column_id: state.columns.find(c => c.label === task.estado)?.id || state.columns[0].id };
+    // Reconstruct full payload based on current task to prevent data loss
+    let payload = { 
+      name: task.name, 
+      notes: task.notes || '',
+      due_date: task.fecha || null,
+      assignee: task.designado || ''
+    };
+
+    payload.column_id = state.columns.find(c => c.label === task.estado)?.id || state.columns[0].id;
+    
+    const currentSubj = state.subjects?.find(s => s.name === task.materia);
+    if (currentSubj) payload.subject_id = currentSubj.id;
+    
+    const currentPrio = state.priorities?.find(p => p.name === task.priority);
+    if (currentPrio) payload.priority_id = currentPrio.id;
 
     if (field === 'estado') {
       payload.column_id = state.columns.find(c => c.label === value)?.id || payload.column_id;
     } else if (field === 'materia') {
       const subj = state.subjects?.find(s => s.name === value);
-      if (subj) payload.subject_id = subj.id;
+      payload.subject_id = subj ? subj.id : null;
     } else if (field === 'priority') {
       const prio = state.priorities?.find(p => p.name === value);
-      if (prio) payload.priority_id = prio.id;
+      payload.priority_id = prio ? prio.id : null;
     } else if (field === 'name') {
       payload.name = value;
     } else if (field === 'fecha') {
-      payload.due_date = value;
+      payload.due_date = value || null;
     } else if (field === 'notes') {
       payload.notes = value;
     }
@@ -1487,10 +1530,31 @@ function setupEventListeners() {
     handleSearch(e.target.value);
   });
 
+  // Sort menu
+  document.getElementById('btn-sort').addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('sort-dropdown').classList.toggle('open');
+    document.getElementById('more-dropdown').classList.remove('open');
+  });
+
+  document.querySelectorAll('.sort-option').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const sortField = btn.dataset.sort;
+      const sortOrder = btn.dataset.order;
+      state.sortBy = { field: sortField, order: sortOrder };
+      document.getElementById('sort-dropdown').classList.remove('open');
+      saveState();
+      applySort();
+      refreshCurrentView();
+    });
+  });
+
   // More menu
   document.getElementById('btn-more').addEventListener('click', (e) => {
     e.stopPropagation();
     document.getElementById('more-dropdown').classList.toggle('open');
+    document.getElementById('sort-dropdown').classList.remove('open');
   });
 
   // Conditional coloring
@@ -1733,6 +1797,8 @@ function setupEventListeners() {
     }
     if (!e.target.closest('.toolbar-menu')) {
       document.getElementById('more-dropdown').classList.remove('open');
+      const sortDrop = document.getElementById('sort-dropdown');
+      if (sortDrop) sortDrop.classList.remove('open');
     }
     if (!e.target.closest('#context-menu')) {
       closeContextMenu();

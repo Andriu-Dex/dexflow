@@ -73,8 +73,17 @@
 
         <button class="btn-tool"><i class="fas fa-user"></i> <span>Persona</span></button>
         <button class="btn-tool"><i class="fas fa-filter"></i> <span>Filtrar</span></button>
-        <button class="btn-tool"><i class="fas fa-sort"></i> <span>Ordenar</span></button>
-
+        <div class="toolbar-menu">
+          <button class="btn-tool" id="btn-sort"><i class="fas fa-sort"></i> <span>Ordenar</span></button>
+          <div class="toolbar-dropdown" id="sort-dropdown">
+            <button class="sort-option" data-sort="fecha" data-order="asc"><i class="fas fa-calendar-alt"></i> Fecha (Más próxima)</button>
+            <button class="sort-option" data-sort="fecha" data-order="desc"><i class="fas fa-calendar-alt"></i> Fecha (Más lejana)</button>
+            <button class="sort-option" data-sort="priority" data-order="desc"><i class="fas fa-exclamation-triangle"></i> Prioridad (Alta a Baja)</button>
+            <button class="sort-option" data-sort="priority" data-order="asc"><i class="fas fa-arrow-down"></i> Prioridad (Baja a Alta)</button>
+            <button class="sort-option" data-sort="name" data-order="asc"><i class="fas fa-sort-alpha-down"></i> Nombre (A-Z)</button>
+            <button class="sort-option" data-sort="name" data-order="desc"><i class="fas fa-sort-alpha-up"></i> Nombre (Z-A)</button>
+          </div>
+        </div>
         <!-- More menu -->
         <div class="toolbar-menu">
           <button class="btn-tool" id="btn-more"><i class="fas fa-ellipsis-h"></i></button>
