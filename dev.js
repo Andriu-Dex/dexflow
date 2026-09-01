@@ -1,10 +1,11 @@
 const app = require('./src/app');
 const config = require('./src/config/env');
+const logger = require('./src/utils/logger');
 
 const PORT = process.env.PORT || 3001;
 
 const server = app.listen(PORT, () => {
-  console.log(`Server running locally on http://localhost:${PORT}`);
+  logger.info('Local server started', { port: Number(PORT) });
 });
 
 // Enforce keeping the event loop alive (failsafe for some environments)

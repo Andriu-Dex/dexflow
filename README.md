@@ -46,16 +46,25 @@ Sigue estos pasos para ejecutar DexFlow en tu entorno local:
    ```
 
 3. **Configurar variables de entorno:**
-   Crea un archivo `.env` en la raíz del proyecto. Deberás configurar la conexión a tu base de datos:
+   Copia `.env.example` como `.env` y sustituye los valores de ejemplo. La recuperación de
+   contraseña utiliza SMTP. Para Gmail, `SMTP_PASS` debe ser una contraseña de aplicación:
    ```env
    PORT=3000
    DATABASE_URL=postgres://usuario:password@localhost:5432/dexflow
+   JWT_SECRET=reemplaza-esto-por-un-secreto-largo-y-aleatorio
+   CORS_ORIGINS=http://localhost:3000
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=tu-cuenta@gmail.com
+   SMTP_PASS=reemplaza-esto-por-tu-contraseña-de-aplicación
+   SMTP_FROM=DexFlow <tu-cuenta@gmail.com>
+   APP_BASE_URL=http://localhost:3000
    ```
 
 4. **Iniciar la aplicación:**
-   *   Para entorno de desarrollo (requiere `nodemon` en tus scripts de package.json o usar el archivo de entrada correspondiente):
+   *   Para desarrollo con recarga automática:
        ```bash
-       node dev.js
+       npm run dev
        ```
    *   Para producción:
        ```bash
@@ -63,7 +72,48 @@ Sigue estos pasos para ejecutar DexFlow en tu entorno local:
        ```
 
 5. **Acceder a la aplicación:**
-   Abre tu navegador web y visita `http://localhost:3000`.
+   Abre tu navegador web y visita el puerto indicado en `PORT`. Si no se configura, el servidor
+   local usa `http://localhost:3001`.
+
+## Comandos del proyecto
+
+| Comando | Uso |
+|---|---|
+| `npm run dev` | Inicia el servidor local con recarga automática. |
+| `npm start` | Inicia el servidor sin recarga automática. |
+| `npm run check` | Valida la sintaxis de los puntos de entrada. |
+| `npm test` | Ejecuta las pruebas automatizadas con el runner nativo de Node.js. |
+| `npm run test:postgres` | Crea una base local temporal, prueba migraciones y concurrencia, y la elimina. |
+| `npm run migrate` | Aplica las migraciones pendientes a la base configurada. |
+
+Las pruebas contra PostgreSQL real solo se habilitan con `RUN_DATABASE_INTEGRATION_TESTS=true` y
+exigen `TEST_DATABASE_URL` apuntando a una base aislada cuyo nombre contenga `test`. CI crea esa
+base temporal, aplica todas las migraciones, comprueba el arranque y ejecuta las pruebas en cada
+push y pull request.
+
+### Migraciones
+
+El migrador registra cada cambio aplicado y su checksum en `schema_migrations`. Antes de ejecutar
+`npm run migrate`, confirma que `DATABASE_URL` apunta al entorno correcto y crea una copia de
+seguridad cuando se trate de una base con datos importantes.
+
+La primera migración adopta de forma segura el esquema existente mediante instrucciones
+idempotentes. Una migración aplicada no debe modificarse; los siguientes cambios de esquema deben
+crearse como nuevas migraciones versionadas.
+
+El procedimiento obligatorio de respaldo, despliegue, verificación y reversión está documentado en
+[`docs/database-deployments.md`](docs/database-deployments.md).
+
+## Arquitectura
+
+El backend activo parte de `src/app.js`, tanto en desarrollo (`dev.js`) como en Vercel
+(`api/index.js`). Los módulos siguen el flujo:
+
+```text
+route -> validation/authentication -> controller -> service -> repository -> PostgreSQL
+```
+
+Las reglas completas de desarrollo están en `AGENTS.md` y el orden de implementación en `plan.md`.
 
 ## 🎨 Personalización Visual
 

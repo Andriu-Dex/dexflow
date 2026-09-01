@@ -1,0 +1,99 @@
+const crypto = require('crypto');
+const fs = require('fs/promises');
+const path = require('path');
+const pool = require('../config/database');
+const logger = require('../utils/logger');
+
+const migrations = [
+  {
+    name: '001_initial_schema',
+    path: path.join(__dirname, '..', 'schema.sql')
+  },
+  {
+    name: '002_normalize_positions',
+    path: path.join(__dirname, 'migrations', '002_normalize_positions.sql')
+  },
+  {
+    name: '003_add_query_indexes',
+    path: path.join(__dirname, 'migrations', '003_add_query_indexes.sql')
+  },
+  {
+    name: '004_expand_board_ownership',
+    path: path.join(__dirname, 'migrations', '004_expand_board_ownership.sql')
+  }
+];
+
+function createChecksum(contents) {
+  return crypto.createHash('sha256').update(contents).digest('hex');
+}
+
+async function ensureMigrationsTable(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      name VARCHAR(255) PRIMARY KEY,
+      checksum VARCHAR(64) NOT NULL,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+}
+
+async function runMigration(client, definition) {
+  const sql = await fs.readFile(definition.path, 'utf8');
+  const checksum = createChecksum(sql);
+  const result = await client.query(
+    'SELECT checksum FROM schema_migrations WHERE name = $1',
+    [definition.name]
+  );
+
+  if (result.rowCount > 0) {
+    if (result.rows[0].checksum !== checksum) {
+      throw new Error(`Applied migration ${definition.name} was modified`);
+    }
+
+    logger.info('Migration already applied', { migration: definition.name });
+    return;
+  }
+
+  await client.query('BEGIN');
+  try {
+    await client.query(sql);
+    await client.query(
+      'INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)',
+      [definition.name, checksum]
+    );
+    await client.query('COMMIT');
+    logger.info('Migration applied', { migration: definition.name });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
+async function migrate() {
+  const client = await pool.connect();
+
+  try {
+    await client.query("SELECT pg_advisory_lock(hashtext('dexflow_schema_migrations'))");
+    await ensureMigrationsTable(client);
+    for (const migration of migrations) {
+      await runMigration(client, migration);
+    }
+  } finally {
+    await client.query("SELECT pg_advisory_unlock(hashtext('dexflow_schema_migrations'))");
+    client.release();
+  }
+}
+
+if (require.main === module) {
+  migrate()
+    .catch((error) => {
+      logger.error('Migration failed', error);
+      process.exitCode = 1;
+    })
+    .finally(() => pool.end());
+}
+
+module.exports = {
+  createChecksum,
+  migrate
+};

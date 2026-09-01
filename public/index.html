@@ -36,9 +36,9 @@
         <button class="header-btn header-btn-icon" id="btn-widget-settings" title="Ajustes del widget">
           <i class="fas fa-sliders-h"></i>
         </button>
-        <button class="header-btn"><i class="fas fa-bolt"></i> <span>Automatizar</span></button>
-        <button class="header-btn btn-invite"><i class="fas fa-user-plus"></i> <span>Invitar</span></button>
-        <button class="header-btn header-btn-icon"><i class="fas fa-ellipsis-h"></i></button>
+        <button class="header-btn" disabled title="Disponible próximamente"><i class="fas fa-bolt"></i> <span>Automatizar</span></button>
+        <button class="header-btn btn-invite" disabled title="Disponible próximamente"><i class="fas fa-user-plus"></i> <span>Invitar</span></button>
+        <button class="header-btn header-btn-icon" disabled title="Disponible próximamente" aria-label="Más opciones, disponible próximamente"><i class="fas fa-ellipsis-h"></i></button>
       </div>
     </header>
 
@@ -47,12 +47,12 @@
       <button class="tab active" data-view="table" id="tab-table">
         <i class="fas fa-table"></i> Tabla principal
       </button>
-      <button class="tab-more">···</button>
+      <button class="tab-more" disabled title="Disponible próximamente" aria-label="Opciones de tabla, disponible próximamente">···</button>
       <button class="tab" data-view="kanban" id="tab-kanban">
         <i class="fas fa-columns"></i> Kanban
       </button>
-      <button class="tab-more">···</button>
-      <button class="tab-add" title="Agregar vista">+</button>
+      <button class="tab-more" disabled title="Disponible próximamente" aria-label="Opciones de Kanban, disponible próximamente">···</button>
+      <button class="tab-add" disabled title="Agregar vista, disponible próximamente" aria-label="Agregar vista, disponible próximamente">+</button>
     </nav>
 
     <!-- ===== TOOLBAR ===== -->
@@ -71,8 +71,8 @@
           <button class="search-close" id="search-close"><i class="fas fa-times"></i></button>
         </div>
 
-        <button class="btn-tool"><i class="fas fa-user"></i> <span>Persona</span></button>
-        <button class="btn-tool"><i class="fas fa-filter"></i> <span>Filtrar</span></button>
+        <button class="btn-tool" disabled title="Disponible próximamente"><i class="fas fa-user"></i> <span>Persona</span></button>
+        <button class="btn-tool" disabled title="Disponible próximamente"><i class="fas fa-filter"></i> <span>Filtrar</span></button>
         <div class="toolbar-menu">
           <button class="btn-tool" id="btn-sort"><i class="fas fa-sort"></i> <span>Ordenar</span></button>
           <div class="toolbar-dropdown" id="sort-dropdown">
@@ -88,7 +88,7 @@
         <div class="toolbar-menu">
           <button class="btn-tool" id="btn-more"><i class="fas fa-ellipsis-h"></i></button>
           <div class="toolbar-dropdown" id="more-dropdown">
-            <button id="btn-hide-cols"><i class="fas fa-eye-slash"></i> Ocultar</button>
+            <button id="btn-hide-cols" disabled title="Disponible próximamente"><i class="fas fa-eye-slash"></i> Ocultar</button>
             <button id="btn-conditional-color"><i class="fas fa-palette"></i> Coloración condicional</button>
           </div>
         </div>
@@ -212,7 +212,7 @@
           <div class="form-error" id="error-name">Este campo es requerido</div>
         </div>
         <div class="form-group">
-          <label>Materia <span class="required">*</span></label>
+          <label>Materia</label>
           <select class="form-select" id="task-materia">
             <option value="">— Seleccionar materia —</option>
             <option value="DAS">DAS</option>
@@ -235,7 +235,7 @@
           <div class="form-error" id="error-estado">Selecciona un estado</div>
         </div>
         <div class="form-group">
-          <label>Prioridad <span class="required">*</span></label>
+          <label>Prioridad</label>
           <select class="form-select" id="task-priority">
             <option value="">— Seleccionar prioridad —</option>
             <option value="Low">Low</option>
@@ -246,7 +246,7 @@
           <div class="form-error" id="error-priority">Selecciona una prioridad</div>
         </div>
         <div class="form-group">
-          <label>Fecha <span class="required">*</span></label>
+          <label>Fecha</label>
           <input type="date" class="form-input" id="task-fecha">
           <div class="form-error" id="error-fecha">Selecciona una fecha</div>
         </div>
@@ -402,7 +402,7 @@
           <div class="form-error" id="edit-error-name">Este campo es requerido</div>
         </div>
         <div class="form-group">
-          <label>Materia <span class="required">*</span></label>
+          <label>Materia</label>
           <select class="form-select" id="edit-materia">
             <option value="">— Seleccionar materia —</option>
             <option value="DAS">DAS</option>
@@ -425,7 +425,7 @@
           <div class="form-error" id="edit-error-estado">Selecciona un estado</div>
         </div>
         <div class="form-group">
-          <label>Prioridad <span class="required">*</span></label>
+          <label>Prioridad</label>
           <select class="form-select" id="edit-priority">
             <option value="">— Seleccionar prioridad —</option>
             <option value="Low">Low</option>
@@ -436,7 +436,7 @@
           <div class="form-error" id="edit-error-priority">Selecciona una prioridad</div>
         </div>
         <div class="form-group">
-          <label>Fecha <span class="required">*</span></label>
+          <label>Fecha</label>
           <input type="date" class="form-input" id="edit-fecha">
           <div class="form-error" id="edit-error-fecha">Selecciona una fecha</div>
         </div>

@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
 const config = require('./env');
+const logger = require('../utils/logger');
 
 const pool = new Pool({
   connectionString: config.db.url,
@@ -8,7 +9,7 @@ const pool = new Pool({
 
 // Test connection
 pool.on('error', (err) => {
-  console.error('Unexpected error on idle client', err);
+  logger.error('Unexpected database connection error', err);
 });
 
 module.exports = pool;

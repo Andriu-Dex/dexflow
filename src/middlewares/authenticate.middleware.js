@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const { UnauthorizedError } = require('../errors/AppError');
 const userRepository = require('../repositories/users.repository');
+const logger = require('../utils/logger');
 
 async function authenticate(req, res, next) {
   try {
@@ -11,16 +12,13 @@ async function authenticate(req, res, next) {
     }
 
     const token = authHeader.split(' ')[1];
-    console.log('--- AUTHENTICATING TOKEN ---', token.substring(0, 15) + '...');
+    // Verify token signature and expiration
+    const decoded = jwt.verify(token, config.jwt.secret);
 
-    // Check if token is in blacklist
     const isRevoked = await userRepository.isTokenRevoked(token);
     if (isRevoked) {
       throw new UnauthorizedError('El token ha sido revocado. Inicia sesión nuevamente.');
     }
-
-    // Verify token signature and expiration
-    const decoded = jwt.verify(token, config.jwt.secret);
     
     // Attach user payload to request
     req.user = decoded;
@@ -32,8 +30,10 @@ async function authenticate(req, res, next) {
       next(new UnauthorizedError('El token ha expirado.'));
     } else if (error.name === 'JsonWebTokenError') {
       next(new UnauthorizedError('Firma de token inválida.'));
+    } else if (error instanceof UnauthorizedError) {
+      next(error);
     } else {
-      console.error('--- AUTHENTICATING UNEXPECTED ERROR ---', error);
+      logger.error('Unexpected authentication error', error);
       next(error);
     }
   }

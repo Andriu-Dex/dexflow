@@ -5,53 +5,12 @@ const { OAuth2Client } = require('google-auth-library');
 const config = require('../config/env');
 const pool = require('../config/database');
 const userRepository = require('../repositories/users.repository');
-const { UnauthorizedError, ConflictError, ValidationError, NotFoundError } = require('../errors/AppError');
+const onboardingRepository = require('../repositories/onboarding.repository');
+const emailAdapter = require('../integrations/email.adapter');
+const logger = require('../utils/logger');
+const { UnauthorizedError, ConflictError } = require('../errors/AppError');
 
 const googleClient = new OAuth2Client(config.google.clientId);
-
-// Plantilla por defecto 
-async function seedDefaults(userId) {
-  try {
-    // Seed default columns
-    await pool.query(`
-      INSERT INTO columns (user_id, name, color, is_done, position_order) VALUES 
-      ($1, 'Generic tasks', '#e2445c', false, 0),
-      ($1, 'Waiting tasks', '#fdab3d', false, 1),
-      ($1, 'In progress tasks', '#00c875', false, 2),
-      ($1, 'Done tasks', '#579bfc', true, 3)
-      ON CONFLICT (user_id, name) DO NOTHING
-    `, [userId]);
-
-    // Seed default subjects
-    await pool.query(`
-      INSERT INTO subjects (user_id, name, color) VALUES 
-      ($1, 'Subject 1', '#579bfc'),
-      ($1, 'Subject 2', '#00c875'),
-      ($1, 'Subject 3', '#fdab3d'),
-      ($1, 'Subject 4', '#a25ddc'),
-      ($1, 'Subject 5', '#ff5ac4')
-      ON CONFLICT (user_id, name) DO NOTHING
-    `, [userId]);
-
-    // Seed default priorities
-    await pool.query(`
-      INSERT INTO priorities (user_id, name, color, icon, level) VALUES 
-      ($1, 'Low', '#579bfc', '', 1),
-      ($1, 'Medium', '#fdab3d', '', 2),
-      ($1, 'High', '#ff642e', '', 3),
-      ($1, 'Critical', '#e2445c', '⚠', 4)
-      ON CONFLICT (user_id, name) DO NOTHING
-    `, [userId]);
-
-    // Seed default user settings
-    await pool.query(`
-      INSERT INTO user_settings (user_id) VALUES ($1)
-      ON CONFLICT (user_id) DO NOTHING
-    `, [userId]);
-  } catch (err) {
-    console.error('Error seeding default user data:', err);
-  }
-}
 
 function generateToken(user) {
   return jwt.sign(
@@ -79,24 +38,35 @@ async function register({ name, email, password }) {
   const salt = await bcrypt.genSalt(10);
   const passwordHash = await bcrypt.hash(password, salt);
 
-  const user = await userRepository.create({
-    name,
-    email,
-    password_hash: passwordHash
-  });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const user = await userRepository.create({
+      name,
+      email,
+      password_hash: passwordHash
+    }, client);
+    await onboardingRepository.createPersonalBoard(user, client);
+    await client.query('COMMIT');
 
-  await seedDefaults(user.id);
-
-  const token = generateToken(user);
-  return { user: toPublicUser(user), token };
+    const token = generateToken(user);
+    return { user: toPublicUser(user), token };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    if (error.code === '23505') {
+      throw new ConflictError('El correo electrónico ya está registrado.');
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function login({ email, password }) {
   const user = await userRepository.findByEmail(email);
 
   if (!user || !user.password_hash) {
-    // Si no tiene password_hash es porque se registró con Google exclusively
-    throw new UnauthorizedError('Credenciales incorrectas o la cuenta requiere Google Sign-In.');
+    throw new UnauthorizedError('Credenciales incorrectas.');
   }
 
   const isMatch = await bcrypt.compare(password, user.password_hash);
@@ -109,59 +79,82 @@ async function login({ email, password }) {
 }
 
 async function googleLogin({ idToken }) {
+  let payload;
   try {
     const ticket = await googleClient.verifyIdToken({
       idToken,
       audience: config.google.clientId
     });
+    payload = ticket.getPayload();
+  } catch (error) {
+    throw new UnauthorizedError('El token de Google es inválido o ha expirado.');
+  }
 
-    const payload = ticket.getPayload();
-    const { email, name, sub: googleId, picture: avatarUrl } = payload;
+  const { email, email_verified: emailVerified, name, sub: googleId, picture: avatarUrl } = payload;
+  if (!email || !emailVerified) {
+    throw new UnauthorizedError('Google no pudo verificar el correo electrónico.');
+  }
 
-    let user = await userRepository.findByEmail(email);
-
-    if (user) {
-      // If user exists but doesn't have google_id, we could link it here (omitted for brevity, assume linked)
-    } else {
+  let user = await userRepository.findByEmail(email);
+  if (user) {
+    if (user.google_id && user.google_id !== googleId) {
+      throw new UnauthorizedError('La cuenta de Google no coincide con el usuario registrado.');
+    }
+    if (!user.google_id) {
+      user = await userRepository.linkGoogleIdentity(user.id, googleId, avatarUrl);
+      if (!user) {
+        throw new UnauthorizedError('No se pudo vincular la cuenta de Google.');
+      }
+    }
+  } else {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
       user = await userRepository.create({
         email,
         name,
         google_id: googleId,
         avatar_url: avatarUrl
-      });
-      await seedDefaults(user.id);
+      }, client);
+      await onboardingRepository.createPersonalBoard(user, client);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
     }
-
-    const token = generateToken(user);
-    return { user: toPublicUser(user), token };
-  } catch (error) {
-    console.error('Google token verification failed:', error);
-    throw new UnauthorizedError('El token de Google es inválido o ha expirado.');
   }
+
+  const token = generateToken(user);
+  return { user: toPublicUser(user), token };
 }
 
 async function forgotPassword({ email }) {
   const user = await userRepository.findByEmail(email);
 
-  // No revelar si existe o no por seguridad, pero si no existe terminamos sin hacer nada
-  if (!user) return;
-
-  // Evitar recuperación para usuarios que solo usan Google
-  if (!user.password_hash) {
-    // Si queremos informar, lanzamos error, de lo contrario silencio
-    throw new ValidationError('Esta cuenta está vinculada a Google. Usa Google Sign-In.');
-  }
+  if (!user || !user.password_hash) return;
 
   const resetToken = crypto.randomBytes(32).toString('hex');
   const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
   await userRepository.updateResetToken(user.id, resetTokenHash, expiresAt);
 
-  // In a real app, send an email here using a mail adapter
-  console.log(`[SIMULATED EMAIL] Password reset token for ${email}: ${resetToken}`);
-
-  return resetToken; // Usually not returned to client, returned here for dev/testing
+  try {
+    await emailAdapter.sendPasswordResetEmail({
+      recipient: user.email,
+      recipientName: user.name,
+      token: resetToken
+    });
+  } catch (error) {
+    logger.error('Password reset email delivery failed', error);
+    try {
+      await userRepository.clearResetToken(user.id);
+    } catch (cleanupError) {
+      logger.error('Failed to invalidate an undelivered password reset token', cleanupError);
+    }
+  }
 }
 
 async function resetPassword({ token, newPassword }) {
@@ -180,15 +173,9 @@ async function resetPassword({ token, newPassword }) {
 }
 
 async function logout(token) {
-  try {
-    const decoded = jwt.verify(token, config.jwt.secret);
-    const expiresAt = new Date(decoded.exp * 1000);
-
-    // Add to blacklist
-    await userRepository.revokeToken(token, expiresAt);
-  } catch (err) {
-    // If it's already expired, no need to blacklist
-  }
+  const decoded = jwt.verify(token, config.jwt.secret);
+  const expiresAt = new Date(decoded.exp * 1000);
+  await userRepository.revokeToken(token, expiresAt);
 }
 
 module.exports = {

@@ -9,14 +9,14 @@ const taskSchema = z.object({
     column_id: z.number().int().positive('La columna es obligatoria'),
     subject_id: z.number().int().positive().optional().nullable(),
     priority_id: z.number().int().positive().optional().nullable(),
-    position_order: z.number().int().optional()
+    position_order: z.number().int().nonnegative().optional()
   })
 });
 
 const reorderTaskSchema = z.object({
   body: z.object({
     column_id: z.number().int().positive(),
-    position_order: z.number().int()
+    position_order: z.number().int().nonnegative()
   })
 });
 

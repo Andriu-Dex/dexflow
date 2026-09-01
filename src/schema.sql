@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS revoked_tokens (
   expires_at TIMESTAMP NOT NULL
 );
 
-CREATE INDEX idx_revoked_tokens_expires_at
+CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expires_at
 ON revoked_tokens(expires_at);
 
 
@@ -246,36 +246,36 @@ CREATE TABLE IF NOT EXISTS images (
 -- 11. Índices de Rendimiento
 -- ============================================
 
-CREATE INDEX idx_tasks_user_id
+CREATE INDEX IF NOT EXISTS idx_tasks_user_id
 ON tasks(user_id);
 
-CREATE INDEX idx_tasks_column_id
+CREATE INDEX IF NOT EXISTS idx_tasks_column_id
 ON tasks(column_id);
 
-CREATE INDEX idx_tasks_subject_id
+CREATE INDEX IF NOT EXISTS idx_tasks_subject_id
 ON tasks(subject_id);
 
-CREATE INDEX idx_tasks_priority_id
+CREATE INDEX IF NOT EXISTS idx_tasks_priority_id
 ON tasks(priority_id);
 
-CREATE INDEX idx_tasks_deleted_at
+CREATE INDEX IF NOT EXISTS idx_tasks_deleted_at
 ON tasks(deleted_at)
 WHERE deleted_at IS NULL;
 
-CREATE INDEX idx_columns_user_id
+CREATE INDEX IF NOT EXISTS idx_columns_user_id
 ON columns(user_id);
 
-CREATE INDEX idx_subjects_user_id
+CREATE INDEX IF NOT EXISTS idx_subjects_user_id
 ON subjects(user_id);
 
-CREATE INDEX idx_priorities_user_id
+CREATE INDEX IF NOT EXISTS idx_priorities_user_id
 ON priorities(user_id);
 
-CREATE INDEX idx_subtasks_task_id
+CREATE INDEX IF NOT EXISTS idx_subtasks_task_id
 ON subtasks(task_id);
 
-CREATE INDEX idx_images_user_id
+CREATE INDEX IF NOT EXISTS idx_images_user_id
 ON images(user_id);
 
-CREATE INDEX idx_images_task_id
+CREATE INDEX IF NOT EXISTS idx_images_task_id
 ON images(task_id);

@@ -188,6 +188,15 @@ html, body {
   color: white;
 }
 
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+button:disabled:hover {
+  transform: none;
+}
+
 .btn-icon {
   display: inline-flex;
   align-items: center;

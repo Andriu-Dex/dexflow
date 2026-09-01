@@ -99,13 +99,9 @@
 
       <div id="tab-reset" class="tab-content">
         <h3>Nueva Contraseña</h3>
-        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Ingresa tu código de recuperación y tu
-          nueva contraseña.</p>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Elige una nueva contraseña para tu cuenta.</p>
         <form id="form-reset">
-          <div class="form-group">
-            <label>Código de recuperación (Token)</label>
-            <input type="text" id="reset-token" required placeholder="Token">
-          </div>
+          <input type="hidden" id="reset-token" required>
           <div class="form-group">
             <label>Nueva Contraseña</label>
             <div class="password-input-wrapper">
@@ -121,6 +117,7 @@
   </div>
 
   <div id="toast-container" class="toast-container"></div>
+  <script src="api.js"></script>
   <script src="login.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer onload="initGoogleSignIn()"></script>
 </body>

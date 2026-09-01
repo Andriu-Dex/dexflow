@@ -29,7 +29,7 @@ const forgotPasswordSchema = z.object({
 
 const resetPasswordSchema = z.object({
   body: z.object({
-    token: z.string().min(1, 'El token es obligatorio'),
+    token: z.string().regex(/^[a-f0-9]{64}$/i, 'El enlace de recuperación no es válido'),
     newPassword: z.string().min(8, 'La nueva contraseña debe tener al menos 8 caracteres').max(100)
   })
 });

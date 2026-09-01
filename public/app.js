@@ -3,39 +3,6 @@
 // ============================================
 
 // ---- CONSTANTS ----
-const MATERIAS = {
-  'DAS': { color: '#579bfc', label: 'DAS' },
-  'Gestión De Proyectos': { color: '#00c875', label: 'Gestión De Proyectos' },
-  'Gestión De Calidad': { color: '#fdab3d', label: 'Gestión De Calidad' },
-  'Auditoria': { color: '#a25ddc', label: 'Auditoria' },
-  'IA': { color: '#ff5ac4', label: 'IA' }
-};
-
-
-
-const PRIORITIES = {
-  'Low': { color: '#579bfc', label: 'Low' },
-  'Medium': { color: '#fdab3d', label: 'Medium' },
-  'High': { color: '#ff642e', label: 'High' },
-  'Critical': { color: '#e2445c', label: 'Critical', icon: '⚠' }
-};
-
-const DEFAULT_TASKS = [
-  { id: 1, name: 'DAS: Diapositivas y Prototipo a mano de una restaurante de reserva de almuerzos', materia: 'DAS', estado: 'Finalizado', priority: 'Low', fecha: '2026-08-17', designado: '', notes: '' },
-  { id: 2, name: 'Presentación e Informe- Caso de Negocio', materia: 'Gestión De Proyectos', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-19', designado: '', notes: '' },
-  { id: 3, name: 'Viernes 2pm-3pm ir a comprobar turno de hospital en el subcentro', materia: '', estado: 'Genericas', priority: 'Low', fecha: '2026-08-14', designado: '', notes: '' },
-  { id: 4, name: 'Crear un blog del equipo', materia: 'DAS', estado: 'Finalizado', priority: 'High', fecha: '2026-08-17', designado: '', notes: '' },
-  { id: 5, name: 'Deber-Estrategias de Busqueda', materia: 'IA', estado: 'En Proceso', priority: 'Critical', fecha: '2026-08-20', designado: '', notes: '' },
-  { id: 6, name: 'Instalar Odoo, intentar usar el escriñt del repositorio de Yenthe666, instalar la version 1...', materia: 'Gestión De Calidad', estado: 'Finalizado', priority: 'High', fecha: '2026-08-18', designado: '', notes: '' },
-  { id: 7, name: 'reloj pilas', materia: '', estado: 'Genericas', priority: 'Low', fecha: '', designado: '', notes: '' },
-  { id: 8, name: 'Mapa conceptual del video y presentación', materia: 'Auditoria', estado: 'Finalizado', priority: 'Medium', fecha: '2026-08-19', designado: '', notes: '' },
-  { id: 9, name: 'Subir los prototipos a el blog, requirimientos, planificación y prototipo', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-19', designado: '', notes: '' },
-  { id: 10, name: 'Evaluación de las primeras diapositivas, 2 artículos', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '', notes: '' },
-  { id: 11, name: 'APE1-Publicar en el blog', materia: 'DAS', estado: 'En espera', priority: 'Medium', fecha: '2026-08-24', designado: '', notes: '' },
-  { id: 12, name: 'Descargar los links', materia: 'Gestión De Calidad', estado: 'En espera', priority: 'Medium', fecha: '2026-08-21', designado: '', notes: '' },
-  { id: 13, name: 'Investigación y presentación', materia: 'Auditoria', estado: 'En espera', priority: 'High', fecha: '2026-08-20', designado: '', notes: '' }
-];
-
 const BG_SOLID_COLORS = [
   '#181b34', '#1a1a2e', '#16213e', '#0f3460', '#1b262c',
   '#2c003e', '#3c1361', '#1e3a5f', '#0d1b2a', '#1b2838',
@@ -104,7 +71,8 @@ async function loadState() {
       id: c.id,
       label: c.name,
       color: c.color,
-      isDone: c.is_done
+      isDone: c.is_done,
+      positionOrder: c.position_order
     }));
 
     state.subjects = subjectsRes;
@@ -120,7 +88,9 @@ async function loadState() {
       estado: t.column_name || '',
       priority: t.priority_name || '',
       fecha: t.due_date ? t.due_date.split('T')[0] : '',
-      designado: t.assignee || ''
+      designado: t.assignee || '',
+      columnId: t.column_id,
+      positionOrder: t.position_order
     }));
 
     // If there is any celebration image state in local, keep it for now
@@ -160,15 +130,15 @@ function formatDate(dateStr) {
 
 function getMateriaColor(m) {
   const subj = state.subjects?.find(s => s.name === m);
-  return subj ? subj.color : '#555878';
+  return safeColor(subj?.color, '#555878');
 }
 function getEstadoColor(e) {
   const col = state.columns.find(c => c.label === e);
-  return col ? col.color : '#555878';
+  return safeColor(col?.color, '#555878');
 }
 function getPriorityColor(p) {
   const prio = state.priorities?.find(pr => pr.name === p);
-  return prio ? prio.color : '#555878';
+  return safeColor(prio?.color, '#555878');
 }
 
 // ---- TOAST NOTIFICATIONS ----
@@ -177,7 +147,11 @@ function showToast(message, type = 'info') {
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
   const icon = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
-  toast.innerHTML = `<i class="fas ${icon}"></i> ${message}`;
+  const iconElement = document.createElement('i');
+  iconElement.className = `fas ${icon}`;
+  const messageElement = document.createElement('span');
+  messageElement.textContent = String(message);
+  toast.append(iconElement, messageElement);
   container.appendChild(toast);
   setTimeout(() => {
     toast.classList.add('toast-exit');
@@ -229,18 +203,18 @@ function renderTable() {
         <td class="cell-checkbox"><input type="checkbox" data-id="${task.id}"></td>
         <td class="cell-name">
           <i class="fas fa-file-alt task-icon"></i>
-          <span class="task-text" title="${escapeHtml(task.name)}">${escapeHtml(task.name)}</span>
+          <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
         </td>
         <td class="cell-colored" data-field="materia" data-id="${task.id}">
           <div class="cell-badge ${!task.materia ? 'empty-badge' : ''}" style="background:${task.materia ? materiaColor : ''};">
-            ${task.materia || '—'}
+            ${task.materia ? escapeHtml(task.materia) : '—'}
           </div>
         </td>
         <td class="cell-colored" data-field="estado" data-id="${task.id}">
-          <div class="cell-badge" style="background:${estadoColor};">${task.estado}</div>
+          <div class="cell-badge" style="background:${estadoColor};">${escapeHtml(task.estado)}</div>
         </td>
         <td class="cell-colored" data-field="priority" data-id="${task.id}">
-          <div class="cell-badge" style="background:${priorityColor};">${priorityIcon} ${task.priority}</div>
+          <div class="cell-badge" style="background:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</div>
         </td>
         <td class="cell-fecha">${formatDate(task.fecha)}</td>
         <td style="padding:8px 12px;color:var(--text-muted);font-size:13px;">${escapeHtml(task.designado || '')}</td>
@@ -278,8 +252,8 @@ function renderKanban() {
           <div class="card-title">${escapeHtml(task.name)}</div>
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
           <div class="card-tags">
-            ${task.materia ? `<span class="card-tag" style="color:${materiaColor};border-left-color:${materiaColor};">${task.materia}</span>` : ''}
-            <span class="card-tag" style="color:${priorityColor};border-left-color:${priorityColor};">${priorityIcon} ${task.priority}</span>
+            ${task.materia ? `<span class="card-tag" style="color:${materiaColor};border-left-color:${materiaColor};">${escapeHtml(task.materia)}</span>` : ''}
+            <span class="card-tag" style="color:${priorityColor};border-left-color:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</span>
           </div>
           <div class="card-footer">
             <i class="far fa-comment comment-btn ${hasNotes ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasNotes ? 'Ver/editar notas' : 'Agregar notas'}"></i>
@@ -289,10 +263,10 @@ function renderKanban() {
     }).join('');
 
     return `
-      <div class="kanban-column" data-estado="${col.label}" data-id="${col.id}" draggable="true">
-        <div class="kanban-column-header" style="background:${col.color};">
+      <div class="kanban-column" data-estado="${escapeAttribute(col.label)}" data-id="${col.id}" draggable="true">
+        <div class="kanban-column-header" style="background:${safeColor(col.color, '#555878')};">
           <div class="column-title">
-            <span>${col.label} ${col.isDone ? '<i class="fas fa-check-circle" style="font-size:10px;margin-left:4px;opacity:0.8;" title="Columna de Finalización"></i>' : ''}</span>
+            <span>${escapeHtml(col.label)} ${col.isDone ? '<i class="fas fa-check-circle" style="font-size:10px;margin-left:4px;opacity:0.8;" title="Columna de Finalización"></i>' : ''}</span>
             <span class="column-count">${columnTasks.length}</span>
           </div>
           <div class="column-actions">
@@ -300,10 +274,10 @@ function renderKanban() {
             <button class="column-delete" data-id="${col.id}" title="Eliminar columna"><i class="fas fa-trash-alt"></i></button>
           </div>
         </div>
-        <div class="kanban-cards" data-estado="${col.label}">
+        <div class="kanban-cards" data-estado="${escapeAttribute(col.label)}">
           ${cardsHtml}
         </div>
-        <div class="kanban-add-item" data-estado="${col.label}">
+        <div class="kanban-add-item" data-estado="${escapeAttribute(col.label)}">
           <i class="fas fa-plus"></i> Agregar elemento
         </div>
       </div>`;
@@ -322,9 +296,8 @@ function applySort() {
     let valB = b[field] || '';
     
     if (field === 'priority') {
-      const pWeights = { 'Critical': 4, 'High': 3, 'Medium': 2, 'Low': 1, '': 0 };
-      valA = pWeights[valA];
-      valB = pWeights[valB];
+      valA = state.priorities?.find(priority => priority.name === valA)?.level || 0;
+      valB = state.priorities?.find(priority => priority.name === valB)?.level || 0;
     } else if (field === 'fecha') {
       valA = valA ? new Date(valA).getTime() : 0;
       valB = valB ? new Date(valB).getTime() : 0;
@@ -336,6 +309,32 @@ function applySort() {
     if (valA < valB) return -1 * multiplier;
     if (valA > valB) return 1 * multiplier;
     return 0;
+  });
+}
+
+function populateCatalogSelects() {
+  const selectOptions = [
+    {
+      ids: ['task-materia', 'edit-materia'],
+      placeholder: '— Seleccionar materia —',
+      values: state.subjects || []
+    },
+    {
+      ids: ['task-priority', 'edit-priority'],
+      placeholder: '— Seleccionar prioridad —',
+      values: state.priorities || []
+    }
+  ];
+
+  selectOptions.forEach(({ ids, placeholder, values }) => {
+    ids.forEach(id => {
+      const select = document.getElementById(id);
+      if (!select) return;
+
+      const placeholderOption = new Option(placeholder, '');
+      const options = values.map(value => new Option(value.name, value.name));
+      select.replaceChildren(placeholderOption, ...options);
+    });
   });
 }
 
@@ -382,9 +381,9 @@ function showCellDropdown(td, taskId, field) {
 
   const dropdown = document.getElementById('cell-dropdown');
   dropdown.innerHTML = options.map(opt =>
-    `<div class="cell-dropdown-item" data-value="${opt.key}">
-      <span class="dropdown-color" style="background:${opt.color};"></span>
-      <span>${opt.label}</span>
+    `<div class="cell-dropdown-item" data-value="${escapeAttribute(opt.key)}">
+      <span class="dropdown-color" style="background:${safeColor(opt.color, '#555878')};"></span>
+      <span>${escapeHtml(opt.label)}</span>
     </div>`
   ).join('');
 
@@ -478,8 +477,11 @@ function openNewTaskModal(presetEstado) {
   modal.classList.remove('hidden');
   // Populate dynamic select for estados
   const estadoSelect = document.getElementById('task-estado');
-  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' +
-    state.columns.map(c => `<option value="${c.label}">${c.label}</option>`).join('');
+  replaceSelectOptions(
+    estadoSelect,
+    '— Seleccionar estado —',
+    state.columns.map(column => ({ value: column.label, label: column.label }))
+  );
 
   // Reset form
   document.getElementById('task-name').value = '';
@@ -569,7 +571,7 @@ function openTaskDetailModal(taskId) {
   const materiaColor = getMateriaColor(task.materia);
   const estadoColor = getEstadoColor(task.estado);
   const priorityColor = getPriorityColor(task.priority);
-  const priorityIcon = PRIORITIES[task.priority]?.icon || '';
+  const priorityIcon = state.priorities?.find(priority => priority.name === task.priority)?.icon || '';
 
   const body = document.getElementById('detail-body');
   body.innerHTML = `
@@ -578,16 +580,16 @@ function openTaskDetailModal(taskId) {
       <div class="detail-row">
         <span class="detail-label">Materia</span>
         <span class="detail-value">
-          ${task.materia ? `<span class="detail-badge" style="background:${materiaColor};">${task.materia}</span>` : '<span style="color:var(--text-muted);">— Sin asignar —</span>'}
+          ${task.materia ? `<span class="detail-badge" style="background:${materiaColor};">${escapeHtml(task.materia)}</span>` : '<span style="color:var(--text-muted);">— Sin asignar —</span>'}
         </span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Estado</span>
-        <span class="detail-value"><span class="detail-badge" style="background:${estadoColor};">${task.estado}</span></span>
+        <span class="detail-value"><span class="detail-badge" style="background:${estadoColor};">${escapeHtml(task.estado)}</span></span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Prioridad</span>
-        <span class="detail-value"><span class="detail-badge" style="background:${priorityColor};">${priorityIcon} ${task.priority}</span></span>
+        <span class="detail-value"><span class="detail-badge" style="background:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</span></span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Fecha</span>
@@ -625,8 +627,11 @@ function openEditTaskModal(taskId) {
 
   // Populate dynamic select for estados
   const estadoSelect = document.getElementById('edit-estado');
-  estadoSelect.innerHTML = '<option value="">— Seleccionar estado —</option>' +
-    state.columns.map(c => `<option value="${c.label}">${c.label}</option>`).join('');
+  replaceSelectOptions(
+    estadoSelect,
+    '— Seleccionar estado —',
+    state.columns.map(column => ({ value: column.label, label: column.label }))
+  );
 
   document.getElementById('edit-task-id').value = taskId;
   document.getElementById('edit-name').value = task.name;
@@ -778,8 +783,8 @@ function renderColorRules() {
   }
   list.innerHTML = state.colorRules.map((rule, i) => `
     <div class="color-rule-item">
-      <div class="rule-preview" style="background:${rule.color};"></div>
-      <div class="rule-text">Si <span>${getFieldLabel(rule.column)}</span> es <span>${rule.value}</span> → ${rule.target === 'row' ? 'Fila' : 'Celda'}</div>
+      <div class="rule-preview" style="background:${safeColor(rule.color, '#555878')};"></div>
+      <div class="rule-text">Si <span>${escapeHtml(getFieldLabel(rule.column))}</span> es <span>${escapeHtml(rule.value)}</span> → ${rule.target === 'row' ? 'Fila' : 'Celda'}</div>
       <button class="rule-delete" data-index="${i}" title="Eliminar regla"><i class="fas fa-times"></i></button>
     </div>
   `).join('');
@@ -801,22 +806,15 @@ function getFieldLabel(field) {
 function updateRuleValueOptions() {
   const column = document.getElementById('rule-column').value;
   const valueSelect = document.getElementById('rule-value');
-  valueSelect.innerHTML = '<option value="">Valor...</option>';
-
-  let options = {};
+  let values = [];
   if (column === 'materia') {
-    Object.keys(MATERIAS).forEach(key => {
-      valueSelect.innerHTML += `<option value="${key}">${key}</option>`;
-    });
+    values = (state.subjects || []).map(subject => ({ value: subject.name, label: subject.name }));
   } else if (column === 'estado') {
-    state.columns.forEach(col => {
-      valueSelect.innerHTML += `<option value="${col.label}">${col.label}</option>`;
-    });
+    values = state.columns.map(columnItem => ({ value: columnItem.label, label: columnItem.label }));
   } else if (column === 'priority') {
-    Object.keys(PRIORITIES).forEach(key => {
-      valueSelect.innerHTML += `<option value="${key}">${key}</option>`;
-    });
+    values = (state.priorities || []).map(priority => ({ value: priority.name, label: priority.name }));
   }
+  replaceSelectOptions(valueSelect, 'Valor...', values);
 }
 
 function addColorRule() {
@@ -1013,17 +1011,33 @@ function setupDragAndDrop() {
   // ---- CARD DRAG AND DROP ----
   const cards = document.querySelectorAll('.kanban-card');
   const dropZones = document.querySelectorAll('.kanban-cards');
+  let cardDropHandled = false;
+
+  function getCardAfterElement(container, pointerY) {
+    const availableCards = [...container.querySelectorAll('.kanban-card:not(.dragging)')];
+
+    return availableCards.reduce((closest, card) => {
+      const box = card.getBoundingClientRect();
+      const offset = pointerY - box.top - box.height / 2;
+      if (offset < 0 && offset > closest.offset) return { offset, card };
+      return closest;
+    }, { offset: Number.NEGATIVE_INFINITY, card: null }).card;
+  }
 
   cards.forEach(card => {
     card.addEventListener('dragstart', (e) => {
+      e.stopPropagation();
+      cardDropHandled = false;
       card.classList.add('dragging');
       e.dataTransfer.setData('text/plain', card.dataset.id);
       e.dataTransfer.effectAllowed = 'move';
     });
 
-    card.addEventListener('dragend', () => {
+    card.addEventListener('dragend', (e) => {
+      e.stopPropagation();
       card.classList.remove('dragging');
       dropZones.forEach(zone => zone.classList.remove('drag-over'));
+      if (!cardDropHandled) renderKanban();
     });
   });
 
@@ -1033,6 +1047,12 @@ function setupDragAndDrop() {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       zone.classList.add('drag-over');
+
+      const draggingCard = document.querySelector('.kanban-card.dragging');
+      if (!draggingCard) return;
+      const nextCard = getCardAfterElement(zone, e.clientY);
+      if (nextCard) zone.insertBefore(draggingCard, nextCard);
+      else zone.appendChild(draggingCard);
     });
 
     zone.addEventListener('dragleave', (e) => {
@@ -1044,20 +1064,36 @@ function setupDragAndDrop() {
     zone.addEventListener('drop', async (e) => {
       if (!e.dataTransfer.types.includes('text/plain')) return;
       e.preventDefault();
+      cardDropHandled = true;
       zone.classList.remove('drag-over');
       const taskId = parseInt(e.dataTransfer.getData('text/plain'));
       const newEstado = zone.dataset.estado;
       const task = state.tasks.find(t => t.id === taskId);
+      const newColumn = state.columns.find(column => column.label === newEstado);
+      const newPosition = [...zone.querySelectorAll('.kanban-card')]
+        .findIndex(card => parseInt(card.dataset.id) === taskId);
 
-      if (task && task.estado !== newEstado) {
-        const oldEstado = task.estado;
-        await updateTask(taskId, 'estado', newEstado);
+      if (!task || !newColumn || newPosition < 0) {
+        renderKanban();
+        return;
+      }
 
-        const oldCol = state.columns.find(c => c.label === oldEstado);
-        const newCol = state.columns.find(c => c.label === newEstado);
-        if (newCol && newCol.isDone && (!oldCol || !oldCol.isDone)) {
-          playCelebration();
-        }
+      const oldColumn = state.columns.find(column => column.label === task.estado);
+      const changedColumn = task.columnId !== newColumn.id;
+      const changedPosition = task.positionOrder !== newPosition;
+
+      if (!changedColumn && !changedPosition) return;
+
+      try {
+        await window.api.reorderTask(taskId, newColumn.id, newPosition);
+        await loadState();
+        renderKanban();
+        if (newColumn.isDone && (!oldColumn || !oldColumn.isDone)) playCelebration();
+      } catch (error) {
+        console.error(error);
+        showToast('No se pudo mover la tarea', 'error');
+        await loadState();
+        renderKanban();
       }
     });
   });
@@ -1072,11 +1108,10 @@ function setupDragAndDrop() {
       e.dataTransfer.setData('text/column-id', col.dataset.id);
       e.dataTransfer.effectAllowed = 'move';
       
-      // Añadimos la clase en un setTimeout para que el "fantasma" que sigue al mouse se vea sólido y normal, 
-      // mientras que el hueco original se vea como un placeholder punteado.
+      // Delay the class so the drag preview stays solid while the original space is marked.
       setTimeout(() => {
         col.classList.add('dragging-col');
-        col.style.opacity = ''; // quitamos el estilo inline para usar la clase CSS
+        col.style.opacity = '';
       }, 0);
     });
 
@@ -1106,17 +1141,17 @@ function setupDragAndDrop() {
       
       // Update local state positions
       state.columns.forEach(c => {
-        c.position_order = newOrderIds.indexOf(c.id);
+        c.positionOrder = newOrderIds.indexOf(c.id);
       });
-      state.columns.sort((a, b) => a.position_order - b.position_order);
+      state.columns.sort((a, b) => a.positionOrder - b.positionOrder);
       
-      // Call backend for the dragged column
       const colId = parseInt(col.dataset.id);
       const newPos = newOrderIds.indexOf(colId);
       
       try {
         await window.api.reorderColumn(colId, newPos);
-        saveState();
+        await loadState();
+        renderKanban();
       } catch (err) {
         console.error(err);
         showToast('Error al reordenar la columna', 'error');
@@ -1232,11 +1267,11 @@ function renderAnimationImages() {
 
   grid.innerHTML = html;
   
-  // Appply max-height and scroll if expanded
+  // Apply max-height and scrolling when expanded.
   if (showingAllImages) {
     grid.style.maxHeight = '280px';
     grid.style.overflowY = 'auto';
-    grid.style.paddingRight = '4px'; // para el scrollbar
+    grid.style.paddingRight = '4px';
   } else {
     grid.style.maxHeight = 'none';
     grid.style.overflowY = 'visible';
@@ -1454,8 +1489,27 @@ function handleSearch(query) {
 // ---- UTILITY ----
 function escapeHtml(str) {
   const div = document.createElement('div');
-  div.textContent = str;
+  div.textContent = String(str ?? '');
   return div.innerHTML;
+}
+
+function replaceSelectOptions(select, placeholder, values) {
+  const placeholderOption = new Option(placeholder, '');
+  const options = values.map(({ value, label }) => new Option(label, value));
+  select.replaceChildren(placeholderOption, ...options);
+}
+
+function escapeAttribute(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+function safeColor(value, fallback) {
+  return /^#[0-9a-fA-F]{6}$/.test(value || '') ? value : fallback;
 }
 
 function refreshCurrentView() {
@@ -1856,6 +1910,7 @@ async function init() {
   }
 
   await loadState();
+  populateCatalogSelects();
   setupEventListeners();
   applyBackground();
   renderAnimationImages();

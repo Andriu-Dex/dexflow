@@ -1,9 +1,4 @@
-const API_URL = '/api';
-
 function initGoogleSignIn() {
-  console.log('Google Identity Services cargado');
-  console.log('Origin:', window.location.origin);
-
   google.accounts.id.initialize({
     client_id: "733050984795-ipfh4mvct7trh6kr5ej6prrs9ur2kinn.apps.googleusercontent.com",
     callback: handleGoogleCredentialResponse
@@ -11,7 +6,6 @@ function initGoogleSignIn() {
 
   const wrapper = document.getElementById("google-btn-wrapper");
   if (!wrapper) {
-    console.error('No existe #google-btn-wrapper');
     return;
   }
 
@@ -54,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById('tab-reset').classList.add('active');
     document.getElementById('reset-token').value = resetToken;
+    window.history.replaceState(null, '', 'login.html');
   }
 
   // API Call handlers
@@ -63,15 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const password = document.getElementById('login-password').value;
 
     try {
-      const res = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || data.error || 'Error al iniciar sesión');
-
-      const token = data.data ? data.data.token : data.token;
+      const { token } = await ApiClient.login({ email, password });
       localStorage.setItem('andriu-token', token);
       window.location.href = 'index.html';
     } catch (err) {
@@ -92,15 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const res = await fetch(`${API_URL}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || data.error || 'Error al registrarse');
-
-      const token = data.data ? data.data.token : data.token;
+      const { token } = await ApiClient.register({ name, email, password });
       localStorage.setItem('andriu-token', token);
       window.location.href = 'index.html';
     } catch (err) {
@@ -112,25 +91,9 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const email = document.getElementById('forgot-email').value;
     try {
-      const res = await fetch(`${API_URL}/auth/forgot-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Error');
-
-      showToast(data.message, 'success');
-      // For local testing, log token or show it
-      if (data.token) {
-        console.log("Token de recuperación (para entorno local):", data.token);
-        // Opcional: autollenar para facilidad de pruebas
-        setTimeout(() => {
-          document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-          document.getElementById('tab-reset').classList.add('active');
-          document.getElementById('reset-token').value = data.token;
-        }, 2000);
-      }
+      const result = await ApiClient.requestPasswordReset(email);
+      showToast(result.message, 'success');
+      e.target.reset();
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -141,14 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const token = document.getElementById('reset-token').value;
     const newPassword = document.getElementById('reset-password').value;
     try {
-      const res = await fetch(`${API_URL}/auth/reset-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, newPassword })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Error');
-
+      await ApiClient.resetPassword(token, newPassword);
       showToast('Contraseña actualizada. Ahora puedes iniciar sesión.', 'success');
       setTimeout(() => {
         window.location.href = 'login.html';
@@ -180,28 +136,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function handleGoogleCredentialResponse(response) {
   if (!response.credential) {
-    console.error('Google response error:', response);
     showToast('Error de autenticación con Google', 'error');
     return;
   }
   try {
-    const res = await fetch(`${API_URL}/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken: response.credential })
-    });
-    const data = await res.json();
-    
-    if (!res.ok) {
-      let errorMsg = 'Error al iniciar con Google';
-      if (typeof data.error === 'string') errorMsg = data.error;
-      else if (data.error && data.error.length > 0) errorMsg = data.error[0].message; // Para errores de Zod
-      else if (typeof data.message === 'string') errorMsg = data.message;
-      else if (data.error?.message) errorMsg = data.error.message;
-      throw new Error(errorMsg);
-    }
-
-    const token = data.data ? data.data.token : data.token;
+    const { token } = await ApiClient.googleLogin(response.credential);
     localStorage.setItem('andriu-token', token);
     window.location.href = 'index.html';
   } catch (err) {
@@ -214,10 +153,11 @@ function showToast(message, type = 'info') {
   if (!container) return;
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
-  toast.innerHTML = `
-    <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
-    <span>${message}</span>
-  `;
+  const icon = document.createElement('i');
+  icon.className = `fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}`;
+  const text = document.createElement('span');
+  text.textContent = message;
+  toast.append(icon, text);
   container.appendChild(toast);
   setTimeout(() => {
     toast.classList.add('toast-exit');

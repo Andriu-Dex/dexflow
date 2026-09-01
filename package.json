@@ -4,7 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node dev.js",
+    "dev": "nodemon dev.js",
+    "check": "node --check src/app.js && node --check src/database/migrate.js && node --check tools/run-postgres-integration.js && node --check dev.js && node --check api/index.js && node --check public/api.js && node --check public/login.js && node --check public/app.js",
+    "test": "node --test",
+    "test:postgres": "node tools/run-postgres-integration.js",
+    "migrate": "node src/database/migrate.js"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +24,7 @@
     "express": "^5.2.1",
     "google-auth-library": "^11.0.2",
     "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^9.1.0",
     "pg": "^8.23.0",
     "zod": "^4.4.3"
   },

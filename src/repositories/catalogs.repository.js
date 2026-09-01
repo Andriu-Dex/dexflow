@@ -5,6 +5,14 @@ async function findAllSubjects(userId) {
   return result.rows;
 }
 
+async function findSubjectById(userId, id) {
+  const result = await pool.query(
+    'SELECT * FROM subjects WHERE id = $1 AND user_id = $2',
+    [id, userId]
+  );
+  return result.rows[0] || null;
+}
+
 async function createSubject(userId, { name, color }) {
   const result = await pool.query(
     'INSERT INTO subjects (user_id, name, color) VALUES ($1, $2, $3) RETURNING *',
@@ -33,6 +41,14 @@ async function findAllPriorities(userId) {
   return result.rows;
 }
 
+async function findPriorityById(userId, id) {
+  const result = await pool.query(
+    'SELECT * FROM priorities WHERE id = $1 AND user_id = $2',
+    [id, userId]
+  );
+  return result.rows[0] || null;
+}
+
 async function createPriority(userId, { name, color, icon, level }) {
   const result = await pool.query(
     'INSERT INTO priorities (user_id, name, color, icon, level) VALUES ($1, $2, $3, $4, $5) RETURNING *',
@@ -56,10 +72,12 @@ async function deletePriority(userId, id) {
 
 module.exports = {
   findAllSubjects,
+  findSubjectById,
   createSubject,
   updateSubject,
   deleteSubject,
   findAllPriorities,
+  findPriorityById,
   createPriority,
   updatePriority,
   deletePriority

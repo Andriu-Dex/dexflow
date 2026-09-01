@@ -15,14 +15,25 @@ async function findByGoogleId(googleId) {
   return result.rows[0] || null;
 }
 
-async function create(user) {
-  const result = await pool.query(
+async function create(user, database = pool) {
+  const result = await database.query(
     `INSERT INTO users (email, name, password_hash, google_id, avatar_url)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING id, email, name, avatar_url, created_at`,
     [user.email, user.name, user.password_hash, user.google_id, user.avatar_url]
   );
   return result.rows[0];
+}
+
+async function linkGoogleIdentity(userId, googleId, avatarUrl) {
+  const result = await pool.query(
+    `UPDATE users
+     SET google_id = $1, avatar_url = COALESCE($2, avatar_url), updated_at = CURRENT_TIMESTAMP
+     WHERE id = $3 AND (google_id IS NULL OR google_id = $1)
+     RETURNING *`,
+    [googleId, avatarUrl, userId]
+  );
+  return result.rows[0] || null;
 }
 
 async function updateResetToken(userId, hash, expiresAt) {
@@ -32,11 +43,23 @@ async function updateResetToken(userId, hash, expiresAt) {
   );
 }
 
+async function clearResetToken(userId) {
+  await pool.query(
+    'UPDATE users SET reset_token_hash = NULL, reset_token_expires = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+    [userId]
+  );
+}
+
 async function updatePassword(userId, passwordHash) {
   await pool.query(
     'UPDATE users SET password_hash = $1, reset_token_hash = NULL, reset_token_expires = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
     [passwordHash, userId]
   );
+}
+
+async function findByResetTokenHash(hash) {
+  const result = await pool.query('SELECT * FROM users WHERE reset_token_hash = $1', [hash]);
+  return result.rows[0] || null;
 }
 
 // === Blacklist (Revoked Tokens) ===
@@ -64,16 +87,13 @@ module.exports = {
   findById,
   findByGoogleId,
   create,
+  linkGoogleIdentity,
   updateResetToken,
+  clearResetToken,
   updatePassword,
+  findByResetTokenHash,
   revokeToken,
   isTokenRevoked,
   cleanUpRevokedTokens
 };
-
-async function findByResetTokenHash(hash) {
-  const result = await pool.query('SELECT * FROM users WHERE reset_token_hash = $1', [hash]);
-  return result.rows[0] || null;
-}
-module.exports.findByResetTokenHash = findByResetTokenHash;
 

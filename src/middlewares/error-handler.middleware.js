@@ -1,4 +1,5 @@
 const { AppError } = require('../errors/AppError');
+const logger = require('../utils/logger');
 
 function errorHandler(err, req, res, next) {
   // If it's a known operational error
@@ -16,20 +17,23 @@ function errorHandler(err, req, res, next) {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Invalid input data',
-        details: err.errors // Provide specific validation issues
+        message: 'Los datos enviados no son válidos.',
+        details: err.issues
       }
     });
   }
 
   // Log unexpected internal errors
-  console.error('Unhandled Error:', err);
+  logger.error('Unhandled request error', err, {
+    method: req.method,
+    path: req.path
+  });
 
   // Generic 500 response for unknown errors to prevent leaking details
   return res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred'
+      message: 'Ocurrió un error inesperado.'
     }
   });
 }

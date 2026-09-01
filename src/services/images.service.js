@@ -2,12 +2,17 @@ const imagesRepository = require('../repositories/images.repository');
 const tasksRepository = require('../repositories/tasks.repository');
 const cloudinaryAdapter = require('../integrations/cloudinary.adapter');
 const { NotFoundError, ValidationError, ConflictError } = require('../errors/AppError');
+const logger = require('../utils/logger');
 
 function getUploadSignature() {
   return cloudinaryAdapter.generateUploadSignature();
 }
 
 async function getImagesByTaskId(userId, taskId) {
+  const task = await tasksRepository.findById(userId, taskId);
+  if (!task) {
+    throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+  }
   return await imagesRepository.findByTaskId(userId, taskId);
 }
 
@@ -53,7 +58,7 @@ async function deleteImage(userId, id) {
   try {
     await cloudinaryAdapter.deleteAsset(publicId);
   } catch (error) {
-    console.error(`Failed to delete Cloudinary asset ${publicId}:`, error);
+    logger.error('Cloudinary cleanup failed after deleting image metadata', error);
     // Even if Cloudinary deletion fails, we've already deleted it from DB. 
     // This could leave orphans in Cloudinary, but the DB is clean. 
     // A robust system might use a message queue or background job to retry.

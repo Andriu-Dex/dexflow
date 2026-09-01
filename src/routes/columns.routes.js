@@ -27,7 +27,7 @@ router.put(
 router.patch(
   '/:id/reorder', 
   validate(schemas.idParamSchema),
-  validate(z.object({ body: z.object({ position_order: z.number().int() }) })),
+  validate(z.object({ body: z.object({ position_order: z.number().int().nonnegative() }) })),
   columnsController.reorderColumn
 );
 

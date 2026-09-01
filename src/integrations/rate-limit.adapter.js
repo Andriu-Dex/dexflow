@@ -1,5 +1,6 @@
 const { Redis } = require('@upstash/redis');
 const config = require('../config/env');
+const logger = require('../utils/logger');
 
 let redisClient = null;
 
@@ -9,7 +10,7 @@ if (config.redis.url && config.redis.token) {
     token: config.redis.token,
   });
 } else {
-  console.warn('⚠️ Upstash Redis configuration missing. Rate limiting will use a local fallback or be disabled.');
+  logger.warn('Redis configuration is missing; distributed rate limiting is unavailable');
 }
 
 /**

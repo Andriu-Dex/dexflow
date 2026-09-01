@@ -1,5 +1,6 @@
 const cloudinary = require('cloudinary').v2;
 const config = require('../config/env');
+const logger = require('../utils/logger');
 
 if (config.cloudinary.cloudName && config.cloudinary.apiKey && config.cloudinary.apiSecret) {
   cloudinary.config({
@@ -8,7 +9,7 @@ if (config.cloudinary.cloudName && config.cloudinary.apiKey && config.cloudinary
     api_secret: config.cloudinary.apiSecret,
   });
 } else {
-  console.warn('⚠️ Cloudinary configuration missing.');
+  logger.warn('Cloudinary configuration is missing');
 }
 
 /**
@@ -45,7 +46,7 @@ async function deleteAsset(publicId) {
   return new Promise((resolve, reject) => {
     cloudinary.uploader.destroy(publicId, (error, result) => {
       if (error) {
-        console.error('Error deleting asset from Cloudinary:', error);
+        logger.error('Failed to delete an asset from Cloudinary', error);
         return reject(error);
       }
       resolve(result);

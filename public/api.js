@@ -9,17 +9,17 @@ class ApiClient {
     };
   }
 
-  static async request(endpoint, method = 'GET', body = null) {
+  static async request(endpoint, method = 'GET', body = null, options = {}) {
     try {
-      const options = {
+      const requestOptions = {
         method,
         headers: this.getHeaders(),
       };
-      if (body) options.body = JSON.stringify(body);
+      if (body) requestOptions.body = JSON.stringify(body);
 
-      const res = await fetch(`${API_URL}${endpoint}`, options);
+      const res = await fetch(`${API_URL}${endpoint}`, requestOptions);
       
-      if (res.status === 401) {
+      if (res.status === 401 && options.redirectOnUnauthorized !== false) {
         // Unauthorized, clear token and redirect to login
         localStorage.removeItem('andriu-token');
         window.location.href = 'login.html';
@@ -48,11 +48,33 @@ class ApiClient {
   static async post(endpoint, data) { return this.request(endpoint, 'POST', data); }
   static async put(endpoint, data) { return this.request(endpoint, 'PUT', data); }
   static async delete(endpoint) { return this.request(endpoint, 'DELETE'); }
+
+  static async login(credentials) {
+    return this.request('/auth/login', 'POST', credentials, { redirectOnUnauthorized: false });
+  }
+  static async register(account) {
+    return this.request('/auth/register', 'POST', account, { redirectOnUnauthorized: false });
+  }
+  static async googleLogin(idToken) {
+    return this.request('/auth/google', 'POST', { idToken }, { redirectOnUnauthorized: false });
+  }
+  static async requestPasswordReset(email) {
+    return this.request('/auth/forgot-password', 'POST', { email }, { redirectOnUnauthorized: false });
+  }
+  static async resetPassword(token, newPassword) {
+    return this.request('/auth/reset-password', 'POST', { token, newPassword }, { redirectOnUnauthorized: false });
+  }
   
   // Specific API calls
   static async getTasks() { return this.get('/tasks'); }
   static async createTask(data) { return this.post('/tasks', data); }
   static async updateTask(id, data) { return this.put(`/tasks/${id}`, data); }
+  static async reorderTask(id, columnId, positionOrder) {
+    return this.request(`/tasks/${id}/reorder`, 'PATCH', {
+      column_id: columnId,
+      position_order: positionOrder
+    });
+  }
   static async deleteTask(id) { return this.delete(`/tasks/${id}`); }
 
   static async getColumns() { return this.get('/columns'); }

@@ -14,6 +14,13 @@ const imageMetadataSchema = z.object({
   })
 });
 
+const taskIdParamSchema = z.object({
+  params: z.object({
+    taskId: z.coerce.number().int().positive('El ID de la tarea debe ser un número positivo')
+  })
+});
+
 module.exports = {
-  imageMetadataSchema
+  imageMetadataSchema,
+  taskIdParamSchema
 };
