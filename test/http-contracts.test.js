@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const jwt = require('jsonwebtoken');
 
 process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:5432/dexflow_test';
 process.env.JWT_SECRET ||= 'test-secret-that-is-not-used-in-production';
@@ -8,8 +9,15 @@ const rateLimitAdapter = require('../src/integrations/rate-limit.adapter');
 rateLimitAdapter.increment = async () => 1;
 
 const authService = require('../src/services/auth.service');
+const boardsService = require('../src/services/boards.service');
+const columnsService = require('../src/services/columns.service');
+const userRepository = require('../src/repositories/users.repository');
+const config = require('../src/config/env');
 const originalRegister = authService.register;
 const originalForgotPassword = authService.forgotPassword;
+const originalListBoards = boardsService.listBoards;
+const originalGetAllColumns = columnsService.getAllColumns;
+const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
   token: 'test-token'
@@ -34,6 +42,9 @@ async function withServer(callback) {
 test.after(async () => {
   authService.register = originalRegister;
   authService.forgotPassword = originalForgotPassword;
+  boardsService.listBoards = originalListBoards;
+  columnsService.getAllColumns = originalGetAllColumns;
+  userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
 
@@ -117,5 +128,51 @@ test('protected routes reject invalid tokens without querying application data',
     assert.equal(response.status, 401);
     assert.equal(body.error.code, 'UNAUTHORIZED_ERROR');
     assert.equal(body.error.message, 'Firma de token inválida.');
+  });
+});
+
+test('board listing authenticates and returns the paginated API contract', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  boardsService.listBoards = async (userId, query) => {
+    serviceInput = { userId, query };
+    return {
+      items: [{ id: 12, name: 'Tablero personal', role: 'owner' }],
+      pagination: { limit: query.limit, offset: query.offset, has_more: false }
+    };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards?limit=10&offset=20`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, { userId: 7, query: { limit: 10, offset: 20 } });
+    assert.equal(body.data.items[0].name, 'Tablero personal');
+    assert.deepEqual(body.data.pagination, { limit: 10, offset: 20, has_more: false });
+  });
+});
+
+test('nested column routes pass the validated board context to the service', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  columnsService.getAllColumns = async (userId, boardId) => {
+    serviceInput = { userId, boardId };
+    return [{ id: 3, board_id: boardId, name: 'Pendiente' }];
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/columns`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
+    assert.equal(body.data[0].board_id, 12);
   });
 });

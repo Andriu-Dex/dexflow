@@ -3,11 +3,14 @@ const columnsController = require('../controllers/columns.controller');
 const authenticate = require('../middlewares/authenticate.middleware');
 const validate = require('../middlewares/validate.middleware');
 const schemas = require('../validators/catalog.schemas');
+const captureBoardContext = require('../middlewares/board-context.middleware');
 const { z } = require('zod');
 
-const router = Router();
+const router = Router({ mergeParams: true });
 
 router.use(authenticate);
+router.use(validate(schemas.boardContextSchema));
+router.use(captureBoardContext);
 
 router.get('/', columnsController.getAllColumns);
 

@@ -9,9 +9,16 @@ function validate(schema) {
       });
 
       // Replace req properties with validated ones (removes unknown properties)
-      req.body = validatedData.body || req.body;
-      req.query = validatedData.query || req.query;
-      req.params = validatedData.params || req.params;
+      if (validatedData.body !== undefined) req.body = validatedData.body;
+      if (validatedData.params !== undefined) req.params = validatedData.params;
+      if (validatedData.query !== undefined) {
+        Object.defineProperty(req, 'query', {
+          value: validatedData.query,
+          writable: true,
+          configurable: true,
+          enumerable: true
+        });
+      }
 
       next();
     } catch (error) {

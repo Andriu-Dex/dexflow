@@ -5,4 +5,4 @@ server/uploads/*
 .DS_Store
 scripts
 plan.md
-agents.md
+AGENTS.md

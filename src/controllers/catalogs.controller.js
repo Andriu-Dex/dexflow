@@ -3,7 +3,7 @@ const catalogsService = require('../services/catalogs.service');
 // Subjects
 async function getAllSubjects(req, res, next) {
   try {
-    const subjects = await catalogsService.getAllSubjects(req.user.id);
+    const subjects = await catalogsService.getAllSubjects(req.user.id, req.boardId);
     res.status(200).json({ data: subjects });
   } catch (error) {
     next(error);
@@ -12,7 +12,7 @@ async function getAllSubjects(req, res, next) {
 
 async function createSubject(req, res, next) {
   try {
-    const subject = await catalogsService.createSubject(req.user.id, req.body);
+    const subject = await catalogsService.createSubject(req.user.id, req.body, req.boardId);
     res.status(201).json({ data: subject });
   } catch (error) {
     next(error);
@@ -21,7 +21,7 @@ async function createSubject(req, res, next) {
 
 async function updateSubject(req, res, next) {
   try {
-    const subject = await catalogsService.updateSubject(req.user.id, req.params.id, req.body);
+    const subject = await catalogsService.updateSubject(req.user.id, req.params.id, req.body, req.boardId);
     res.status(200).json({ data: subject });
   } catch (error) {
     next(error);
@@ -30,7 +30,7 @@ async function updateSubject(req, res, next) {
 
 async function deleteSubject(req, res, next) {
   try {
-    await catalogsService.deleteSubject(req.user.id, req.params.id);
+    await catalogsService.deleteSubject(req.user.id, req.params.id, req.boardId);
     res.status(204).send();
   } catch (error) {
     next(error);
@@ -40,7 +40,7 @@ async function deleteSubject(req, res, next) {
 // Priorities
 async function getAllPriorities(req, res, next) {
   try {
-    const priorities = await catalogsService.getAllPriorities(req.user.id);
+    const priorities = await catalogsService.getAllPriorities(req.user.id, req.boardId);
     res.status(200).json({ data: priorities });
   } catch (error) {
     next(error);
@@ -49,7 +49,7 @@ async function getAllPriorities(req, res, next) {
 
 async function createPriority(req, res, next) {
   try {
-    const priority = await catalogsService.createPriority(req.user.id, req.body);
+    const priority = await catalogsService.createPriority(req.user.id, req.body, req.boardId);
     res.status(201).json({ data: priority });
   } catch (error) {
     next(error);
@@ -58,7 +58,7 @@ async function createPriority(req, res, next) {
 
 async function updatePriority(req, res, next) {
   try {
-    const priority = await catalogsService.updatePriority(req.user.id, req.params.id, req.body);
+    const priority = await catalogsService.updatePriority(req.user.id, req.params.id, req.body, req.boardId);
     res.status(200).json({ data: priority });
   } catch (error) {
     next(error);
@@ -67,7 +67,7 @@ async function updatePriority(req, res, next) {
 
 async function deletePriority(req, res, next) {
   try {
-    await catalogsService.deletePriority(req.user.id, req.params.id);
+    await catalogsService.deletePriority(req.user.id, req.params.id, req.boardId);
     res.status(204).send();
   } catch (error) {
     next(error);

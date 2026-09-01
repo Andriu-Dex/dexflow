@@ -1,14 +1,23 @@
 const catalogsRepository = require('../repositories/catalogs.repository');
+const boardAccessService = require('./board-access.service');
 const { NotFoundError, ConflictError } = require('../errors/AppError');
 
-// Subjects
-async function getAllSubjects(userId) {
-  return await catalogsRepository.findAllSubjects(userId);
+async function authorizeIfBoardScoped(userId, boardId, operation) {
+  if (boardId !== undefined) {
+    await boardAccessService.authorizeBoard(userId, boardId, operation);
+  }
 }
 
-async function createSubject(userId, data) {
+// Subjects
+async function getAllSubjects(userId, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
+  return await catalogsRepository.findAllSubjects(userId, boardId);
+}
+
+async function createSubject(userId, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
   try {
-    return await catalogsRepository.createSubject(userId, data);
+    return await catalogsRepository.createSubject(userId, data, boardId);
   } catch (error) {
     if (error.code === '23505') { // unique violation in pg
       throw new ConflictError('Ya existe una materia con ese nombre.');
@@ -17,9 +26,10 @@ async function createSubject(userId, data) {
   }
 }
 
-async function updateSubject(userId, id, data) {
+async function updateSubject(userId, id, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
   try {
-    const updated = await catalogsRepository.updateSubject(userId, id, data);
+    const updated = await catalogsRepository.updateSubject(userId, id, data, boardId);
     if (!updated) {
       throw new NotFoundError('Materia no encontrada o no tienes permisos.');
     }
@@ -32,8 +42,9 @@ async function updateSubject(userId, id, data) {
   }
 }
 
-async function deleteSubject(userId, id) {
-  const deleted = await catalogsRepository.deleteSubject(userId, id);
+async function deleteSubject(userId, id, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  const deleted = await catalogsRepository.deleteSubject(userId, id, boardId);
   if (!deleted) {
     throw new NotFoundError('Materia no encontrada o no tienes permisos.');
   }
@@ -41,13 +52,15 @@ async function deleteSubject(userId, id) {
 }
 
 // Priorities
-async function getAllPriorities(userId) {
-  return await catalogsRepository.findAllPriorities(userId);
+async function getAllPriorities(userId, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
+  return await catalogsRepository.findAllPriorities(userId, boardId);
 }
 
-async function createPriority(userId, data) {
+async function createPriority(userId, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
   try {
-    return await catalogsRepository.createPriority(userId, data);
+    return await catalogsRepository.createPriority(userId, data, boardId);
   } catch (error) {
     if (error.code === '23505') {
       throw new ConflictError('Ya existe una prioridad con ese nombre.');
@@ -56,9 +69,10 @@ async function createPriority(userId, data) {
   }
 }
 
-async function updatePriority(userId, id, data) {
+async function updatePriority(userId, id, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
   try {
-    const updated = await catalogsRepository.updatePriority(userId, id, data);
+    const updated = await catalogsRepository.updatePriority(userId, id, data, boardId);
     if (!updated) {
       throw new NotFoundError('Prioridad no encontrada o no tienes permisos.');
     }
@@ -71,8 +85,9 @@ async function updatePriority(userId, id, data) {
   }
 }
 
-async function deletePriority(userId, id) {
-  const deleted = await catalogsRepository.deletePriority(userId, id);
+async function deletePriority(userId, id, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  const deleted = await catalogsRepository.deletePriority(userId, id, boardId);
   if (!deleted) {
     throw new NotFoundError('Prioridad no encontrada o no tienes permisos.');
   }

@@ -90,3 +90,104 @@ test('personal board onboarding creates memberships and board-scoped defaults', 
     settings_count: 1
   });
 });
+
+test('workspace owners can create boards while regular members cannot', {
+  skip: integrationEnabled ? false : 'Requires an isolated PostgreSQL test database.'
+}, async (context) => {
+  const { Pool } = require('pg');
+  const boardsRepository = require('../src/repositories/boards.repository');
+  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  context.after(() => pool.end());
+
+  const ownerResult = await pool.query(`
+    SELECT u.id AS user_id, w.id AS workspace_id
+    FROM users u
+    JOIN workspaces w ON w.owner_id = u.id
+    WHERE u.email = 'legacy-migration@example.test'
+  `);
+  const owner = ownerResult.rows[0];
+  const board = await boardsRepository.create(owner.user_id, {
+    workspace_id: owner.workspace_id,
+    name: 'Segundo tablero',
+    description: 'Creado durante la prueba',
+    visibility: 'workspace'
+  }, pool);
+
+  assert.equal(board.name, 'Segundo tablero');
+  assert.equal(board.role, 'owner');
+  const membershipResult = await pool.query(
+    'SELECT role FROM board_members WHERE board_id = $1 AND user_id = $2',
+    [board.id, owner.user_id]
+  );
+  assert.equal(membershipResult.rows[0].role, 'owner');
+
+  const memberResult = await pool.query(
+    `INSERT INTO users (email, name, password_hash)
+     VALUES ('workspace-member@example.test', 'Miembro', 'test-hash')
+     RETURNING id`
+  );
+  const memberId = memberResult.rows[0].id;
+  await pool.query(
+    `INSERT INTO workspace_members (workspace_id, user_id, role)
+     VALUES ($1, $2, 'member')`,
+    [owner.workspace_id, memberId]
+  );
+
+  const unauthorizedBoard = await boardsRepository.create(memberId, {
+    workspace_id: owner.workspace_id,
+    name: 'No autorizado',
+    description: '',
+    visibility: 'private'
+  }, pool);
+  assert.equal(unauthorizedBoard, null);
+});
+
+test('board-scoped columns allow members to read and reject viewer mutations', {
+  skip: integrationEnabled ? false : 'Requires an isolated PostgreSQL test database.'
+}, async (context) => {
+  const { Pool } = require('pg');
+  const columnsService = require('../src/services/columns.service');
+  const applicationPool = require('../src/config/database');
+  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  context.after(async () => {
+    await pool.end();
+    await applicationPool.end();
+  });
+
+  const boardResult = await pool.query(`
+    SELECT u.id AS owner_id, b.id AS board_id
+    FROM users u
+    JOIN boards b ON b.owner_id = u.id AND b.is_personal = TRUE
+    WHERE u.email = 'legacy-migration@example.test'
+  `);
+  const { owner_id: ownerId, board_id: boardId } = boardResult.rows[0];
+  const viewerResult = await pool.query(
+    `INSERT INTO users (email, name, password_hash)
+     VALUES ('board-viewer@example.test', 'Observador', 'test-hash')
+     RETURNING id`
+  );
+  const viewerId = viewerResult.rows[0].id;
+  await pool.query(
+    `INSERT INTO board_members (board_id, user_id, role)
+     VALUES ($1, $2, 'viewer')`,
+    [boardId, viewerId]
+  );
+
+  const column = await columnsService.createColumn(ownerId, {
+    name: 'Columna compartida',
+    color: '#112233',
+    is_done: false
+  }, boardId);
+  assert.equal(column.board_id, boardId);
+
+  const visibleColumns = await columnsService.getAllColumns(viewerId, boardId);
+  assert.equal(visibleColumns.some((candidate) => candidate.id === column.id), true);
+  await assert.rejects(
+    columnsService.createColumn(viewerId, {
+      name: 'No permitida',
+      color: '#445566',
+      is_done: false
+    }, boardId),
+    (error) => error.statusCode === 403
+  );
+});

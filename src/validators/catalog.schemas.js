@@ -7,7 +7,14 @@ const colorSchema = z.string().regex(
 
 const idParamSchema = z.object({
   params: z.object({
-    id: z.coerce.number().int().positive('El ID debe ser un número positivo')
+    id: z.coerce.number().int().positive('El ID debe ser un número positivo'),
+    boardId: z.coerce.number().int().positive('El ID del tablero debe ser positivo').optional()
+  })
+});
+
+const boardContextSchema = z.object({
+  params: z.object({
+    boardId: z.coerce.number().int().positive('El ID del tablero debe ser positivo').optional()
   })
 });
 
@@ -38,6 +45,7 @@ const prioritySchema = z.object({
 
 module.exports = {
   idParamSchema,
+  boardContextSchema,
   columnSchema,
   subjectSchema,
   prioritySchema

@@ -1,5 +1,4 @@
 const pool = require('../config/database');
-const boardDefaultsRepository = require('./board-defaults.repository');
 
 async function findAllForUser(userId, limit, offset) {
   const result = await pool.query(`
@@ -75,7 +74,6 @@ async function create(userId, data, database = pool) {
        VALUES ($1, $2, 'owner')`,
       [board.id, userId]
     );
-    await boardDefaultsRepository.seedBoardDefaults(userId, board.id, client);
     await client.query('COMMIT');
     return { ...board, role: 'owner' };
   } catch (error) {

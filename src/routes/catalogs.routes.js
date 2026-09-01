@@ -3,11 +3,14 @@ const catalogsController = require('../controllers/catalogs.controller');
 const authenticate = require('../middlewares/authenticate.middleware');
 const validate = require('../middlewares/validate.middleware');
 const schemas = require('../validators/catalog.schemas');
+const captureBoardContext = require('../middlewares/board-context.middleware');
 
-const router = Router();
+const router = Router({ mergeParams: true });
 
 // All catalog routes require authentication
 router.use(authenticate);
+router.use(validate(schemas.boardContextSchema));
+router.use(captureBoardContext);
 
 // Subjects
 router.get('/subjects', catalogsController.getAllSubjects);
