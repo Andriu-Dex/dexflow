@@ -8,8 +8,8 @@ const boardsRepository = require('../src/repositories/boards.repository');
 const { BOARD_OPERATIONS, authorizeBoard } = require('../src/services/board-access.service');
 
 const permissionMatrix = {
-  owner: ['read', 'write', 'administer', 'delete'],
-  admin: ['read', 'write', 'administer'],
+  owner: ['read', 'write', 'administer', 'restore', 'delete'],
+  admin: ['read', 'write', 'administer', 'restore'],
   member: ['read', 'write'],
   viewer: ['read']
 };
@@ -62,6 +62,7 @@ test('archived boards remain readable but reject mutations', async (context) => 
   }));
 
   assert.equal((await authorizeBoard(7, 12, BOARD_OPERATIONS.READ)).id, 12);
+  assert.equal((await authorizeBoard(7, 12, BOARD_OPERATIONS.RESTORE)).id, 12);
   await assert.rejects(
     authorizeBoard(7, 12, BOARD_OPERATIONS.WRITE),
     (error) => error.statusCode === 409

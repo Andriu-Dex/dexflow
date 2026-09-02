@@ -20,6 +20,14 @@ const migrations = [
   {
     name: '004_expand_board_ownership',
     path: path.join(__dirname, 'migrations', '004_expand_board_ownership.sql')
+  },
+  {
+    name: '005_scope_uniqueness_to_boards',
+    path: path.join(__dirname, 'migrations', '005_scope_uniqueness_to_boards.sql')
+  },
+  {
+    name: '006_add_last_board_view',
+    path: path.join(__dirname, 'migrations', '006_add_last_board_view.sql')
   }
 ];
 

@@ -5,6 +5,7 @@ const BOARD_OPERATIONS = Object.freeze({
   READ: 'read',
   WRITE: 'write',
   ADMINISTER: 'administer',
+  RESTORE: 'restore',
   DELETE: 'delete'
 });
 
@@ -12,6 +13,7 @@ const allowedRoles = Object.freeze({
   [BOARD_OPERATIONS.READ]: new Set(['owner', 'admin', 'member', 'viewer']),
   [BOARD_OPERATIONS.WRITE]: new Set(['owner', 'admin', 'member']),
   [BOARD_OPERATIONS.ADMINISTER]: new Set(['owner', 'admin']),
+  [BOARD_OPERATIONS.RESTORE]: new Set(['owner', 'admin']),
   [BOARD_OPERATIONS.DELETE]: new Set(['owner'])
 });
 
@@ -28,7 +30,7 @@ async function authorizeBoard(userId, boardId, operation) {
   if (!roles.has(board.role)) {
     throw new ForbiddenError('Tu rol no permite realizar esta acción.');
   }
-  if (operation !== BOARD_OPERATIONS.READ && board.is_archived) {
+  if (![BOARD_OPERATIONS.READ, BOARD_OPERATIONS.RESTORE].includes(operation) && board.is_archived) {
     throw new ConflictError('No puedes modificar un tablero archivado.');
   }
 

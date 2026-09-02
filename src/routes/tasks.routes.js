@@ -3,11 +3,14 @@ const tasksController = require('../controllers/tasks.controller');
 const authenticate = require('../middlewares/authenticate.middleware');
 const validate = require('../middlewares/validate.middleware');
 const schemas = require('../validators/task.schemas');
-const { idParamSchema } = require('../validators/catalog.schemas');
+const { idParamSchema, boardContextSchema } = require('../validators/catalog.schemas');
+const captureBoardContext = require('../middlewares/board-context.middleware');
 
-const router = Router();
+const router = Router({ mergeParams: true });
 
 router.use(authenticate);
+router.use(validate(boardContextSchema));
+router.use(captureBoardContext);
 
 router.get('/', tasksController.getAllActive);
 

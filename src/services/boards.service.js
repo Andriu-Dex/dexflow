@@ -28,8 +28,42 @@ async function createBoard(userId, data) {
   return board;
 }
 
+async function updateBoard(userId, boardId, data) {
+  await authorizeBoard(userId, boardId, BOARD_OPERATIONS.ADMINISTER);
+  const board = await boardsRepository.update(boardId, data);
+  if (!board) throw new NotFoundError('Tablero no encontrado o no tienes acceso.');
+  return board;
+}
+
+async function duplicateBoard(userId, boardId, data) {
+  await authorizeBoard(userId, boardId, BOARD_OPERATIONS.ADMINISTER);
+  const board = await boardsRepository.duplicate(userId, boardId, data);
+  if (!board) {
+    throw new NotFoundError('El espacio de trabajo no está disponible o no puedes crear tableros en él.');
+  }
+  return board;
+}
+
+async function archiveBoard(userId, boardId) {
+  await authorizeBoard(userId, boardId, BOARD_OPERATIONS.ADMINISTER);
+  const board = await boardsRepository.setArchived(boardId, true);
+  if (!board) throw new NotFoundError('Tablero no encontrado o no tienes acceso.');
+  return board;
+}
+
+async function restoreBoard(userId, boardId) {
+  await authorizeBoard(userId, boardId, BOARD_OPERATIONS.RESTORE);
+  const board = await boardsRepository.setArchived(boardId, false);
+  if (!board) throw new NotFoundError('Tablero no encontrado o no tienes acceso.');
+  return board;
+}
+
 module.exports = {
   listBoards,
   getBoard,
-  createBoard
+  createBoard,
+  updateBoard,
+  duplicateBoard,
+  archiveBoard,
+  restoreBoard
 };

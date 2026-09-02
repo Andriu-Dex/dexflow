@@ -26,9 +26,12 @@ const BG_GRADIENTS = [
 ];
 
 const STORAGE_KEY = 'dex-flow-data';
+const CURRENT_BOARD_KEY = 'dex-flow-current-board';
 
 // ---- STATE ----
 let state = {
+  boards: [],
+  currentBoardId: null,
   tasks: [],
   columns: [
     { id: 'col_1', label: 'Genericas', color: '#e2445c', isDone: false },
@@ -48,9 +51,259 @@ let state = {
 
 // ---- STORAGE ----
 function saveState() {
-  const toSave = { ...state };
-  // Don't save large base64 images inline; save a flag
+  const toSave = {
+    celebrationImages: state.celebrationImages,
+    celebrationEffect: state.celebrationEffect,
+    celebrationDuration: state.celebrationDuration,
+    celebrationIntensity: state.celebrationIntensity,
+    currentView: state.currentView,
+    sortBy: state.sortBy
+  };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+}
+
+function renderBoardSelector() {
+  const selector = document.getElementById('board-selector');
+  const options = state.boards.map((board) => new Option(
+    board.is_archived
+      ? `${board.name} (archivado)`
+      : board.role === 'viewer' ? `${board.name} (solo lectura)` : board.name,
+    board.id
+  ));
+  selector.replaceChildren(...(options.length
+    ? options
+    : [new Option('No hay tableros disponibles', '')]));
+  selector.value = state.currentBoardId ? String(state.currentBoardId) : '';
+  selector.disabled = state.boards.length === 0;
+  const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
+  const createButton = document.getElementById('btn-create-board');
+  createButton.disabled = !currentBoard || !['owner', 'admin'].includes(currentBoard.workspace_role);
+  createButton.title = createButton.disabled
+    ? 'Tu rol no permite crear tableros en este espacio'
+    : 'Crear tablero';
+  applyBoardPermissions();
+}
+
+function canWriteCurrentBoard() {
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  return Boolean(board && !board.is_archived && ['owner', 'admin', 'member'].includes(board.role));
+}
+
+function applyBoardPermissions() {
+  const canWrite = canWriteCurrentBoard();
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  const canAdminister = Boolean(board && ['owner', 'admin'].includes(board.role));
+  ['btn-add-column', 'btn-bg-settings', 'btn-widget-settings', 'btn-conditional-color'].forEach((id) => {
+    const control = document.getElementById(id);
+    if (!control) return;
+    control.disabled = !canWrite;
+    if (!canWrite) control.title = 'Tablero disponible en modo de solo lectura';
+  });
+  ['detail-btn-edit', 'detail-btn-delete'].forEach((id) => {
+    const control = document.getElementById(id);
+    if (control) control.disabled = !canWrite;
+  });
+  const editButton = document.getElementById('btn-edit-board');
+  const duplicateButton = document.getElementById('btn-duplicate-board');
+  const archiveButton = document.getElementById('btn-toggle-board-archive');
+  const boardMenuButton = document.getElementById('btn-board-menu');
+  const menuEditButton = document.getElementById('board-menu-edit');
+  const menuDuplicateButton = document.getElementById('board-menu-duplicate');
+  const menuArchiveButton = document.getElementById('board-menu-archive');
+  if (editButton) editButton.disabled = !canAdminister || board.is_archived;
+  if (duplicateButton) {
+    duplicateButton.disabled = !canAdminister
+      || board.is_archived
+      || !['owner', 'admin'].includes(board.workspace_role);
+  }
+  if (archiveButton) {
+    archiveButton.disabled = !canAdminister;
+    archiveButton.title = board?.is_archived ? 'Restaurar tablero' : 'Archivar tablero';
+    archiveButton.setAttribute('aria-label', archiveButton.title);
+    archiveButton.innerHTML = board?.is_archived
+      ? '<i class="fas fa-box-open"></i>'
+      : '<i class="fas fa-box-archive"></i>';
+  }
+  if (boardMenuButton) boardMenuButton.disabled = !canAdminister;
+  if (menuEditButton) menuEditButton.disabled = !canAdminister || board.is_archived;
+  if (menuDuplicateButton) {
+    menuDuplicateButton.disabled = !canAdminister
+      || board.is_archived
+      || !['owner', 'admin'].includes(board.workspace_role);
+  }
+  if (menuArchiveButton) {
+    menuArchiveButton.disabled = !canAdminister;
+    menuArchiveButton.innerHTML = board?.is_archived
+      ? '<i class="fas fa-box-open"></i> Restaurar tablero'
+      : '<i class="fas fa-box-archive"></i> Archivar tablero';
+  }
+}
+
+async function loadBoards() {
+  const response = await window.api.getBoards();
+  state.boards = response.items;
+  const savedBoardId = Number(localStorage.getItem(CURRENT_BOARD_KEY));
+  const savedBoard = state.boards.find((board) => board.id === savedBoardId);
+  const firstActiveBoard = state.boards.find((board) => !board.is_archived);
+  state.currentBoardId = (savedBoard || firstActiveBoard || state.boards[0])?.id || null;
+  if (state.currentBoardId) {
+    localStorage.setItem(CURRENT_BOARD_KEY, String(state.currentBoardId));
+  } else {
+    localStorage.removeItem(CURRENT_BOARD_KEY);
+  }
+  renderBoardSelector();
+}
+
+async function persistBoardSettings() {
+  if (!state.currentBoardId) return;
+  await Promise.all([
+    window.api.updateSettings(state.currentBoardId, {
+      background_type: state.background.type,
+      background_value: state.background.value,
+      background_opacity: state.background.opacity,
+      custom_image_url: state.background.customImage,
+      color_rules_enabled: state.colorRulesEnabled,
+      last_view: state.currentView
+    }),
+    window.api.replaceColorRules(state.currentBoardId, state.colorRules.map((rule) => ({
+      target: rule.target,
+      column_name: rule.column,
+      value_text: rule.value,
+      color: rule.color
+    })))
+  ]);
+}
+
+async function persistCurrentView() {
+  if (!state.currentBoardId || !canWriteCurrentBoard()) return;
+  await window.api.updateSettings(state.currentBoardId, {
+    background_type: state.background.type,
+    background_value: state.background.value,
+    background_opacity: state.background.opacity,
+    custom_image_url: state.background.customImage,
+    color_rules_enabled: state.colorRulesEnabled,
+    last_view: state.currentView
+  });
+}
+
+async function persistBoardSettingsOrRestore() {
+  try {
+    await persistBoardSettings();
+  } catch (error) {
+    console.error('Error saving board settings:', error);
+    await loadState();
+    applyBackground();
+    refreshCurrentView();
+    showToast(error.message || 'No se pudo guardar la configuración', 'error');
+  }
+}
+
+let boardModalMode = 'create';
+
+function openBoardModal(mode) {
+  boardModalMode = mode;
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  const isCreate = mode === 'create';
+  const isDuplicate = mode === 'duplicate';
+  document.getElementById('board-modal-title').textContent = isCreate
+    ? 'Crear tablero'
+    : isDuplicate ? 'Duplicar tablero' : 'Editar tablero';
+  document.getElementById('board-name').value = isCreate
+    ? ''
+    : isDuplicate ? `${board.name} (copia)` : board.name;
+  document.getElementById('board-description').value = isCreate ? '' : board.description;
+  document.getElementById('board-visibility').value = isCreate ? 'private' : board.visibility;
+  document.getElementById('board-description-group').classList.toggle('hidden', isDuplicate);
+  document.getElementById('board-visibility-group').classList.toggle('hidden', isDuplicate);
+  document.getElementById('board-copy-cards-group').classList.toggle('hidden', !isDuplicate);
+  document.getElementById('board-copy-cards').checked = true;
+  document.getElementById('modal-board-save').innerHTML = isCreate
+    ? '<i class="fas fa-plus"></i> Crear tablero'
+    : isDuplicate ? '<i class="fas fa-copy"></i> Duplicar tablero' : '<i class="fas fa-save"></i> Guardar cambios';
+  document.getElementById('board-name').classList.remove('error');
+  document.getElementById('modal-board').classList.remove('hidden');
+  document.getElementById('board-name').focus();
+}
+
+function closeBoardModal() {
+  document.getElementById('modal-board').classList.add('hidden');
+}
+
+async function saveBoard() {
+  const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
+  const nameInput = document.getElementById('board-name');
+  const name = nameInput.value.trim();
+  if (!name) {
+    nameInput.classList.add('error');
+    nameInput.focus();
+    return;
+  }
+
+  const saveButton = document.getElementById('modal-board-save');
+  saveButton.disabled = true;
+  try {
+    let board;
+    if (boardModalMode === 'create') {
+      board = await window.api.createBoard({
+        workspace_id: currentBoard.workspace_id,
+        name,
+        description: document.getElementById('board-description').value.trim(),
+        visibility: document.getElementById('board-visibility').value
+      });
+      localStorage.setItem(CURRENT_BOARD_KEY, String(board.id));
+    } else if (boardModalMode === 'duplicate') {
+      board = await window.api.duplicateBoard(currentBoard.id, {
+        name,
+        include_cards: document.getElementById('board-copy-cards').checked
+      });
+      localStorage.setItem(CURRENT_BOARD_KEY, String(board.id));
+    } else {
+      board = await window.api.updateBoard(currentBoard.id, {
+        name,
+        description: document.getElementById('board-description').value.trim(),
+        visibility: document.getElementById('board-visibility').value
+      });
+    }
+    await loadBoards();
+    await loadState();
+    populateCatalogSelects();
+    applyBackground();
+    switchView(state.currentView, { persist: false });
+    closeBoardModal();
+    showToast(
+      boardModalMode === 'create'
+        ? 'Tablero creado'
+        : boardModalMode === 'duplicate' ? 'Tablero duplicado' : 'Tablero actualizado',
+      'success'
+    );
+  } catch (error) {
+    console.error('Error saving board:', error);
+    showToast(error.message || 'No se pudo guardar el tablero', 'error');
+  } finally {
+    saveButton.disabled = false;
+  }
+}
+
+async function toggleBoardArchive() {
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  if (!board) return;
+  const action = board.is_archived ? 'restaurar' : 'archivar';
+  const confirmed = await showConfirmModal(`¿Quieres ${action} el tablero "${board.name}"?`);
+  if (!confirmed) return;
+
+  try {
+    if (board.is_archived) await window.api.restoreBoard(board.id);
+    else await window.api.archiveBoard(board.id);
+    await loadBoards();
+    await loadState();
+    populateCatalogSelects();
+    applyBackground();
+    switchView(state.currentView, { persist: false });
+    showToast(board.is_archived ? 'Tablero restaurado' : 'Tablero archivado', 'success');
+  } catch (error) {
+    console.error('Error changing board archive state:', error);
+    showToast(error.message || 'No se pudo actualizar el tablero', 'error');
+  }
 }
 
 async function loadState() {
@@ -58,12 +311,20 @@ async function loadState() {
     // Show a small loading indicator if possible, or just wait
     console.log("Cargando datos desde la API...");
 
-    // Fetch all catalogs and tasks concurrently
-    const [tasksRes, columnsRes, subjectsRes, prioritiesRes] = await Promise.all([
-      window.api.getTasks(),
-      window.api.getColumns(),
-      window.api.get('/catalogs/subjects'),
-      window.api.get('/catalogs/priorities')
+    if (!state.currentBoardId) {
+      state.tasks = [];
+      state.columns = [];
+      state.subjects = [];
+      state.priorities = [];
+      return;
+    }
+
+    const [tasksRes, columnsRes, subjectsRes, prioritiesRes, settingsRes] = await Promise.all([
+      window.api.getTasks(state.currentBoardId),
+      window.api.getColumns(state.currentBoardId),
+      window.api.getSubjects(state.currentBoardId),
+      window.api.getPriorities(state.currentBoardId),
+      window.api.getSettings(state.currentBoardId)
     ]);
 
     // Update global mappings if needed (or just use them directly)
@@ -77,6 +338,22 @@ async function loadState() {
 
     state.subjects = subjectsRes;
     state.priorities = prioritiesRes;
+
+    const preferences = settingsRes.preferences;
+    state.background = preferences ? {
+      type: preferences.background_type,
+      value: preferences.background_value,
+      opacity: preferences.background_opacity,
+      customImage: preferences.custom_image_url
+    } : { type: 'default', value: null, opacity: 85, customImage: null };
+    state.colorRules = settingsRes.color_rules.map((rule) => ({
+      target: rule.target,
+      column: rule.column_name,
+      value: rule.value_text,
+      color: rule.color
+    }));
+    state.colorRulesEnabled = preferences?.color_rules_enabled || false;
+    state.currentView = preferences?.last_view || 'table';
 
     // We could overwrite the constants, but let's keep it simple
     // Map backend tasks to frontend structure
@@ -102,10 +379,7 @@ async function loadState() {
       state.celebrationDuration = Math.min(3, Math.max(0.8, Number(parsed.celebrationDuration) || 1.5));
       state.celebrationIntensity = Math.min(5, Math.max(1, Number(parsed.celebrationIntensity) || 1));
 
-      state.background = parsed.background || { type: 'default', value: null, opacity: 85, customImage: null };
-      state.colorRules = parsed.colorRules || [];
-      state.colorRulesEnabled = parsed.colorRulesEnabled || false;
-      state.currentView = parsed.currentView || 'table';
+      if (!preferences) state.currentView = parsed.currentView || 'table';
       state.sortBy = parsed.sortBy || null;
     } else {
       state.celebrationImages = [];
@@ -117,6 +391,7 @@ async function loadState() {
   } catch (e) {
     console.error('Error loading state from API:', e);
     showToast('Error de conexión al cargar datos', 'error');
+    throw e;
   }
 }
 
@@ -189,6 +464,15 @@ function showConfirmModal(message) {
 function renderTable() {
   const tbody = document.getElementById('table-body');
   const tasks = getFilteredTasks();
+  const canWrite = canWriteCurrentBoard();
+
+  if (tasks.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" class="empty-state">No hay tareas en este tablero.</td>
+      </tr>`;
+    return;
+  }
 
   tbody.innerHTML = tasks.map(task => {
     const materiaColor = getMateriaColor(task.materia);
@@ -219,7 +503,7 @@ function renderTable() {
         <td class="cell-fecha">${formatDate(task.fecha)}</td>
         <td style="padding:8px 12px;color:var(--text-muted);font-size:13px;">${escapeHtml(task.designado || '')}</td>
         <td style="text-align:center;">
-          <button style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;" title="Eliminar" onclick="deleteTask(${task.id})">
+          <button style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;" title="Eliminar" onclick="deleteTask(${task.id})" ${canWrite ? '' : 'disabled'}>
             <i class="fas fa-trash-alt"></i>
           </button>
         </td>
@@ -233,6 +517,12 @@ function renderTable() {
 function renderKanban() {
   const board = document.getElementById('kanban-board');
   const tasks = getFilteredTasks();
+  const canWrite = canWriteCurrentBoard();
+
+  if (state.columns.length === 0) {
+    board.innerHTML = '<div class="empty-state">Este tablero todavía no tiene columnas.</div>';
+    return;
+  }
 
   board.innerHTML = state.columns.map(col => {
     const columnTasks = tasks.filter(t => t.estado === col.label);
@@ -248,7 +538,7 @@ function renderKanban() {
       const doneClass = col.isDone ? 'is-done-task' : '';
 
       return `
-        <div class="kanban-card ${doneClass}" draggable="true" data-id="${task.id}" style="${cardStyle}">
+        <div class="kanban-card ${doneClass}" draggable="${canWrite}" data-id="${task.id}" style="${cardStyle}">
           <div class="card-title">${escapeHtml(task.name)}</div>
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
           <div class="card-tags">
@@ -269,21 +559,21 @@ function renderKanban() {
             <span>${escapeHtml(col.label)} ${col.isDone ? '<i class="fas fa-check-circle" style="font-size:10px;margin-left:4px;opacity:0.8;" title="Columna de Finalización"></i>' : ''}</span>
             <span class="column-count">${columnTasks.length}</span>
           </div>
-          <div class="column-actions">
+          ${canWrite ? `<div class="column-actions">
             <button class="column-edit" data-id="${col.id}" title="Editar columna"><i class="fas fa-pen"></i></button>
             <button class="column-delete" data-id="${col.id}" title="Eliminar columna"><i class="fas fa-trash-alt"></i></button>
-          </div>
+          </div>` : ''}
         </div>
         <div class="kanban-cards" data-estado="${escapeAttribute(col.label)}">
           ${cardsHtml}
         </div>
-        <div class="kanban-add-item" data-estado="${escapeAttribute(col.label)}">
+        ${canWrite ? `<div class="kanban-add-item" data-estado="${escapeAttribute(col.label)}">
           <i class="fas fa-plus"></i> Agregar elemento
-        </div>
+        </div>` : ''}
       </div>`;
   }).join('');
 
-  setupDragAndDrop();
+  if (canWrite) setupDragAndDrop();
 }
 
 function applySort() {
@@ -351,7 +641,7 @@ function getFilteredTasks() {
 }
 
 // ---- VIEW SWITCHING ----
-function switchView(view) {
+function switchView(view, { persist = true } = {}) {
   state.currentView = view;
   document.getElementById('table-view').classList.toggle('hidden', view !== 'table');
   document.getElementById('kanban-view').classList.toggle('hidden', view !== 'kanban');
@@ -363,6 +653,12 @@ function switchView(view) {
   if (view === 'table') renderTable();
   else renderKanban();
   saveState();
+  if (persist) {
+    persistCurrentView().catch((error) => {
+      console.error('Error saving the current board view:', error);
+      showToast('No se pudo guardar la vista seleccionada', 'error');
+    });
+  }
 }
 
 // ---- CELL EDITING DROPDOWN ----
@@ -446,7 +742,7 @@ async function updateTask(taskId, field, value) {
       payload.notes = value;
     }
 
-    await window.api.updateTask(taskId, payload);
+    await window.api.updateTask(state.currentBoardId, taskId, payload);
     await loadState();
 
     if (state.currentView === 'table') renderTable();
@@ -460,7 +756,7 @@ async function updateTask(taskId, field, value) {
 
 async function deleteTask(taskId) {
   try {
-    await window.api.deleteTask(taskId);
+    await window.api.deleteTask(state.currentBoardId, taskId);
     await loadState();
     if (state.currentView === 'table') renderTable();
     else renderKanban();
@@ -544,7 +840,7 @@ async function validateAndCreateTask() {
     if (fecha) payload.due_date = fecha;
     if (designado) payload.assignee = designado;
 
-    const newTask = await window.api.createTask(payload);
+    const newTask = await window.api.createTask(state.currentBoardId, payload);
 
     // Refresh fully from server or manually insert
     await loadState();
@@ -686,7 +982,7 @@ async function validateAndSaveEdit() {
     if (fecha) payload.due_date = fecha;
     if (designado) payload.assignee = designado;
 
-    await window.api.updateTask(currentEditTaskId, payload);
+    await window.api.updateTask(state.currentBoardId, currentEditTaskId, payload);
     await loadState();
 
     closeEditTaskModal();
@@ -790,11 +1086,11 @@ function renderColorRules() {
   `).join('');
 
   list.querySelectorAll('.rule-delete').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       state.colorRules.splice(parseInt(btn.dataset.index), 1);
-      saveState();
       renderColorRules();
       refreshCurrentView();
+      await persistBoardSettingsOrRestore();
     });
   });
 }
@@ -817,7 +1113,7 @@ function updateRuleValueOptions() {
   replaceSelectOptions(valueSelect, 'Valor...', values);
 }
 
-function addColorRule() {
+async function addColorRule() {
   const column = document.getElementById('rule-column').value;
   const value = document.getElementById('rule-value').value;
   const target = document.getElementById('rule-target').value;
@@ -829,9 +1125,9 @@ function addColorRule() {
   }
 
   state.colorRules.push({ column, value, target, color });
-  saveState();
   renderColorRules();
   refreshCurrentView();
+  await persistBoardSettingsOrRestore();
 
   // Reset form
   document.getElementById('rule-column').value = '';
@@ -932,13 +1228,13 @@ function renderBgImagePreview() {
       <div class="bg-image-preview" style="background-image:url('${state.background.customImage}');">
         <button class="remove-image" id="remove-bg-image"><i class="fas fa-times"></i></button>
       </div>`;
-    document.getElementById('remove-bg-image').addEventListener('click', () => {
+    document.getElementById('remove-bg-image').addEventListener('click', async () => {
       state.background.type = 'default';
       state.background.customImage = null;
       state.background.value = null;
       renderBgImagePreview();
       applyBackground();
-      saveState();
+      await persistBoardSettingsOrRestore();
     });
   } else {
     container.innerHTML = '';
@@ -965,7 +1261,7 @@ async function handleBgImageUpload(file) {
     renderBgColors();
     renderBgGradients();
     applyBackground();
-    saveState();
+    await persistBoardSettingsOrRestore();
     showToast('Imagen de fondo aplicada', 'success');
   } catch (error) {
     console.error('Error uploading background:', error);
@@ -994,7 +1290,7 @@ function applyBackground() {
   }
 }
 
-function resetBackground() {
+async function resetBackground() {
   state.background = { type: 'default', value: null, opacity: 85, customImage: null };
   applyBackground();
   renderBgColors();
@@ -1002,7 +1298,7 @@ function resetBackground() {
   renderBgImagePreview();
   document.getElementById('bg-opacity').value = 85;
   document.getElementById('opacity-value').textContent = '85%';
-  saveState();
+  await persistBoardSettingsOrRestore();
   showToast('Fondo restablecido', 'info');
 }
 
@@ -1085,7 +1381,7 @@ function setupDragAndDrop() {
       if (!changedColumn && !changedPosition) return;
 
       try {
-        await window.api.reorderTask(taskId, newColumn.id, newPosition);
+        await window.api.reorderTask(state.currentBoardId, taskId, newColumn.id, newPosition);
         await loadState();
         renderKanban();
         if (newColumn.isDone && (!oldColumn || !oldColumn.isDone)) playCelebration();
@@ -1149,7 +1445,7 @@ function setupDragAndDrop() {
       const newPos = newOrderIds.indexOf(colId);
       
       try {
-        await window.api.reorderColumn(colId, newPos);
+        await window.api.reorderColumn(state.currentBoardId, colId, newPos);
         await loadState();
         renderKanban();
       } catch (err) {
@@ -1446,10 +1742,10 @@ async function saveColumn() {
     const payload = { name, color, is_done: isDone };
     if (editingColumnId) {
       // Edit existing
-      await window.api.updateColumn(editingColumnId, payload);
+      await window.api.updateColumn(state.currentBoardId, editingColumnId, payload);
     } else {
       // Create new
-      await window.api.createColumn(payload);
+      await window.api.createColumn(state.currentBoardId, payload);
     }
 
     await loadState();
@@ -1465,7 +1761,7 @@ async function saveColumn() {
 async function deleteColumn() {
   if (!editingColumnId) return;
   try {
-    await window.api.deleteColumn(editingColumnId);
+    await window.api.deleteColumn(state.currentBoardId, editingColumnId);
     await loadState();
     closeColumnModal();
     refreshCurrentView();
@@ -1519,6 +1815,59 @@ function refreshCurrentView() {
 
 // ---- EVENT SETUP ----
 function setupEventListeners() {
+  const boardSelector = document.getElementById('board-selector');
+  boardSelector.addEventListener('change', async (event) => {
+    const previousBoardId = state.currentBoardId;
+    boardSelector.disabled = true;
+    state.currentBoardId = Number(event.target.value);
+
+    try {
+      localStorage.setItem(CURRENT_BOARD_KEY, String(state.currentBoardId));
+      await loadState();
+      populateCatalogSelects();
+      applyBackground();
+      switchView(state.currentView, { persist: false });
+      renderBoardSelector();
+    } catch (error) {
+      state.currentBoardId = previousBoardId;
+      localStorage.setItem(CURRENT_BOARD_KEY, String(previousBoardId));
+      boardSelector.value = String(previousBoardId);
+      showToast('No se pudo cambiar de tablero', 'error');
+    } finally {
+      boardSelector.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-create-board').addEventListener('click', () => openBoardModal('create'));
+  document.getElementById('btn-edit-board').addEventListener('click', () => openBoardModal('edit'));
+  document.getElementById('btn-duplicate-board').addEventListener('click', () => openBoardModal('duplicate'));
+  document.getElementById('btn-toggle-board-archive').addEventListener('click', toggleBoardArchive);
+  document.getElementById('btn-board-menu').addEventListener('click', (event) => {
+    event.stopPropagation();
+    document.getElementById('board-actions-dropdown').classList.toggle('open');
+  });
+  document.getElementById('board-menu-edit').addEventListener('click', () => {
+    document.getElementById('board-actions-dropdown').classList.remove('open');
+    openBoardModal('edit');
+  });
+  document.getElementById('board-menu-duplicate').addEventListener('click', () => {
+    document.getElementById('board-actions-dropdown').classList.remove('open');
+    openBoardModal('duplicate');
+  });
+  document.getElementById('board-menu-archive').addEventListener('click', () => {
+    document.getElementById('board-actions-dropdown').classList.remove('open');
+    toggleBoardArchive();
+  });
+  document.getElementById('modal-board-close').addEventListener('click', closeBoardModal);
+  document.getElementById('modal-board-cancel').addEventListener('click', closeBoardModal);
+  document.getElementById('modal-board-save').addEventListener('click', saveBoard);
+  document.getElementById('board-name').addEventListener('input', (event) => {
+    event.target.classList.remove('error');
+  });
+  document.getElementById('board-name').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') saveBoard();
+  });
+
   // Tab switching
   document.querySelectorAll('.tab[data-view]').forEach(tab => {
     tab.addEventListener('click', () => switchView(tab.dataset.view));
@@ -1620,10 +1969,10 @@ function setupEventListeners() {
   document.getElementById('modal-cond-close').addEventListener('click', closeConditionalModal);
   document.getElementById('modal-cond-cancel').addEventListener('click', closeConditionalModal);
 
-  document.getElementById('toggle-color-rules').addEventListener('change', (e) => {
+  document.getElementById('toggle-color-rules').addEventListener('change', async (e) => {
     state.colorRulesEnabled = e.target.checked;
-    saveState();
     refreshCurrentView();
+    await persistBoardSettingsOrRestore();
   });
 
   document.getElementById('rule-column').addEventListener('change', updateRuleValueOptions);
@@ -1632,8 +1981,8 @@ function setupEventListeners() {
   // Background modal
   document.getElementById('btn-bg-settings').addEventListener('click', openBackgroundModal);
   document.getElementById('modal-bg-close').addEventListener('click', closeBackgroundModal);
-  document.getElementById('modal-bg-apply').addEventListener('click', () => {
-    saveState();
+  document.getElementById('modal-bg-apply').addEventListener('click', async () => {
+    await persistBoardSettingsOrRestore();
     closeBackgroundModal();
     showToast('Fondo guardado', 'success');
   });
@@ -1665,6 +2014,10 @@ function setupEventListeners() {
   document.getElementById('table-body').addEventListener('click', (e) => {
     const td = e.target.closest('td.cell-colored');
     if (td) {
+      if (!canWriteCurrentBoard()) {
+        showToast('Este tablero está disponible en modo de solo lectura', 'info');
+        return;
+      }
       const taskId = parseInt(td.dataset.id);
       const field = td.dataset.field;
       showCellDropdown(td, taskId, field);
@@ -1678,6 +2031,10 @@ function setupEventListeners() {
     const commentBtn = e.target.closest('.comment-btn');
     if (commentBtn) {
       e.stopPropagation();
+      if (!canWriteCurrentBoard()) {
+        showToast('Este tablero está disponible en modo de solo lectura', 'info');
+        return;
+      }
       const taskId = parseInt(commentBtn.dataset.id);
       openNotesModal(taskId);
       return;
@@ -1702,7 +2059,7 @@ function setupEventListeners() {
   // Kanban card right-click → context menu
   document.getElementById('kanban-board').addEventListener('contextmenu', (e) => {
     const card = e.target.closest('.kanban-card');
-    if (card) {
+    if (card && canWriteCurrentBoard()) {
       const taskId = parseInt(card.dataset.id);
       showContextMenu(e, taskId);
     }
@@ -1732,7 +2089,7 @@ function setupEventListeners() {
         if (!confirmed) return;
         try {
           for (const task of columnTasks) {
-            await window.api.deleteTask(task.id);
+            await window.api.deleteTask(state.currentBoardId, task.id);
           }
         } catch (err) {
           showToast('Error al eliminar las tareas de la columna', 'error');
@@ -1744,7 +2101,7 @@ function setupEventListeners() {
       }
       
       try {
-        await window.api.deleteColumn(colId);
+        await window.api.deleteColumn(state.currentBoardId, colId);
         await loadState();
         refreshCurrentView();
         showToast('Columna eliminada', 'success');
@@ -1854,6 +2211,9 @@ function setupEventListeners() {
       const sortDrop = document.getElementById('sort-dropdown');
       if (sortDrop) sortDrop.classList.remove('open');
     }
+    if (!e.target.closest('.board-actions-menu')) {
+      document.getElementById('board-actions-dropdown').classList.remove('open');
+    }
     if (!e.target.closest('#context-menu')) {
       closeContextMenu();
     }
@@ -1875,6 +2235,7 @@ function setupEventListeners() {
       closeContextMenu();
       document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden'));
       document.getElementById('more-dropdown').classList.remove('open');
+      document.getElementById('board-actions-dropdown').classList.remove('open');
     }
   });
 
@@ -1909,14 +2270,19 @@ async function init() {
     if (btnTheme) btnTheme.innerHTML = '<i class="fas fa-sun"></i>';
   }
 
-  await loadState();
+  try {
+    await loadBoards();
+    await loadState();
+  } catch (error) {
+    console.error('Error loading boards:', error);
+    showToast('No se pudieron cargar tus tableros', 'error');
+  }
   populateCatalogSelects();
   setupEventListeners();
   applyBackground();
   renderAnimationImages();
 
-  if (state.currentView === 'table') renderTable();
-  else switchView(state.currentView);
+  switchView(state.currentView, { persist: false });
 }
 
 document.addEventListener('DOMContentLoaded', init);

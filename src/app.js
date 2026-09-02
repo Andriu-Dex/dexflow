@@ -29,15 +29,14 @@ const columnsRoutes = require('./routes/columns.routes');
 const tasksRoutes = require('./routes/tasks.routes');
 const imagesRoutes = require('./routes/images.routes');
 const boardsRoutes = require('./routes/boards.routes');
+const settingsRoutes = require('./routes/settings.routes');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/cron', cronRoutes);
 app.use('/api/boards/:boardId/catalogs', catalogsRoutes);
 app.use('/api/boards/:boardId/columns', columnsRoutes);
-app.use('/api/catalogs', catalogsRoutes);
-app.use('/api/columns', columnsRoutes);
-
-app.use('/api/tasks', tasksRoutes);
+app.use('/api/boards/:boardId/tasks', tasksRoutes);
+app.use('/api/boards/:boardId/settings', settingsRoutes);
 
 app.use('/api/images', imagesRoutes);
 app.use('/api/boards', boardsRoutes);

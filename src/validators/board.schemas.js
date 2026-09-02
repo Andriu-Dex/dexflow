@@ -22,8 +22,25 @@ const createBoardSchema = z.object({
   })
 });
 
+const updateBoardSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(1, 'El nombre es obligatorio').max(100),
+    description: z.string().trim().max(2000).optional().default(''),
+    visibility: z.enum(['private', 'workspace', 'public'])
+  })
+});
+
+const duplicateBoardSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(1, 'El nombre es obligatorio').max(100),
+    include_cards: z.boolean().optional().default(true)
+  })
+});
+
 module.exports = {
   boardIdParamSchema,
   listBoardsSchema,
-  createBoardSchema
+  createBoardSchema,
+  updateBoardSchema,
+  duplicateBoardSchema
 };

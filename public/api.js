@@ -66,26 +66,47 @@ class ApiClient {
   }
   
   // Specific API calls
-  static async getTasks() { return this.get('/tasks'); }
-  static async createTask(data) { return this.post('/tasks', data); }
-  static async updateTask(id, data) { return this.put(`/tasks/${id}`, data); }
-  static async reorderTask(id, columnId, positionOrder) {
-    return this.request(`/tasks/${id}/reorder`, 'PATCH', {
+  static boardEndpoint(boardId, resource = '') {
+    if (!Number.isInteger(Number(boardId)) || Number(boardId) <= 0) {
+      throw new Error('Selecciona un tablero válido.');
+    }
+    return `/boards/${Number(boardId)}${resource}`;
+  }
+
+  static async getBoards() { return this.get('/boards'); }
+  static async createBoard(data) { return this.post('/boards', data); }
+  static async updateBoard(boardId, data) { return this.request(this.boardEndpoint(boardId), 'PATCH', data); }
+  static async duplicateBoard(boardId, data) {
+    return this.post(this.boardEndpoint(boardId, '/duplicate'), data);
+  }
+  static async archiveBoard(boardId) { return this.post(this.boardEndpoint(boardId, '/archive')); }
+  static async restoreBoard(boardId) { return this.post(this.boardEndpoint(boardId, '/restore')); }
+
+  static async getTasks(boardId) { return this.get(this.boardEndpoint(boardId, '/tasks')); }
+  static async createTask(boardId, data) { return this.post(this.boardEndpoint(boardId, '/tasks'), data); }
+  static async updateTask(boardId, id, data) { return this.put(this.boardEndpoint(boardId, `/tasks/${id}`), data); }
+  static async reorderTask(boardId, id, columnId, positionOrder) {
+    return this.request(this.boardEndpoint(boardId, `/tasks/${id}/reorder`), 'PATCH', {
       column_id: columnId,
       position_order: positionOrder
     });
   }
-  static async deleteTask(id) { return this.delete(`/tasks/${id}`); }
+  static async deleteTask(boardId, id) { return this.delete(this.boardEndpoint(boardId, `/tasks/${id}`)); }
 
-  static async getColumns() { return this.get('/columns'); }
-  static async createColumn(data) { return this.post('/columns', data); }
-  static async updateColumn(id, data) { return this.put(`/columns/${id}`, data); }
-  static async reorderColumn(id, positionOrder) { return this.request(`/columns/${id}/reorder`, 'PATCH', { position_order: positionOrder }); }
-  static async deleteColumn(id) { return this.delete(`/columns/${id}`); }
+  static async getColumns(boardId) { return this.get(this.boardEndpoint(boardId, '/columns')); }
+  static async createColumn(boardId, data) { return this.post(this.boardEndpoint(boardId, '/columns'), data); }
+  static async updateColumn(boardId, id, data) { return this.put(this.boardEndpoint(boardId, `/columns/${id}`), data); }
+  static async reorderColumn(boardId, id, positionOrder) { return this.request(this.boardEndpoint(boardId, `/columns/${id}/reorder`), 'PATCH', { position_order: positionOrder }); }
+  static async deleteColumn(boardId, id) { return this.delete(this.boardEndpoint(boardId, `/columns/${id}`)); }
 
-  static async getCatalogs() { return this.get('/catalogs'); }
-  static async createCatalogItem(data) { return this.post('/catalogs', data); }
-  static async deleteCatalogItem(id, type) { return this.delete(`/catalogs/${id}?type=${type}`); }
+  static async getSubjects(boardId) { return this.get(this.boardEndpoint(boardId, '/catalogs/subjects')); }
+  static async getPriorities(boardId) { return this.get(this.boardEndpoint(boardId, '/catalogs/priorities')); }
+
+  static async getSettings(boardId) { return this.get(this.boardEndpoint(boardId, '/settings')); }
+  static async updateSettings(boardId, settings) { return this.put(this.boardEndpoint(boardId, '/settings'), settings); }
+  static async replaceColorRules(boardId, rules) {
+    return this.put(this.boardEndpoint(boardId, '/settings/color-rules'), { rules });
+  }
 
   // Cloudinary Direct Upload
   static async uploadImageToCloudinary(file, taskId = null) {

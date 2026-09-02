@@ -22,8 +22,35 @@
     <!-- ===== HEADER ===== -->
     <header id="app-header">
       <div class="header-left">
-        <h1 class="workspace-name"><img src="img/Logo.png" alt="Logo" class="workspace-logo"> Andriu Dex <span
-            class="chevron">▾</span></h1>
+        <h1 class="workspace-name"><img src="img/Logo.png" alt="Logo" class="workspace-logo"> DexFlow</h1>
+        <div class="board-controls">
+          <label class="board-selector-label" for="board-selector">Tablero</label>
+          <select id="board-selector" class="board-selector" aria-label="Seleccionar tablero" disabled>
+            <option>Cargando tableros...</option>
+          </select>
+          <button class="header-btn header-btn-icon" id="btn-create-board" title="Crear tablero" aria-label="Crear tablero">
+            <i class="fas fa-plus"></i>
+          </button>
+          <button class="header-btn header-btn-icon" id="btn-edit-board" title="Editar tablero" aria-label="Editar tablero">
+            <i class="fas fa-pen"></i>
+          </button>
+          <button class="header-btn header-btn-icon" id="btn-duplicate-board" title="Duplicar tablero" aria-label="Duplicar tablero">
+            <i class="fas fa-copy"></i>
+          </button>
+          <button class="header-btn header-btn-icon" id="btn-toggle-board-archive" title="Archivar tablero" aria-label="Archivar tablero">
+            <i class="fas fa-box-archive"></i>
+          </button>
+          <div class="board-actions-menu toolbar-menu">
+            <button class="header-btn header-btn-icon" id="btn-board-menu" title="Acciones del tablero" aria-label="Acciones del tablero">
+              <i class="fas fa-ellipsis-h"></i>
+            </button>
+            <div class="toolbar-dropdown" id="board-actions-dropdown">
+              <button id="board-menu-edit"><i class="fas fa-pen"></i> Editar tablero</button>
+              <button id="board-menu-duplicate"><i class="fas fa-copy"></i> Duplicar tablero</button>
+              <button id="board-menu-archive"><i class="fas fa-box-archive"></i> Archivar tablero</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="header-right">
         <button class="header-btn header-btn-icon" id="btn-theme-toggle" title="Cambiar tema (Claro/Oscuro)"><i
@@ -516,6 +543,45 @@
           <button class="btn btn-ghost" id="modal-col-cancel">Cancelar</button>
           <button class="btn btn-accent" id="modal-col-save"><i class="fas fa-save"></i> Guardar Columna</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: CONFIRMACIÓN GENERAL ===== -->
+  <div id="modal-board" class="modal-overlay hidden">
+    <div class="modal" style="max-width: 480px;">
+      <div class="modal-header">
+        <h2 id="board-modal-title">Crear tablero</h2>
+        <button class="modal-close" id="modal-board-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" id="board-description-group">
+          <label for="board-name">Nombre <span class="required">*</span></label>
+          <input type="text" class="form-input" id="board-name" maxlength="100" placeholder="Ej. Lanzamiento del producto">
+          <div class="form-error" id="error-board-name">Escribe un nombre para el tablero</div>
+        </div>
+        <div class="form-group" id="board-visibility-group">
+          <label for="board-description">Descripción</label>
+          <textarea class="form-input" id="board-description" maxlength="2000" rows="3" placeholder="Objetivo o contexto del tablero"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="board-visibility">Visibilidad</label>
+          <select class="form-input" id="board-visibility">
+            <option value="private">Privado</option>
+            <option value="workspace">Espacio de trabajo</option>
+          </select>
+        </div>
+        <div class="form-group hidden" id="board-copy-cards-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="board-copy-cards" checked>
+            Copiar también las tarjetas activas y sus subtareas
+          </label>
+          <p style="font-size:12px;color:var(--text-muted);margin-top:6px;">Los archivos adjuntos no se duplicarán.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-board-cancel">Cancelar</button>
+        <button class="btn btn-accent" id="modal-board-save"><i class="fas fa-plus"></i> Crear tablero</button>
       </div>
     </div>
   </div>

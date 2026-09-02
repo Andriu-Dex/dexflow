@@ -27,8 +27,48 @@ async function createBoard(req, res, next) {
   }
 }
 
+async function updateBoard(req, res, next) {
+  try {
+    const board = await boardsService.updateBoard(req.user.id, req.params.boardId, req.body);
+    return res.status(200).json({ data: board });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function duplicateBoard(req, res, next) {
+  try {
+    const board = await boardsService.duplicateBoard(req.user.id, req.params.boardId, req.body);
+    return res.status(201).json({ data: board });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function archiveBoard(req, res, next) {
+  try {
+    const board = await boardsService.archiveBoard(req.user.id, req.params.boardId);
+    return res.status(200).json({ data: board });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function restoreBoard(req, res, next) {
+  try {
+    const board = await boardsService.restoreBoard(req.user.id, req.params.boardId);
+    return res.status(200).json({ data: board });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   listBoards,
   getBoard,
-  createBoard
+  createBoard,
+  updateBoard,
+  duplicateBoard,
+  archiveBoard,
+  restoreBoard
 };

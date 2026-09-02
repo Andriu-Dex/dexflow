@@ -11,12 +11,17 @@ rateLimitAdapter.increment = async () => 1;
 const authService = require('../src/services/auth.service');
 const boardsService = require('../src/services/boards.service');
 const columnsService = require('../src/services/columns.service');
+const tasksService = require('../src/services/tasks.service');
+const settingsService = require('../src/services/settings.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
 const originalForgotPassword = authService.forgotPassword;
 const originalListBoards = boardsService.listBoards;
+const originalUpdateBoard = boardsService.updateBoard;
 const originalGetAllColumns = columnsService.getAllColumns;
+const originalGetAllTasks = tasksService.getAllActive;
+const originalGetSettings = settingsService.getSettings;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -43,7 +48,10 @@ test.after(async () => {
   authService.register = originalRegister;
   authService.forgotPassword = originalForgotPassword;
   boardsService.listBoards = originalListBoards;
+  boardsService.updateBoard = originalUpdateBoard;
   columnsService.getAllColumns = originalGetAllColumns;
+  tasksService.getAllActive = originalGetAllTasks;
+  settingsService.getSettings = originalGetSettings;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -118,9 +126,9 @@ test('password reset rejects malformed tokens before calling the service', async
   });
 });
 
-test('protected routes reject invalid tokens without querying application data', async () => {
+test('protected board routes reject invalid tokens without querying application data', async () => {
   await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/tasks`, {
+    const response = await fetch(`${baseUrl}/api/boards/1/tasks`, {
       headers: { Authorization: 'Bearer invalid-token' }
     });
     const body = await response.json();
@@ -128,6 +136,13 @@ test('protected routes reject invalid tokens without querying application data',
     assert.equal(response.status, 401);
     assert.equal(body.error.code, 'UNAUTHORIZED_ERROR');
     assert.equal(body.error.message, 'Firma de token inválida.');
+  });
+});
+
+test('legacy task routes without board context are no longer exposed', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/tasks`);
+    assert.equal(response.status, 404);
   });
 });
 
@@ -156,6 +171,44 @@ test('board listing authenticates and returns the paginated API contract', async
   });
 });
 
+test('board updates validate input and pass the authenticated user', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  boardsService.updateBoard = async (userId, boardId, input) => {
+    serviceInput = { userId, boardId, input };
+    return { id: boardId, ...input };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        name: 'Proyecto actualizado',
+        description: 'Nueva descripción',
+        visibility: 'workspace'
+      })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, {
+      userId: 7,
+      boardId: 12,
+      input: {
+        name: 'Proyecto actualizado',
+        description: 'Nueva descripción',
+        visibility: 'workspace'
+      }
+    });
+    assert.equal(body.data.name, 'Proyecto actualizado');
+  });
+});
+
 test('nested column routes pass the validated board context to the service', async () => {
   let serviceInput;
   userRepository.isTokenRevoked = async () => false;
@@ -174,5 +227,47 @@ test('nested column routes pass the validated board context to the service', asy
     assert.equal(response.status, 200);
     assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
     assert.equal(body.data[0].board_id, 12);
+  });
+});
+
+test('nested task routes pass the validated board context to the service', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  tasksService.getAllActive = async (userId, boardId) => {
+    serviceInput = { userId, boardId };
+    return [{ id: 9, board_id: boardId, name: 'Tarea compartida' }];
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/tasks`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
+    assert.equal(body.data[0].board_id, 12);
+  });
+});
+
+test('nested settings routes pass user and board context to the service', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  settingsService.getSettings = async (userId, boardId) => {
+    serviceInput = { userId, boardId };
+    return { preferences: null, color_rules: [] };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/settings`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
+    assert.deepEqual(body.data.color_rules, []);
   });
 });

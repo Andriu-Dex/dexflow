@@ -96,6 +96,7 @@ test('workspace owners can create boards while regular members cannot', {
 }, async (context) => {
   const { Pool } = require('pg');
   const boardsRepository = require('../src/repositories/boards.repository');
+  const boardsService = require('../src/services/boards.service');
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
   context.after(() => pool.end());
 
@@ -116,10 +117,80 @@ test('workspace owners can create boards while regular members cannot', {
   assert.equal(board.name, 'Segundo tablero');
   assert.equal(board.role, 'owner');
   const membershipResult = await pool.query(
-    'SELECT role FROM board_members WHERE board_id = $1 AND user_id = $2',
+    `SELECT
+       (SELECT role FROM board_members WHERE board_id = $1 AND user_id = $2) AS role,
+       (SELECT COUNT(*)::int FROM columns WHERE board_id = $1) AS column_count,
+       (SELECT COUNT(*)::int FROM subjects WHERE board_id = $1) AS subject_count,
+       (SELECT COUNT(*)::int FROM priorities WHERE board_id = $1) AS priority_count,
+       (SELECT COUNT(*)::int FROM user_settings WHERE board_id = $1 AND user_id = $2) AS settings_count`,
     [board.id, owner.user_id]
   );
-  assert.equal(membershipResult.rows[0].role, 'owner');
+  assert.deepEqual(membershipResult.rows[0], {
+    role: 'owner',
+    column_count: 4,
+    subject_count: 5,
+    priority_count: 4,
+    settings_count: 1
+  });
+
+  const sourceRelations = await pool.query(
+    `SELECT
+       (SELECT id FROM columns WHERE board_id = $1 ORDER BY position_order, id LIMIT 1) AS column_id,
+       (SELECT id FROM subjects WHERE board_id = $1 ORDER BY id LIMIT 1) AS subject_id,
+       (SELECT id FROM priorities WHERE board_id = $1 ORDER BY id LIMIT 1) AS priority_id`,
+    [board.id]
+  );
+  const sourceTask = await pool.query(
+    `INSERT INTO tasks (
+       user_id, board_id, name, notes, column_id, subject_id, priority_id, position_order
+     )
+     VALUES ($1, $2, 'Tarjeta para duplicar', 'Contenido copiado', $3, $4, $5, 0)
+     RETURNING id`,
+    [
+      owner.user_id,
+      board.id,
+      sourceRelations.rows[0].column_id,
+      sourceRelations.rows[0].subject_id,
+      sourceRelations.rows[0].priority_id
+    ]
+  );
+  await pool.query(
+    `INSERT INTO subtasks (task_id, title, is_completed, position_order)
+     VALUES ($1, 'Paso copiado', TRUE, 0)`,
+    [sourceTask.rows[0].id]
+  );
+
+  const duplicate = await boardsService.duplicateBoard(owner.user_id, board.id, {
+    name: 'Segundo tablero (copia)',
+    include_cards: true
+  });
+  const duplicateResult = await pool.query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM columns WHERE board_id = $1) AS column_count,
+       (SELECT COUNT(*)::int FROM subjects WHERE board_id = $1) AS subject_count,
+       (SELECT COUNT(*)::int FROM priorities WHERE board_id = $1) AS priority_count,
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND deleted_at IS NULL) AS task_count,
+       (SELECT COUNT(*)::int
+        FROM subtasks st
+        JOIN tasks t ON t.id = st.task_id
+        WHERE t.board_id = $1) AS subtask_count,
+       (SELECT COUNT(*)::int
+        FROM tasks t
+        JOIN columns c ON c.id = t.column_id
+        LEFT JOIN subjects s ON s.id = t.subject_id
+        LEFT JOIN priorities p ON p.id = t.priority_id
+        WHERE t.board_id = $1
+          AND (c.board_id <> $1 OR s.board_id <> $1 OR p.board_id <> $1)) AS cross_board_relations`,
+    [duplicate.id]
+  );
+  assert.deepEqual(duplicateResult.rows[0], {
+    column_count: 4,
+    subject_count: 5,
+    priority_count: 4,
+    task_count: 1,
+    subtask_count: 1,
+    cross_board_relations: 0
+  });
 
   const memberResult = await pool.query(
     `INSERT INTO users (email, name, password_hash)
@@ -132,6 +203,27 @@ test('workspace owners can create boards while regular members cannot', {
      VALUES ($1, $2, 'member')`,
     [owner.workspace_id, memberId]
   );
+  await pool.query(
+    `INSERT INTO board_members (board_id, user_id, role)
+     VALUES ($1, $2, 'admin')`,
+    [board.id, memberId]
+  );
+
+  const renamed = await boardsService.updateBoard(memberId, board.id, {
+    name: 'Tablero administrado',
+    description: 'Actualizado por un administrador',
+    visibility: 'workspace'
+  });
+  assert.equal(renamed.name, 'Tablero administrado');
+  assert.equal((await boardsService.archiveBoard(memberId, board.id)).is_archived, true);
+  assert.equal((await boardsService.restoreBoard(memberId, board.id)).is_archived, false);
+  await assert.rejects(
+    boardsService.duplicateBoard(memberId, board.id, {
+      name: 'Copia fuera de permiso',
+      include_cards: true
+    }),
+    (error) => error.statusCode === 404
+  );
 
   const unauthorizedBoard = await boardsRepository.create(memberId, {
     workspace_id: owner.workspace_id,
@@ -142,11 +234,13 @@ test('workspace owners can create boards while regular members cannot', {
   assert.equal(unauthorizedBoard, null);
 });
 
-test('board-scoped columns allow members to read and reject viewer mutations', {
+test('board-scoped resources allow viewer reads and reject viewer mutations', {
   skip: integrationEnabled ? false : 'Requires an isolated PostgreSQL test database.'
 }, async (context) => {
   const { Pool } = require('pg');
   const columnsService = require('../src/services/columns.service');
+  const tasksService = require('../src/services/tasks.service');
+  const settingsService = require('../src/services/settings.service');
   const applicationPool = require('../src/config/database');
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
   context.after(async () => {
@@ -182,12 +276,50 @@ test('board-scoped columns allow members to read and reject viewer mutations', {
 
   const visibleColumns = await columnsService.getAllColumns(viewerId, boardId);
   assert.equal(visibleColumns.some((candidate) => candidate.id === column.id), true);
+  const task = await tasksService.createTask(ownerId, {
+    name: 'Tarea compartida',
+    notes: '',
+    due_date: null,
+    assignee: '',
+    column_id: column.id,
+    subject_id: null,
+    priority_id: null
+  }, boardId);
+  assert.equal(task.board_id, boardId);
+  const visibleTasks = await tasksService.getAllActive(viewerId, boardId);
+  assert.equal(visibleTasks.some((candidate) => candidate.id === task.id), true);
+  await settingsService.updateSettings(ownerId, boardId, {
+    background_type: 'default',
+    background_value: null,
+    background_opacity: 85,
+    custom_image_url: null,
+    color_rules_enabled: false,
+    last_view: 'kanban'
+  });
+  const ownerSettings = await settingsService.getSettings(ownerId, boardId);
+  assert.equal(ownerSettings.preferences.last_view, 'kanban');
+  const visibleSettings = await settingsService.getSettings(viewerId, boardId);
+  assert.deepEqual(visibleSettings.color_rules, []);
   await assert.rejects(
     columnsService.createColumn(viewerId, {
       name: 'No permitida',
       color: '#445566',
       is_done: false
     }, boardId),
+    (error) => error.statusCode === 403
+  );
+  await assert.rejects(
+    tasksService.softDeleteTask(viewerId, task.id, boardId),
+    (error) => error.statusCode === 403
+  );
+  await assert.rejects(
+    settingsService.updateSettings(viewerId, boardId, {
+      background_type: 'default',
+      background_value: null,
+      background_opacity: 85,
+      custom_image_url: null,
+      color_rules_enabled: false
+    }),
     (error) => error.statusCode === 403
   );
 });

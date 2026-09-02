@@ -1,7 +1,14 @@
 const pool = require('../config/database');
 const { placeId } = require('../utils/order');
 
-async function findAllActive(userId) {
+function getScope(userId, boardId) {
+  return boardId === undefined
+    ? { column: 'user_id', value: userId, lockName: 'tasks_order_user' }
+    : { column: 'board_id', value: boardId, lockName: 'tasks_order_board' };
+}
+
+async function findAllActive(userId, boardId) {
+  const scope = getScope(userId, boardId);
   // Return all tasks that are not soft-deleted
   const result = await pool.query(`
     SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color, p.name as priority_name, p.color as priority_color, p.icon as priority_icon 
@@ -9,47 +16,56 @@ async function findAllActive(userId) {
     LEFT JOIN columns c ON t.column_id = c.id
     LEFT JOIN subjects s ON t.subject_id = s.id
     LEFT JOIN priorities p ON t.priority_id = p.id
-    WHERE t.user_id = $1 AND t.deleted_at IS NULL
+    WHERE t.${scope.column} = $1 AND t.deleted_at IS NULL
     ORDER BY c.position_order ASC, c.id ASC, t.position_order ASC, t.created_at ASC, t.id ASC
-  `, [userId]);
+  `, [scope.value]);
   return result.rows;
 }
 
-async function findById(userId, id) {
+async function findById(userId, id, boardId) {
+  const scope = getScope(userId, boardId);
   const result = await pool.query(
-    'SELECT * FROM tasks WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL',
-    [id, userId]
+    `SELECT * FROM tasks WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NULL`,
+    [id, scope.value]
   );
   return result.rows[0] || null;
 }
 
-async function create(userId, { name, notes, due_date, assignee, column_id, subject_id, priority_id }) {
+async function create(userId, { name, notes, due_date, assignee, column_id, subject_id, priority_id }, boardId) {
   const client = await pool.connect();
+  const scope = getScope(userId, boardId);
 
   try {
     await client.query('BEGIN');
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('tasks_order'), $1)", [userId]);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1), $2)', [scope.lockName, scope.value]);
     const positionResult = await client.query(
       `SELECT COALESCE(MAX(position_order), -1) + 1 AS next_position
        FROM tasks
-       WHERE user_id = $1 AND column_id = $2 AND deleted_at IS NULL`,
-      [userId, column_id]
+       WHERE ${scope.column} = $1 AND column_id = $2 AND deleted_at IS NULL`,
+      [scope.value, column_id]
     );
-    const result = await client.query(
-      `INSERT INTO tasks (user_id, name, notes, due_date, assignee, column_id, subject_id, priority_id, position_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-      [
-        userId,
-        name,
-        notes,
-        due_date,
-        assignee,
-        column_id,
-        subject_id,
-        priority_id,
-        positionResult.rows[0].next_position
-      ]
-    );
+    const values = [
+      userId,
+      name,
+      notes,
+      due_date,
+      assignee,
+      column_id,
+      subject_id,
+      priority_id,
+      positionResult.rows[0].next_position
+    ];
+    const result = boardId === undefined
+      ? await client.query(
+        `INSERT INTO tasks (user_id, name, notes, due_date, assignee, column_id, subject_id, priority_id, position_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        values
+      )
+      : await client.query(
+        `INSERT INTO tasks (user_id, board_id, name, notes, due_date, assignee, column_id, subject_id, priority_id, position_order)
+         VALUES ($1, $10, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        [...values, boardId]
+      );
     await client.query('COMMIT');
     return result.rows[0];
   } catch (error) {
@@ -60,17 +76,19 @@ async function create(userId, { name, notes, due_date, assignee, column_id, subj
   }
 }
 
-async function update(userId, id, { name, notes, due_date, assignee, column_id, subject_id, priority_id }) {
+async function update(userId, id, { name, notes, due_date, assignee, column_id, subject_id, priority_id }, boardId) {
+  const scope = getScope(userId, boardId);
   const result = await pool.query(
     `UPDATE tasks SET name = $1, notes = $2, due_date = $3, assignee = $4, column_id = $5, subject_id = $6, priority_id = $7, updated_at = CURRENT_TIMESTAMP 
-     WHERE id = $8 AND user_id = $9 AND deleted_at IS NULL RETURNING *`,
-    [name, notes, due_date, assignee, column_id, subject_id, priority_id, id, userId]
+     WHERE id = $8 AND ${scope.column} = $9 AND deleted_at IS NULL RETURNING *`,
+    [name, notes, due_date, assignee, column_id, subject_id, priority_id, id, scope.value]
   );
   return result.rows[0] || null;
 }
 
-async function reorder(userId, id, columnId, positionOrder) {
+async function reorder(userId, id, columnId, positionOrder, boardId) {
   const client = await pool.connect();
+  const scope = getScope(userId, boardId);
 
   async function updatePositions(targetColumnId, taskIds) {
     let movedTask = null;
@@ -79,9 +97,9 @@ async function reorder(userId, id, columnId, positionOrder) {
       const result = await client.query(
         `UPDATE tasks
          SET column_id = $1, position_order = $2, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $3 AND user_id = $4 AND deleted_at IS NULL
+         WHERE id = $3 AND ${scope.column} = $4 AND deleted_at IS NULL
          RETURNING *`,
-        [targetColumnId, position, taskId, userId]
+        [targetColumnId, position, taskId, scope.value]
       );
       if (taskId === id) movedTask = result.rows[0];
     }
@@ -91,11 +109,11 @@ async function reorder(userId, id, columnId, positionOrder) {
 
   try {
     await client.query('BEGIN');
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('tasks_order'), $1)", [userId]);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1), $2)', [scope.lockName, scope.value]);
 
     const targetColumnResult = await client.query(
-      'SELECT id FROM columns WHERE id = $1 AND user_id = $2 FOR UPDATE',
-      [columnId, userId]
+      `SELECT id FROM columns WHERE id = $1 AND ${scope.column} = $2 FOR UPDATE`,
+      [columnId, scope.value]
     );
     if (targetColumnResult.rowCount === 0) {
       await client.query('ROLLBACK');
@@ -103,8 +121,8 @@ async function reorder(userId, id, columnId, positionOrder) {
     }
 
     const taskResult = await client.query(
-      'SELECT id, column_id FROM tasks WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL FOR UPDATE',
-      [id, userId]
+      `SELECT id, column_id FROM tasks WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NULL FOR UPDATE`,
+      [id, scope.value]
     );
     if (taskResult.rowCount === 0) {
       await client.query('ROLLBACK');
@@ -116,10 +134,10 @@ async function reorder(userId, id, columnId, positionOrder) {
     const tasksResult = await client.query(
       `SELECT id, column_id
        FROM tasks
-       WHERE user_id = $1 AND column_id = ANY($2::int[]) AND deleted_at IS NULL
+       WHERE ${scope.column} = $1 AND column_id = ANY($2::int[]) AND deleted_at IS NULL
        ORDER BY column_id ASC, position_order ASC, created_at ASC, id ASC
        FOR UPDATE`,
-      [userId, columnIds]
+      [scope.value, columnIds]
     );
 
     let movedTask;
@@ -148,13 +166,14 @@ async function reorder(userId, id, columnId, positionOrder) {
   }
 }
 
-async function softDelete(userId, id) {
+async function softDelete(userId, id, boardId) {
+  const scope = getScope(userId, boardId);
   const result = await pool.query(
     `UPDATE tasks
      SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+     WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NULL
      RETURNING id`,
-    [id, userId]
+    [id, scope.value]
   );
   return result.rowCount > 0;
 }

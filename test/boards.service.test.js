@@ -67,3 +67,65 @@ test('board creation returns the owner-scoped board', async (context) => {
     role: 'owner'
   });
 });
+
+test('board administration authorizes before updating repository state', async (context) => {
+  const calls = [];
+  replaceMethod(context, boardsRepository, 'findAccess', async (userId, boardId) => {
+    calls.push(['access', userId, boardId]);
+    return { id: boardId, role: 'admin', is_archived: false };
+  });
+  replaceMethod(context, boardsRepository, 'update', async (...input) => {
+    calls.push(['update', ...input]);
+    return { id: input[0], ...input[1] };
+  });
+
+  const input = { name: 'Renombrado', description: '', visibility: 'private' };
+  const board = await boardsService.updateBoard(7, 12, input);
+
+  assert.equal(board.name, 'Renombrado');
+  assert.deepEqual(calls, [
+    ['access', 7, 12],
+    ['update', 12, input]
+  ]);
+});
+
+test('board restoration uses the archived-board restore policy', async (context) => {
+  const calls = [];
+  replaceMethod(context, boardsRepository, 'findAccess', async (userId, boardId) => {
+    calls.push(['access', userId, boardId]);
+    return { id: boardId, role: 'admin', is_archived: true };
+  });
+  replaceMethod(context, boardsRepository, 'setArchived', async (...input) => {
+    calls.push(['archive', ...input]);
+    return { id: input[0], is_archived: input[1] };
+  });
+
+  await boardsService.restoreBoard(7, 12);
+
+  assert.deepEqual(calls, [
+    ['access', 7, 12],
+    ['archive', 12, false]
+  ]);
+});
+
+test('regular members cannot administer a board', async (context) => {
+  let updateCalled = false;
+  replaceMethod(context, boardsRepository, 'findAccess', async () => ({
+    id: 12,
+    role: 'member',
+    is_archived: false
+  }));
+  replaceMethod(context, boardsRepository, 'update', async () => {
+    updateCalled = true;
+  });
+
+  await assert.rejects(
+    boardsService.updateBoard(7, 12, {
+      name: 'No permitido',
+      description: '',
+      visibility: 'private'
+    }),
+    (error) => error.statusCode === 403
+  );
+  assert.equal(updateCalled, false);
+});

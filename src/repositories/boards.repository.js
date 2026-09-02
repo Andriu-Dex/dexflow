@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const boardDefaultsRepository = require('./board-defaults.repository');
 
 async function findAllForUser(userId, limit, offset) {
   const result = await pool.query(`
@@ -14,10 +15,12 @@ async function findAllForUser(userId, limit, offset) {
       b.created_at,
       b.updated_at,
       bm.role,
+      wm.role AS workspace_role,
       w.name AS workspace_name
     FROM board_members bm
     JOIN boards b ON b.id = bm.board_id
     JOIN workspaces w ON w.id = b.workspace_id
+    LEFT JOIN workspace_members wm ON wm.workspace_id = b.workspace_id AND wm.user_id = $1
     WHERE bm.user_id = $1
     ORDER BY b.is_archived ASC, b.updated_at DESC, b.id DESC
     LIMIT $2 OFFSET $3
@@ -39,10 +42,12 @@ async function findAccess(userId, boardId) {
       b.created_at,
       b.updated_at,
       bm.role,
+      wm.role AS workspace_role,
       w.name AS workspace_name
     FROM boards b
     JOIN board_members bm ON bm.board_id = b.id AND bm.user_id = $1
     JOIN workspaces w ON w.id = b.workspace_id
+    LEFT JOIN workspace_members wm ON wm.workspace_id = b.workspace_id AND wm.user_id = $1
     WHERE b.id = $2
   `, [userId, boardId]);
   return result.rows[0] || null;
@@ -74,6 +79,213 @@ async function create(userId, data, database = pool) {
        VALUES ($1, $2, 'owner')`,
       [board.id, userId]
     );
+    await boardDefaultsRepository.seedBoardDefaults(userId, board.id, client);
+    await client.query('COMMIT');
+    return { ...board, role: 'owner' };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function update(boardId, data) {
+  const result = await pool.query(
+    `UPDATE boards
+     SET name = $1, description = $2, visibility = $3, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $4
+     RETURNING *`,
+    [data.name, data.description, data.visibility, boardId]
+  );
+  return result.rows[0] || null;
+}
+
+async function setArchived(boardId, isArchived) {
+  const result = await pool.query(
+    `UPDATE boards
+     SET is_archived = $1, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $2
+     RETURNING *`,
+    [isArchived, boardId]
+  );
+  return result.rows[0] || null;
+}
+
+async function duplicate(userId, sourceBoardId, data, database = pool) {
+  const client = await database.connect();
+
+  try {
+    await client.query('BEGIN');
+    const sourceResult = await client.query(
+      'SELECT * FROM boards WHERE id = $1 FOR SHARE',
+      [sourceBoardId]
+    );
+    if (sourceResult.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const sourceBoard = sourceResult.rows[0];
+    const workspaceAccessResult = await client.query(
+      `SELECT role
+       FROM workspace_members
+       WHERE workspace_id = $1 AND user_id = $2 AND role IN ('owner', 'admin')
+       FOR SHARE`,
+      [sourceBoard.workspace_id, userId]
+    );
+    if (workspaceAccessResult.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const boardResult = await client.query(
+      `INSERT INTO boards (workspace_id, owner_id, name, description, visibility)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [sourceBoard.workspace_id, userId, data.name, sourceBoard.description, sourceBoard.visibility]
+    );
+    const board = boardResult.rows[0];
+    await client.query(
+      `INSERT INTO board_members (board_id, user_id, role)
+       VALUES ($1, $2, 'owner')`,
+      [board.id, userId]
+    );
+
+    const columnMap = new Map();
+    const columnsResult = await client.query(
+      'SELECT * FROM columns WHERE board_id = $1 ORDER BY position_order ASC, id ASC',
+      [sourceBoardId]
+    );
+    for (const column of columnsResult.rows) {
+      const result = await client.query(
+        `INSERT INTO columns (user_id, board_id, name, color, is_done, position_order)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [userId, board.id, column.name, column.color, column.is_done, column.position_order]
+      );
+      columnMap.set(column.id, result.rows[0].id);
+    }
+
+    const subjectMap = new Map();
+    const subjectsResult = await client.query(
+      'SELECT * FROM subjects WHERE board_id = $1 ORDER BY id ASC',
+      [sourceBoardId]
+    );
+    for (const subject of subjectsResult.rows) {
+      const result = await client.query(
+        `INSERT INTO subjects (user_id, board_id, name, color)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        [userId, board.id, subject.name, subject.color]
+      );
+      subjectMap.set(subject.id, result.rows[0].id);
+    }
+
+    const priorityMap = new Map();
+    const prioritiesResult = await client.query(
+      'SELECT * FROM priorities WHERE board_id = $1 ORDER BY id ASC',
+      [sourceBoardId]
+    );
+    for (const priority of prioritiesResult.rows) {
+      const result = await client.query(
+        `INSERT INTO priorities (user_id, board_id, name, color, icon, level)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [userId, board.id, priority.name, priority.color, priority.icon, priority.level]
+      );
+      priorityMap.set(priority.id, result.rows[0].id);
+    }
+
+    const settingsResult = await client.query(
+      'SELECT * FROM user_settings WHERE board_id = $1 AND user_id = $2',
+      [sourceBoardId, userId]
+    );
+    const settings = settingsResult.rows[0];
+    await client.query(
+      `INSERT INTO user_settings (
+         user_id, board_id, background_type, background_value, background_opacity,
+         custom_image_url, color_rules_enabled, last_view
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        userId,
+        board.id,
+        settings?.background_type || 'default',
+        settings?.background_value || null,
+        settings?.background_opacity ?? 85,
+        settings?.custom_image_url || null,
+        settings?.color_rules_enabled || false,
+        settings?.last_view || 'table'
+      ]
+    );
+
+    const rulesResult = await client.query(
+      'SELECT * FROM color_rules WHERE board_id = $1 AND user_id = $2 ORDER BY id ASC',
+      [sourceBoardId, userId]
+    );
+    for (const rule of rulesResult.rows) {
+      await client.query(
+        `INSERT INTO color_rules (user_id, board_id, target, column_name, value_text, color)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [userId, board.id, rule.target, rule.column_name, rule.value_text, rule.color]
+      );
+    }
+
+    if (data.include_cards) {
+      const tasksResult = await client.query(
+        `SELECT * FROM tasks
+         WHERE board_id = $1 AND deleted_at IS NULL
+         ORDER BY column_id ASC, position_order ASC, id ASC`,
+        [sourceBoardId]
+      );
+      const taskIds = tasksResult.rows.map((task) => task.id);
+      const subtasksResult = taskIds.length === 0
+        ? { rows: [] }
+        : await client.query(
+          `SELECT * FROM subtasks
+           WHERE task_id = ANY($1::int[])
+           ORDER BY task_id ASC, position_order ASC, id ASC`,
+          [taskIds]
+        );
+      const subtasksByTask = new Map();
+      for (const subtask of subtasksResult.rows) {
+        const subtasks = subtasksByTask.get(subtask.task_id) || [];
+        subtasks.push(subtask);
+        subtasksByTask.set(subtask.task_id, subtasks);
+      }
+
+      for (const task of tasksResult.rows) {
+        const taskResult = await client.query(
+          `INSERT INTO tasks (
+             user_id, board_id, name, notes, due_date, assignee, column_id,
+             subject_id, priority_id, position_order
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           RETURNING id`,
+          [
+            userId,
+            board.id,
+            task.name,
+            task.notes,
+            task.due_date,
+            task.assignee,
+            columnMap.get(task.column_id),
+            task.subject_id ? subjectMap.get(task.subject_id) || null : null,
+            task.priority_id ? priorityMap.get(task.priority_id) || null : null,
+            task.position_order
+          ]
+        );
+
+        for (const subtask of subtasksByTask.get(task.id) || []) {
+          await client.query(
+            `INSERT INTO subtasks (task_id, title, is_completed, position_order)
+             VALUES ($1, $2, $3, $4)`,
+            [taskResult.rows[0].id, subtask.title, subtask.is_completed, subtask.position_order]
+          );
+        }
+      }
+    }
+
     await client.query('COMMIT');
     return { ...board, role: 'owner' };
   } catch (error) {
@@ -87,5 +299,8 @@ async function create(userId, data, database = pool) {
 module.exports = {
   findAllForUser,
   findAccess,
-  create
+  create,
+  update,
+  setArchived,
+  duplicate
 };

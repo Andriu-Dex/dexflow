@@ -20,11 +20,14 @@ test('concurrent task moves preserve contiguous positions in PostgreSQL', {
   const verificationPool = new Pool({ connectionString });
   const applicationPool = require('../src/config/database');
   const tasksRepository = require('../src/repositories/tasks.repository');
+  const onboardingRepository = require('../src/repositories/onboarding.repository');
   const email = `ordering-${crypto.randomUUID()}@example.test`;
   let userId;
+  let boardId;
 
   context.after(async () => {
     if (userId) {
+      await verificationPool.query('DELETE FROM workspaces WHERE owner_id = $1', [userId]);
       await verificationPool.query('DELETE FROM users WHERE id = $1', [userId]);
     }
     await verificationPool.end();
@@ -36,41 +39,46 @@ test('concurrent task moves preserve contiguous positions in PostgreSQL', {
     [email, 'Ordering test', 'not-a-real-password-hash']
   );
   userId = userResult.rows[0].id;
+  const onboarding = await onboardingRepository.createPersonalBoard({
+    id: userId,
+    name: 'Ordering test'
+  }, verificationPool);
+  boardId = onboarding.board.id;
 
   const columnsResult = await verificationPool.query(
-    `INSERT INTO columns (user_id, name, color, position_order)
-     VALUES ($1, 'Source', '#111111', 0), ($1, 'Target', '#222222', 1)
+    `INSERT INTO columns (user_id, board_id, name, color, position_order)
+     VALUES ($1, $2, 'Source', '#111111', 4), ($1, $2, 'Target', '#222222', 5)
      RETURNING id, name`,
-    [userId]
+    [userId, boardId]
   );
   const sourceColumnId = columnsResult.rows.find((column) => column.name === 'Source').id;
   const targetColumnId = columnsResult.rows.find((column) => column.name === 'Target').id;
 
   const tasksResult = await verificationPool.query(
-    `INSERT INTO tasks (user_id, name, column_id, position_order)
+    `INSERT INTO tasks (user_id, board_id, name, column_id, position_order)
      VALUES
-       ($1, 'Source A', $2, 0),
-       ($1, 'Source B', $2, 1),
-       ($1, 'Target A', $3, 0),
-       ($1, 'Target B', $3, 1)
+       ($1, $2, 'Source A', $3, 0),
+       ($1, $2, 'Source B', $3, 1),
+       ($1, $2, 'Target A', $4, 0),
+       ($1, $2, 'Target B', $4, 1)
      RETURNING id, name`,
-    [userId, sourceColumnId, targetColumnId]
+    [userId, boardId, sourceColumnId, targetColumnId]
   );
   const sourceAId = tasksResult.rows.find((task) => task.name === 'Source A').id;
   const sourceBId = tasksResult.rows.find((task) => task.name === 'Source B').id;
 
   const movedTasks = await Promise.all([
-    tasksRepository.reorder(userId, sourceAId, targetColumnId, 0),
-    tasksRepository.reorder(userId, sourceBId, targetColumnId, 1)
+    tasksRepository.reorder(userId, sourceAId, targetColumnId, 0, boardId),
+    tasksRepository.reorder(userId, sourceBId, targetColumnId, 1, boardId)
   ]);
   assert.equal(movedTasks.every(Boolean), true);
 
   const orderedTasks = await verificationPool.query(
     `SELECT id, column_id, position_order
      FROM tasks
-     WHERE user_id = $1 AND deleted_at IS NULL
+     WHERE board_id = $1 AND deleted_at IS NULL
      ORDER BY column_id, position_order, id`,
-    [userId]
+    [boardId]
   );
 
   const positionsByColumn = new Map();
