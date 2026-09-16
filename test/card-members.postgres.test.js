@@ -1,0 +1,109 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION_TESTS === 'true';
+
+test('card assignments are board-scoped, multiple and removed with membership', {
+  skip: integrationEnabled ? false : 'Requires an isolated PostgreSQL test database.'
+}, async (context) => {
+  const { Pool } = require('pg');
+  const tasksService = require('../src/services/tasks.service');
+  const applicationPool = require('../src/config/database');
+  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  context.after(async () => {
+    await pool.end();
+    await applicationPool.end();
+  });
+
+  const ownerResult = await pool.query(`
+    SELECT u.id, b.workspace_id
+    FROM users u
+    JOIN boards b ON b.owner_id = u.id AND b.is_personal = TRUE
+    WHERE u.email = 'legacy-migration@example.test'
+  `);
+  const owner = ownerResult.rows[0];
+  const usersResult = await pool.query(`
+    INSERT INTO users (email, name, password_hash)
+    VALUES
+      ('card-member@example.test', 'Miembro de tarjeta', 'test-hash'),
+      ('card-outsider@example.test', 'Persona externa', 'test-hash')
+    RETURNING id, email
+  `);
+  const memberId = usersResult.rows.find((user) => user.email === 'card-member@example.test').id;
+  const outsiderId = usersResult.rows.find((user) => user.email === 'card-outsider@example.test').id;
+  const boardResult = await pool.query(
+    `INSERT INTO boards (workspace_id, owner_id, name, visibility)
+     VALUES ($1, $2, 'Asignaciones', 'private')
+     RETURNING id`,
+    [owner.workspace_id, owner.id]
+  );
+  const boardId = boardResult.rows[0].id;
+  await pool.query(
+    `INSERT INTO board_members (board_id, user_id, role)
+     VALUES ($1, $2, 'owner'), ($1, $3, 'member')`,
+    [boardId, owner.id, memberId]
+  );
+  const columnResult = await pool.query(
+    `INSERT INTO columns (user_id, board_id, name, color, position_order)
+     VALUES ($1, $2, 'Pendiente', '#123456', 0)
+     RETURNING id`,
+    [owner.id, boardId]
+  );
+  const columnId = columnResult.rows[0].id;
+
+  const created = await tasksService.createTask(owner.id, {
+    name: 'Tarjeta compartida',
+    notes: '',
+    column_id: columnId,
+    member_ids: [memberId]
+  }, boardId);
+  assert.deepEqual(created.members.map((member) => member.user_id), [memberId]);
+
+  await assert.rejects(
+    tasksService.updateTask(owner.id, created.id, {
+      name: created.name,
+      notes: '',
+      column_id: columnId,
+      member_ids: [outsiderId]
+    }, boardId),
+    (error) => error.statusCode === 400
+  );
+
+  const updated = await tasksService.updateTask(owner.id, created.id, {
+    name: created.name,
+    notes: '',
+    column_id: columnId,
+    member_ids: [owner.id, memberId]
+  }, boardId);
+  assert.deepEqual(
+    updated.members.map((member) => member.user_id).sort((left, right) => left - right),
+    [owner.id, memberId].sort((left, right) => left - right)
+  );
+
+  const listed = await tasksService.getAllActive(memberId, boardId);
+  assert.deepEqual(
+    listed[0].members.map((member) => member.user_id).sort((left, right) => left - right),
+    [owner.id, memberId].sort((left, right) => left - right)
+  );
+
+  await pool.query(
+    'DELETE FROM board_members WHERE board_id = $1 AND user_id = $2',
+    [boardId, memberId]
+  );
+  const assignments = await pool.query(
+    'SELECT user_id FROM card_members WHERE task_id = $1 ORDER BY user_id',
+    [created.id]
+  );
+  assert.deepEqual(assignments.rows.map((row) => row.user_id), [owner.id]);
+
+  const activities = await pool.query(
+    `SELECT metadata
+     FROM board_activities
+     WHERE board_id = $1 AND action = 'card.members_changed'
+     ORDER BY id`,
+    [boardId]
+  );
+  assert.equal(activities.rowCount, 2);
+  assert.deepEqual(activities.rows[0].metadata.previous_member_ids, []);
+  assert.deepEqual(activities.rows[0].metadata.new_member_ids, [memberId]);
+});

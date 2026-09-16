@@ -64,6 +64,19 @@ async function findUsersForUpdate(boardId, userIds, database) {
   return result.rows;
 }
 
+async function findByIds(boardId, userIds, database = pool) {
+  if (userIds.length === 0) return [];
+  const result = await database.query(
+    `SELECT bm.user_id, bm.role, u.name, u.email, u.avatar_url
+     FROM board_members bm
+     JOIN users u ON u.id = bm.user_id
+     WHERE bm.board_id = $1 AND bm.user_id = ANY($2::int[])
+     ORDER BY bm.user_id`,
+    [boardId, userIds]
+  );
+  return result.rows;
+}
+
 async function updateRole(boardId, userId, role, database = pool) {
   const result = await database.query(
     `UPDATE board_members
@@ -101,6 +114,7 @@ module.exports = {
   findBoardForUpdate,
   findByUser,
   findUsersForUpdate,
+  findByIds,
   updateRole,
   remove,
   updateOwner

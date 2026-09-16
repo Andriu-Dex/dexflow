@@ -154,3 +154,21 @@ test('member schemas validate pagination, ids and assignable roles', () => {
     body: { role: 'owner' }
   }));
 });
+
+test('task schema accepts unique board member assignments only', () => {
+  const valid = require('../src/validators/task.schemas').taskSchema.parse({
+    body: {
+      name: 'Tarea compartida',
+      column_id: 4,
+      member_ids: [7, 9]
+    }
+  });
+  assert.deepEqual(valid.body.member_ids, [7, 9]);
+  assert.throws(() => require('../src/validators/task.schemas').taskSchema.parse({
+    body: {
+      name: 'Tarea compartida',
+      column_id: 4,
+      member_ids: [7, 7]
+    }
+  }));
+});

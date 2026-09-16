@@ -7,36 +7,106 @@ function getScope(userId, boardId) {
     : { column: 'board_id', value: boardId, lockName: 'tasks_order_board' };
 }
 
-async function findAllActive(userId, boardId) {
+const memberSelection = `
+  COALESCE(assigned.members, '[]'::jsonb) AS members
+`;
+
+const memberJoin = `
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'user_id', assigned_user.id,
+        'name', assigned_user.name,
+        'email', assigned_user.email,
+        'avatar_url', assigned_user.avatar_url
+      )
+      ORDER BY LOWER(assigned_user.name), assigned_user.id
+    ) AS members
+    FROM card_members cm
+    JOIN users assigned_user ON assigned_user.id = cm.user_id
+    WHERE cm.task_id = t.id AND cm.board_id = t.board_id
+  ) assigned ON TRUE
+`;
+
+async function findAllActive(userId, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   // Return all tasks that are not soft-deleted
-  const result = await pool.query(`
-    SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color, p.name as priority_name, p.color as priority_color, p.icon as priority_icon 
+  const result = await database.query(`
+    SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color,
+      p.name as priority_name, p.color as priority_color, p.icon as priority_icon,
+      ${memberSelection}
     FROM tasks t
     LEFT JOIN columns c ON t.column_id = c.id
     LEFT JOIN subjects s ON t.subject_id = s.id
     LEFT JOIN priorities p ON t.priority_id = p.id
+    ${memberJoin}
     WHERE t.${scope.column} = $1 AND t.deleted_at IS NULL
     ORDER BY c.position_order ASC, c.id ASC, t.position_order ASC, t.created_at ASC, t.id ASC
   `, [scope.value]);
   return result.rows;
 }
 
-async function findById(userId, id, boardId) {
+async function findById(userId, id, boardId, database = pool) {
   const scope = getScope(userId, boardId);
-  const result = await pool.query(
-    `SELECT * FROM tasks WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NULL`,
+  const result = await database.query(
+    `SELECT t.*, ${memberSelection}
+     FROM tasks t
+     ${memberJoin}
+     WHERE t.id = $1 AND t.${scope.column} = $2 AND t.deleted_at IS NULL`,
     [id, scope.value]
   );
   return result.rows[0] || null;
 }
 
-async function create(userId, { name, notes, due_date, assignee, column_id, subject_id, priority_id }, boardId) {
-  const client = await pool.connect();
+async function findByIdForUpdate(userId, id, boardId, database) {
+  const scope = getScope(userId, boardId);
+  const result = await database.query(
+    `SELECT id, board_id
+     FROM tasks
+     WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NULL
+     FOR UPDATE`,
+    [id, scope.value]
+  );
+  return result.rows[0] || null;
+}
+
+async function findMemberIds(taskId, boardId, database = pool) {
+  const result = await database.query(
+    `SELECT cm.user_id
+     FROM card_members cm
+     WHERE cm.task_id = $1 AND cm.board_id = $2
+     ORDER BY cm.user_id`,
+    [taskId, boardId]
+  );
+  return result.rows.map((row) => row.user_id);
+}
+
+async function replaceMembers(taskId, boardId, assignedBy, memberIds, database) {
+  await database.query(
+    'DELETE FROM card_members WHERE task_id = $1 AND board_id = $2',
+    [taskId, boardId]
+  );
+  if (memberIds.length === 0) return;
+  await database.query(
+    `INSERT INTO card_members (task_id, board_id, user_id, assigned_by)
+     SELECT $1, $2, member_id, $3
+     FROM UNNEST($4::int[]) AS member_id`,
+    [taskId, boardId, assignedBy, memberIds]
+  );
+}
+
+async function create(
+  userId,
+  { name, notes, due_date, assignee, member_ids, column_id, subject_id, priority_id },
+  boardId,
+  database
+) {
+  const managesTransaction = !database;
+  const client = database || await pool.connect();
   const scope = getScope(userId, boardId);
 
   try {
-    await client.query('BEGIN');
+    if (managesTransaction) await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1), $2)', [scope.lockName, scope.value]);
     const positionResult = await client.query(
       `SELECT COALESCE(MAX(position_order), -1) + 1 AS next_position
@@ -49,7 +119,7 @@ async function create(userId, { name, notes, due_date, assignee, column_id, subj
       name,
       notes,
       due_date,
-      assignee,
+      assignee || '',
       column_id,
       subject_id,
       priority_id,
@@ -66,23 +136,37 @@ async function create(userId, { name, notes, due_date, assignee, column_id, subj
          VALUES ($1, $10, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
         [...values, boardId]
       );
-    await client.query('COMMIT');
+    if (boardId !== undefined && member_ids !== undefined) {
+      await replaceMembers(result.rows[0].id, boardId, userId, member_ids, client);
+    }
+    if (managesTransaction) await client.query('COMMIT');
     return result.rows[0];
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (managesTransaction) await client.query('ROLLBACK');
     throw error;
   } finally {
-    client.release();
+    if (managesTransaction) client.release();
   }
 }
 
-async function update(userId, id, { name, notes, due_date, assignee, column_id, subject_id, priority_id }, boardId) {
+async function update(
+  userId,
+  id,
+  { name, notes, due_date, assignee, member_ids, column_id, subject_id, priority_id },
+  boardId,
+  database = pool
+) {
   const scope = getScope(userId, boardId);
-  const result = await pool.query(
-    `UPDATE tasks SET name = $1, notes = $2, due_date = $3, assignee = $4, column_id = $5, subject_id = $6, priority_id = $7, updated_at = CURRENT_TIMESTAMP 
+  const result = await database.query(
+    `UPDATE tasks SET name = $1, notes = $2, due_date = $3,
+       assignee = COALESCE($4, assignee), column_id = $5, subject_id = $6,
+       priority_id = $7, updated_at = CURRENT_TIMESTAMP
      WHERE id = $8 AND ${scope.column} = $9 AND deleted_at IS NULL RETURNING *`,
     [name, notes, due_date, assignee, column_id, subject_id, priority_id, id, scope.value]
   );
+  if (result.rows[0] && boardId !== undefined && member_ids !== undefined) {
+    await replaceMembers(id, boardId, userId, member_ids, database);
+  }
   return result.rows[0] || null;
 }
 
@@ -194,6 +278,8 @@ async function hardDelete(userId, id) {
 module.exports = {
   findAllActive,
   findById,
+  findByIdForUpdate,
+  findMemberIds,
   create,
   update,
   reorder,

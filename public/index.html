@@ -99,8 +99,12 @@
           <button class="search-close" id="search-close"><i class="fas fa-times"></i></button>
         </div>
 
-        <button class="btn-tool" disabled title="Disponible próximamente"><i class="fas fa-user"></i> <span>Persona</span></button>
-        <button class="btn-tool" disabled title="Disponible próximamente"><i class="fas fa-filter"></i> <span>Filtrar</span></button>
+        <label class="member-filter-control" for="member-filter">
+          <i class="fas fa-filter" aria-hidden="true"></i>
+          <select id="member-filter" aria-label="Filtrar por responsable">
+            <option value="">Todas las personas</option>
+          </select>
+        </label>
         <div class="toolbar-menu">
           <button class="btn-tool" id="btn-sort"><i class="fas fa-sort"></i> <span>Ordenar</span></button>
           <div class="toolbar-dropdown" id="sort-dropdown">
@@ -279,8 +283,9 @@
           <div class="form-error" id="error-fecha">Selecciona una fecha</div>
         </div>
         <div class="form-group">
-          <label>Designado a</label>
-          <input type="text" class="form-input" id="task-designado" placeholder="Nombre (opcional)">
+          <label>Responsables</label>
+          <div class="task-member-picker" id="task-members" role="group" aria-label="Responsables de la tarea"></div>
+          <small class="form-help">Puedes seleccionar varias personas del tablero.</small>
         </div>
       </div>
       <div class="modal-footer">
@@ -469,8 +474,9 @@
           <div class="form-error" id="edit-error-fecha">Selecciona una fecha</div>
         </div>
         <div class="form-group">
-          <label>Designado a</label>
-          <input type="text" class="form-input" id="edit-designado" placeholder="Nombre (opcional)">
+          <label>Responsables</label>
+          <div class="task-member-picker" id="edit-members" role="group" aria-label="Responsables de la tarea"></div>
+          <small class="form-help" id="edit-legacy-assignee"></small>
         </div>
       </div>
       <div class="modal-footer">

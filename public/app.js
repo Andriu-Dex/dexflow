@@ -33,6 +33,7 @@ let state = {
   boards: [],
   currentBoardId: null,
   tasks: [],
+  members: [],
   columns: [
     { id: 'col_1', label: 'Genericas', color: '#e2445c', isDone: false },
     { id: 'col_2', label: 'En espera', color: '#fdab3d', isDone: false },
@@ -45,6 +46,7 @@ let state = {
   colorRulesEnabled: false,
   background: { type: 'default', value: null, opacity: 85, customImage: null },
   searchQuery: '',
+  memberFilter: '',
   sortBy: null,
   nextId: 14
 };
@@ -717,15 +719,17 @@ async function loadState() {
       state.columns = [];
       state.subjects = [];
       state.priorities = [];
+      state.members = [];
       return;
     }
 
-    const [tasksRes, columnsRes, subjectsRes, prioritiesRes, settingsRes] = await Promise.all([
+    const [tasksRes, columnsRes, subjectsRes, prioritiesRes, settingsRes, membersRes] = await Promise.all([
       window.api.getTasks(state.currentBoardId),
       window.api.getColumns(state.currentBoardId),
       window.api.getSubjects(state.currentBoardId),
       window.api.getPriorities(state.currentBoardId),
-      window.api.getSettings(state.currentBoardId)
+      window.api.getSettings(state.currentBoardId),
+      loadAllBoardMembers(state.currentBoardId)
     ]);
 
     // Update global mappings if needed (or just use them directly)
@@ -739,6 +743,8 @@ async function loadState() {
 
     state.subjects = subjectsRes;
     state.priorities = prioritiesRes;
+    state.members = membersRes;
+    populateMemberFilter();
 
     const preferences = settingsRes.preferences;
     state.background = preferences ? {
@@ -766,7 +772,11 @@ async function loadState() {
       estado: t.column_name || '',
       priority: t.priority_name || '',
       fecha: t.due_date ? t.due_date.split('T')[0] : '',
-      designado: t.assignee || '',
+      members: Array.isArray(t.members) ? t.members : [],
+      legacyAssignee: t.assignee || '',
+      designado: Array.isArray(t.members) && t.members.length
+        ? t.members.map((member) => member.name).join(', ')
+        : t.assignee || '',
       columnId: t.column_id,
       positionOrder: t.position_order
     }));
@@ -796,6 +806,33 @@ async function loadState() {
   }
 }
 
+async function loadAllBoardMembers(boardId) {
+  const members = [];
+  let offset = 0;
+  let hasMore = true;
+  while (hasMore) {
+    const result = await window.api.getBoardMembers(boardId, 100, offset);
+    members.push(...result.items);
+    hasMore = result.pagination.has_more;
+    offset += result.items.length;
+    if (result.items.length === 0) break;
+  }
+  return members;
+}
+
+function populateMemberFilter() {
+  const select = document.getElementById('member-filter');
+  const previousValue = state.memberFilter;
+  const currentMember = state.members.find((member) => member.is_current_user);
+  const options = [new Option('Todas las personas', '')];
+  if (currentMember) options.push(new Option('Mis tarjetas', 'me'));
+  options.push(...state.members.map((member) => new Option(member.name, String(member.user_id))));
+  select.replaceChildren(...options);
+  const valueExists = [...select.options].some((option) => option.value === previousValue);
+  state.memberFilter = valueExists ? previousValue : '';
+  select.value = state.memberFilter;
+}
+
 // ---- FORMAT HELPERS ----
 function formatDate(dateStr) {
   if (!dateStr) return '';
@@ -815,6 +852,88 @@ function getEstadoColor(e) {
 function getPriorityColor(p) {
   const prio = state.priorities?.find(pr => pr.name === p);
   return safeColor(prio?.color, '#555878');
+}
+
+function getMemberInitials(name) {
+  return String(name || '?')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] || '')
+    .join('')
+    .toUpperCase() || '?';
+}
+
+function getSafeAvatarUrl(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function renderTaskMemberAvatars(task, limit = 3) {
+  if (!task.members?.length) {
+    return task.legacyAssignee
+      ? `<span class="legacy-assignee" title="Responsable histórico">${escapeHtml(task.legacyAssignee)}</span>`
+      : '<span class="unassigned-label">Sin asignar</span>';
+  }
+  const visibleMembers = task.members.slice(0, limit);
+  const avatars = visibleMembers.map((member) => {
+    const avatarUrl = getSafeAvatarUrl(member.avatar_url);
+    const title = escapeAttribute(`${member.name} (${member.email})`);
+    return avatarUrl
+      ? `<img class="task-member-avatar" src="${escapeAttribute(avatarUrl)}" alt="" title="${title}" referrerpolicy="no-referrer">`
+      : `<span class="task-member-avatar" title="${title}">${escapeHtml(getMemberInitials(member.name))}</span>`;
+  });
+  if (task.members.length > limit) {
+    avatars.push(`<span class="task-member-avatar task-member-more" title="${task.members.length - limit} responsables adicionales">+${task.members.length - limit}</span>`);
+  }
+  return `<span class="task-member-avatars" aria-label="${escapeAttribute(task.designado)}">${avatars.join('')}</span>`;
+}
+
+function renderTaskMemberPicker(containerId, selectedMemberIds = []) {
+  const container = document.getElementById(containerId);
+  const selected = new Set(selectedMemberIds.map(Number));
+  if (state.members.length === 0) {
+    container.textContent = 'No hay miembros disponibles.';
+    return;
+  }
+  const options = state.members.map((member) => {
+    const label = document.createElement('label');
+    label.className = 'task-member-option';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = member.user_id;
+    checkbox.checked = selected.has(member.user_id);
+    const avatar = document.createElement('span');
+    avatar.className = 'task-member-avatar';
+    avatar.textContent = getMemberInitials(member.name);
+    const text = document.createElement('span');
+    text.className = 'task-member-option-text';
+    const name = document.createElement('strong');
+    name.textContent = member.is_current_user ? `${member.name} (tú)` : member.name;
+    const email = document.createElement('small');
+    email.textContent = member.email;
+    text.append(name, email);
+    label.append(checkbox, avatar, text);
+    return label;
+  });
+  container.replaceChildren(...options);
+}
+
+function getSelectedTaskMemberIds(containerId) {
+  return [...document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`)]
+    .map((checkbox) => Number(checkbox.value));
+}
+
+function haveSameTaskMembers(taskMembers, memberIds) {
+  const currentIds = taskMembers.map((member) => member.user_id).sort((left, right) => left - right);
+  const nextIds = [...memberIds].sort((left, right) => left - right);
+  return currentIds.length === nextIds.length
+    && currentIds.every((memberId, index) => memberId === nextIds[index]);
 }
 
 // ---- TOAST NOTIFICATIONS ----
@@ -902,7 +1021,7 @@ function renderTable() {
           <div class="cell-badge" style="background:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</div>
         </td>
         <td class="cell-fecha">${formatDate(task.fecha)}</td>
-        <td style="padding:8px 12px;color:var(--text-muted);font-size:13px;">${escapeHtml(task.designado || '')}</td>
+        <td class="cell-members">${renderTaskMemberAvatars(task, 4)}</td>
         <td style="text-align:center;">
           <button style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;" title="Eliminar" onclick="deleteTask(${task.id})" ${canWrite ? '' : 'disabled'}>
             <i class="fas fa-trash-alt"></i>
@@ -947,8 +1066,11 @@ function renderKanban() {
             <span class="card-tag" style="color:${priorityColor};border-left-color:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</span>
           </div>
           <div class="card-footer">
-            <i class="far fa-comment comment-btn ${hasNotes ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasNotes ? 'Ver/editar notas' : 'Agregar notas'}"></i>
-            <i class="fas fa-paperclip"></i>
+            ${renderTaskMemberAvatars(task, 3)}
+            <span class="card-actions">
+              <i class="far fa-comment comment-btn ${hasNotes ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasNotes ? 'Ver/editar notas' : 'Agregar notas'}"></i>
+              <i class="fas fa-paperclip"></i>
+            </span>
           </div>
         </div>`;
     }).join('');
@@ -1031,14 +1153,22 @@ function populateCatalogSelects() {
 
 // ---- FILTERING ----
 function getFilteredTasks() {
-  if (!state.searchQuery) return state.tasks;
   const q = state.searchQuery.toLowerCase();
-  return state.tasks.filter(t =>
-    t.name.toLowerCase().includes(q) ||
-    (t.materia && t.materia.toLowerCase().includes(q)) ||
-    t.estado.toLowerCase().includes(q) ||
-    t.priority.toLowerCase().includes(q)
-  );
+  const currentMember = state.members.find((member) => member.is_current_user);
+  const filteredMemberId = state.memberFilter === 'me'
+    ? currentMember?.user_id
+    : Number(state.memberFilter) || null;
+  return state.tasks.filter((task) => {
+    const matchesSearch = !q
+      || task.name.toLowerCase().includes(q)
+      || (task.materia && task.materia.toLowerCase().includes(q))
+      || task.estado.toLowerCase().includes(q)
+      || task.priority.toLowerCase().includes(q)
+      || task.designado.toLowerCase().includes(q);
+    const matchesMember = !state.memberFilter
+      || (filteredMemberId && task.members.some((member) => member.user_id === filteredMemberId));
+    return matchesSearch && matchesMember;
+  });
 }
 
 // ---- VIEW SWITCHING ----
@@ -1116,7 +1246,7 @@ async function updateTask(taskId, field, value) {
       name: task.name, 
       notes: task.notes || '',
       due_date: task.fecha || null,
-      assignee: task.designado || ''
+      member_ids: task.members.map((member) => member.user_id)
     };
 
     payload.column_id = state.columns.find(c => c.label === task.estado)?.id || state.columns[0].id;
@@ -1186,7 +1316,7 @@ function openNewTaskModal(presetEstado) {
   document.getElementById('task-estado').value = presetEstado || '';
   document.getElementById('task-priority').value = '';
   document.getElementById('task-fecha').value = '';
-  document.getElementById('task-designado').value = '';
+  renderTaskMemberPicker('task-members');
   clearFormErrors();
   // Focus on name
   setTimeout(() => document.getElementById('task-name').focus(), 100);
@@ -1210,7 +1340,7 @@ async function validateAndCreateTask() {
   const estado = document.getElementById('task-estado').value;
   const priority = document.getElementById('task-priority').value;
   const fecha = document.getElementById('task-fecha').value;
-  const designado = document.getElementById('task-designado').value.trim();
+  const memberIds = getSelectedTaskMemberIds('task-members');
 
   if (!name) {
     document.getElementById('task-name').classList.add('error');
@@ -1234,13 +1364,12 @@ async function validateAndCreateTask() {
     const payload = {
       name,
       column_id: col ? col.id : state.columns[0].id,
-      notes: ''
+      notes: '',
+      member_ids: memberIds
     };
     if (subj) payload.subject_id = subj.id;
     if (prio) payload.priority_id = prio.id;
     if (fecha) payload.due_date = fecha;
-    if (designado) payload.assignee = designado;
-
     const newTask = await window.api.createTask(state.currentBoardId, payload);
 
     // Refresh fully from server or manually insert
@@ -1293,8 +1422,8 @@ function openTaskDetailModal(taskId) {
         <span class="detail-value">${task.fecha ? `<i class="far fa-calendar" style="margin-right:4px;"></i>${formatDate(task.fecha)}` : '<span style="color:var(--text-muted);">— Sin fecha —</span>'}</span>
       </div>
       <div class="detail-row">
-        <span class="detail-label">Designado a</span>
-        <span class="detail-value">${task.designado ? escapeHtml(task.designado) : '<span style="color:var(--text-muted);">— Sin asignar —</span>'}</span>
+        <span class="detail-label">Responsables</span>
+        <span class="detail-value detail-members">${renderTaskMemberAvatars(task, 8)}</span>
       </div>
     </div>
     <div class="detail-notes-section">
@@ -1336,7 +1465,11 @@ function openEditTaskModal(taskId) {
   document.getElementById('edit-estado').value = task.estado;
   document.getElementById('edit-priority').value = task.priority;
   document.getElementById('edit-fecha').value = task.fecha;
-  document.getElementById('edit-designado').value = task.designado || '';
+  renderTaskMemberPicker('edit-members', task.members.map((member) => member.user_id));
+  const legacyHelp = document.getElementById('edit-legacy-assignee');
+  legacyHelp.textContent = task.legacyAssignee && task.members.length === 0
+    ? `Responsable histórico conservado: ${task.legacyAssignee}`
+    : '';
 
   // Clear errors
   document.querySelectorAll('#modal-edit-task .form-error').forEach(el => el.classList.remove('visible'));
@@ -1362,7 +1495,7 @@ async function validateAndSaveEdit() {
   const estado = document.getElementById('edit-estado').value;
   const priority = document.getElementById('edit-priority').value;
   const fecha = document.getElementById('edit-fecha').value;
-  const designado = document.getElementById('edit-designado').value.trim();
+  const memberIds = getSelectedTaskMemberIds('edit-members');
 
   if (!name) { document.getElementById('edit-name').classList.add('error'); document.getElementById('edit-error-name').classList.add('visible'); isValid = false; }
   if (!estado) { document.getElementById('edit-estado').classList.add('error'); document.getElementById('edit-error-estado').classList.add('visible'); isValid = false; }
@@ -1370,18 +1503,23 @@ async function validateAndSaveEdit() {
   if (!isValid) return;
 
   try {
+    const currentTask = state.tasks.find((task) => task.id === currentEditTaskId);
     const col = state.columns.find(c => c.label === estado);
     const subj = state.subjects?.find(s => s.name === materia);
     const prio = state.priorities?.find(p => p.name === priority);
 
     const payload = {
       name,
-      column_id: col ? col.id : state.columns[0].id
+      notes: currentTask?.notes || '',
+      due_date: fecha || null,
+      column_id: col ? col.id : state.columns[0].id,
+      subject_id: subj?.id || null,
+      priority_id: prio?.id || null,
+      member_ids: memberIds
     };
-    if (subj) payload.subject_id = subj.id;
-    if (prio) payload.priority_id = prio.id;
-    if (fecha) payload.due_date = fecha;
-    if (designado) payload.assignee = designado;
+    if (currentTask && !haveSameTaskMembers(currentTask.members, memberIds)) {
+      payload.assignee = '';
+    }
 
     await window.api.updateTask(state.currentBoardId, currentEditTaskId, payload);
     await loadState();
@@ -2346,6 +2484,11 @@ function setupEventListeners() {
 
   document.getElementById('search-input').addEventListener('input', (e) => {
     handleSearch(e.target.value);
+  });
+
+  document.getElementById('member-filter').addEventListener('change', (event) => {
+    state.memberFilter = event.target.value;
+    refreshCurrentView();
   });
 
   // Sort menu

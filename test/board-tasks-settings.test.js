@@ -22,6 +22,21 @@ function replaceMethod(context, object, method, replacement) {
   });
 }
 
+function createTransaction(context) {
+  const statements = [];
+  const client = {
+    async query(statement) {
+      statements.push(statement);
+      return { rows: [], rowCount: 0 };
+    },
+    release() {
+      statements.push('RELEASE');
+    }
+  };
+  replaceMethod(context, pool, 'connect', async () => client);
+  return statements;
+}
+
 function taskInput() {
   return {
     name: 'Preparar entrega',
@@ -36,6 +51,7 @@ function taskInput() {
 
 test('board-scoped task creation authorizes and validates every relationship in the same board', async (context) => {
   const calls = [];
+  const statements = createTransaction(context);
   replaceMethod(context, boardAccessService, 'authorizeBoard', async (...input) => {
     calls.push(['authorize', ...input]);
   });
@@ -52,7 +68,7 @@ test('board-scoped task creation authorizes and validates every relationship in 
     return { id: 30, board_id: 12 };
   });
   replaceMethod(context, tasksRepository, 'create', async (...input) => {
-    calls.push(['create', ...input]);
+    calls.push(['create', ...input.slice(0, 3)]);
     return { id: 40, board_id: 12 };
   });
 
@@ -65,6 +81,7 @@ test('board-scoped task creation authorizes and validates every relationship in 
     ['priority', 7, 30, 12],
     ['create', 7, taskInput(), 12]
   ]);
+  assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE']);
 });
 
 test('a denied board task mutation never validates or writes relationships', async (context) => {

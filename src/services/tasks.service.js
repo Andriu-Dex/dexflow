@@ -1,6 +1,9 @@
+const pool = require('../config/database');
+const activitiesRepository = require('../repositories/activities.repository');
 const tasksRepository = require('../repositories/tasks.repository');
 const columnsRepository = require('../repositories/columns.repository');
 const catalogsRepository = require('../repositories/catalogs.repository');
+const membersRepository = require('../repositories/members.repository');
 const boardAccessService = require('./board-access.service');
 const { NotFoundError, ValidationError } = require('../errors/AppError');
 
@@ -10,8 +13,42 @@ async function authorizeIfBoardScoped(userId, boardId, operation) {
   }
 }
 
+async function runInTransaction(operation) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await operation(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function runCardTransaction(operation) {
+  try {
+    return await runInTransaction(operation);
+  } catch (error) {
+    if (error.code === '23503' && error.constraint === 'fk_card_members_board_user') {
+      throw new ValidationError('Uno de los responsables ya no pertenece al tablero.');
+    }
+    throw error;
+  }
+}
+
+function haveSameMembers(left, right) {
+  if (left.length !== right.length) return false;
+  const sortedLeft = [...left].sort((first, second) => first - second);
+  const sortedRight = [...right].sort((first, second) => first - second);
+  return sortedLeft.every((memberId, index) => memberId === sortedRight[index]);
+}
+
 async function validateRelationships(userId, data, boardId) {
   const validations = [];
+  let assignedMembers;
 
   if (data.column_id) {
     validations.push(
@@ -43,7 +80,24 @@ async function validateRelationships(userId, data, boardId) {
     );
   }
 
+  if (data.member_ids !== undefined) {
+    if (boardId === undefined && data.member_ids.length > 0) {
+      throw new ValidationError('Los responsables requieren un tablero compartido.');
+    }
+    if (boardId !== undefined) {
+      validations.push(
+        membersRepository.findByIds(boardId, data.member_ids).then((members) => {
+          if (members.length !== data.member_ids.length) {
+            throw new ValidationError('Solo puedes asignar miembros de este tablero.');
+          }
+          assignedMembers = members;
+        })
+      );
+    }
+  }
+
   await Promise.all(validations);
+  return { assignedMembers };
 }
 
 async function getAllActive(userId, boardId) {
@@ -53,18 +107,61 @@ async function getAllActive(userId, boardId) {
 
 async function createTask(userId, data, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
-  await validateRelationships(userId, data, boardId);
-  return await tasksRepository.create(userId, data, boardId);
+  const { assignedMembers } = await validateRelationships(userId, data, boardId);
+  if (boardId === undefined) return tasksRepository.create(userId, data, boardId);
+
+  return runCardTransaction(async (client) => {
+    const task = await tasksRepository.create(userId, data, boardId, client);
+    if (data.member_ids?.length) {
+      await activitiesRepository.create({
+        boardId,
+        actorId: userId,
+        action: 'card.members_changed',
+        metadata: {
+          task_id: task.id,
+          previous_member_ids: [],
+          new_member_ids: data.member_ids
+        }
+      }, client);
+    }
+    return { ...task, members: assignedMembers || [] };
+  });
 }
 
 async function updateTask(userId, id, data, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
-  await validateRelationships(userId, data, boardId);
-  const updated = await tasksRepository.update(userId, id, data, boardId);
-  if (!updated) {
-    throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+  const { assignedMembers } = await validateRelationships(userId, data, boardId);
+  if (boardId === undefined) {
+    const updated = await tasksRepository.update(userId, id, data, boardId);
+    if (!updated) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+    return updated;
   }
-  return updated;
+
+  return runCardTransaction(async (client) => {
+    const existing = await tasksRepository.findByIdForUpdate(userId, id, boardId, client);
+    if (!existing) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+    const previousMemberIds = data.member_ids === undefined
+      ? []
+      : await tasksRepository.findMemberIds(id, boardId, client);
+    const updated = await tasksRepository.update(userId, id, data, boardId, client);
+    if (!updated) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+
+    if (data.member_ids !== undefined && !haveSameMembers(previousMemberIds, data.member_ids)) {
+      await activitiesRepository.create({
+        boardId,
+        actorId: userId,
+        action: 'card.members_changed',
+        metadata: {
+          task_id: Number(id),
+          previous_member_ids: previousMemberIds,
+          new_member_ids: data.member_ids
+        }
+      }, client);
+    }
+    return data.member_ids === undefined
+      ? updated
+      : { ...updated, members: assignedMembers || [] };
+  });
 }
 
 async function reorderTask(userId, id, columnId, positionOrder, boardId) {

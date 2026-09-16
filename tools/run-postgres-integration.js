@@ -75,8 +75,10 @@ async function main() {
         [userId]
       );
       await fixturePool.query(
-        `INSERT INTO tasks (user_id, name, column_id, subject_id, priority_id, position_order)
-         VALUES ($1, 'Tarea legada', $2, $3, $4, 0)`,
+        `INSERT INTO tasks (
+           user_id, name, assignee, column_id, subject_id, priority_id, position_order
+         )
+         VALUES ($1, 'Tarea legada', 'legacy-migration@example.test', $2, $3, $4, 0)`,
         [userId, columnResult.rows[0].id, subjectResult.rows[0].id, priorityResult.rows[0].id]
       );
       await fixturePool.query('INSERT INTO user_settings (user_id) VALUES ($1)', [userId]);
@@ -101,6 +103,7 @@ async function main() {
     runNode([
       '--test',
       'test/invitations.postgres.test.js',
+      'test/card-members.postgres.test.js',
       'test/ordering.postgres.test.js',
       'test/workspace-migration.postgres.test.js'
     ], testEnvironment);

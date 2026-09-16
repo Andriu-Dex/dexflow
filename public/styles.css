@@ -820,11 +820,100 @@ button:disabled:hover {
 .card-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   color: var(--text-muted);
   font-size: 12px;
   padding-top: 4px;
+}
+
+.card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.task-member-avatars {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.task-member-avatar {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 26px;
+  margin-left: -5px;
+  border: 2px solid var(--bg-card);
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  object-fit: cover;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.task-member-avatar:first-child { margin-left: 0; }
+.task-member-more { background: var(--bg-elevated); color: var(--text-secondary); }
+.cell-members { padding: 6px 12px; }
+.legacy-assignee, .unassigned-label { color: var(--text-muted); font-size: 12px; }
+.detail-members .task-member-avatar { width: 32px; height: 32px; flex-basis: 32px; font-size: 10px; }
+
+.task-member-picker {
+  display: grid;
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.task-member-option {
+  display: grid;
+  grid-template-columns: auto 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--radius-xs);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.task-member-option:hover { background: var(--bg-hover); }
+.task-member-option input { accent-color: var(--accent); }
+.task-member-option .task-member-avatar { margin: 0; }
+.task-member-option-text { display: grid; min-width: 0; }
+.task-member-option-text strong,
+.task-member-option-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-member-option-text small { color: var(--text-muted); }
+.form-help { display: block; margin-top: 5px; color: var(--text-muted); font-size: 11px; }
+
+.member-filter-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+.member-filter-control select {
+  max-width: 170px;
+  padding: 7px 28px 7px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
 }
 
 .card-footer i {
@@ -2133,6 +2222,9 @@ tr.row-highlight td::before {
     height: 32px;
   }
   .btn-tool span { display: none; }
+  .member-filter-control { gap: 0; }
+  .member-filter-control i { display: none; }
+  .member-filter-control select { max-width: 105px; height: 32px; }
   #kanban-board {
     gap: 12px;
     padding: 12px;

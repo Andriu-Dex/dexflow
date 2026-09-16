@@ -21,6 +21,7 @@ test('board ownership migration preserves and scopes legacy resources', {
       s.board_id AS subject_board_id,
       p.board_id AS priority_board_id,
       t.board_id AS task_board_id,
+      cm.user_id AS assigned_user_id,
       cr.board_id AS rule_board_id,
       us.board_id AS settings_board_id
     FROM users u
@@ -28,12 +29,13 @@ test('board ownership migration preserves and scopes legacy resources', {
     JOIN workspace_members wm ON wm.workspace_id = w.id AND wm.user_id = u.id
     JOIN boards b ON b.workspace_id = w.id AND b.is_personal = TRUE
     JOIN board_members bm ON bm.board_id = b.id AND bm.user_id = u.id
-    JOIN columns c ON c.user_id = u.id
-    JOIN subjects s ON s.user_id = u.id
-    JOIN priorities p ON p.user_id = u.id
-    JOIN tasks t ON t.user_id = u.id
-    JOIN color_rules cr ON cr.user_id = u.id
-    JOIN user_settings us ON us.user_id = u.id
+    JOIN columns c ON c.user_id = u.id AND c.board_id = b.id
+    JOIN subjects s ON s.user_id = u.id AND s.board_id = b.id
+    JOIN priorities p ON p.user_id = u.id AND p.board_id = b.id
+    JOIN tasks t ON t.user_id = u.id AND t.board_id = b.id
+    JOIN card_members cm ON cm.task_id = t.id AND cm.board_id = b.id
+    JOIN color_rules cr ON cr.user_id = u.id AND cr.board_id = b.id
+    JOIN user_settings us ON us.user_id = u.id AND us.board_id = b.id
     WHERE u.email = 'legacy-migration@example.test'
   `);
 
@@ -45,6 +47,7 @@ test('board ownership migration preserves and scopes legacy resources', {
   assert.equal(row.subject_board_id, row.board_id);
   assert.equal(row.priority_board_id, row.board_id);
   assert.equal(row.task_board_id, row.board_id);
+  assert.equal(row.assigned_user_id, row.user_id);
   assert.equal(row.rule_board_id, row.board_id);
   assert.equal(row.settings_board_id, row.board_id);
 });
