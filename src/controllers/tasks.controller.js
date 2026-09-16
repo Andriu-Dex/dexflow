@@ -9,6 +9,20 @@ async function getAllActive(req, res, next) {
   }
 }
 
+async function getArchivedTasks(req, res, next) {
+  try {
+    const result = await tasksService.getArchivedTasks(
+      req.user.id,
+      req.boardId,
+      req.query.limit,
+      req.query.offset
+    );
+    res.status(200).json({ data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function createTask(req, res, next) {
   try {
     const task = await tasksService.createTask(req.user.id, req.body, req.boardId);
@@ -52,10 +66,31 @@ async function softDeleteTask(req, res, next) {
   }
 }
 
+async function restoreTask(req, res, next) {
+  try {
+    const task = await tasksService.restoreTask(req.user.id, req.params.id, req.boardId);
+    res.status(200).json({ data: task });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function hardDeleteTask(req, res, next) {
+  try {
+    await tasksService.hardDeleteTask(req.user.id, req.params.id, req.boardId);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getAllActive,
+  getArchivedTasks,
   createTask,
   updateTask,
   reorderTask,
-  softDeleteTask
+  softDeleteTask,
+  restoreTask,
+  hardDeleteTask
 };

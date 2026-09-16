@@ -115,6 +115,9 @@ class ApiClient {
   }
 
   static async getTasks(boardId) { return this.get(this.boardEndpoint(boardId, '/tasks')); }
+  static async getArchivedTasks(boardId, limit = 50, offset = 0) {
+    return this.get(this.boardEndpoint(boardId, `/tasks/archived?limit=${limit}&offset=${offset}`));
+  }
   static async createTask(boardId, data) { return this.post(this.boardEndpoint(boardId, '/tasks'), data); }
   static async updateTask(boardId, id, data) { return this.put(this.boardEndpoint(boardId, `/tasks/${id}`), data); }
   static async reorderTask(boardId, id, columnId, positionOrder) {
@@ -124,6 +127,12 @@ class ApiClient {
     });
   }
   static async deleteTask(boardId, id) { return this.delete(this.boardEndpoint(boardId, `/tasks/${id}`)); }
+  static async restoreTask(boardId, id) {
+    return this.post(this.boardEndpoint(boardId, `/tasks/${id}/restore`));
+  }
+  static async permanentlyDeleteTask(boardId, id) {
+    return this.delete(this.boardEndpoint(boardId, `/tasks/${id}/permanent`));
+  }
 
   static async getColumns(boardId) { return this.get(this.boardEndpoint(boardId, '/columns')); }
   static async createColumn(boardId, data) { return this.post(this.boardEndpoint(boardId, '/columns'), data); }

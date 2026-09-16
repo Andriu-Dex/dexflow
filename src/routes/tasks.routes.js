@@ -13,6 +13,7 @@ router.use(validate(boardContextSchema));
 router.use(captureBoardContext);
 
 router.get('/', tasksController.getAllActive);
+router.get('/archived', validate(schemas.archivedTasksSchema), tasksController.getArchivedTasks);
 
 router.post(
   '/', 
@@ -32,6 +33,18 @@ router.patch(
   validate(idParamSchema),
   validate(schemas.reorderTaskSchema),
   tasksController.reorderTask
+);
+
+router.post(
+  '/:id/restore',
+  validate(idParamSchema),
+  tasksController.restoreTask
+);
+
+router.delete(
+  '/:id/permanent',
+  validate(idParamSchema),
+  tasksController.hardDeleteTask
 );
 
 router.delete(

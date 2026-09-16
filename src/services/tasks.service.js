@@ -154,6 +154,11 @@ async function getAllActive(userId, boardId) {
   return await tasksRepository.findAllActive(userId, boardId);
 }
 
+async function getArchivedTasks(userId, boardId, limit, offset) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
+  return tasksRepository.findArchived(userId, boardId, limit, offset);
+}
+
 async function createTask(userId, data, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
   const { assignedMembers, assignedLabels } = await validateRelationships(userId, data, boardId);
@@ -279,17 +284,53 @@ async function reorderTask(userId, id, columnId, positionOrder, boardId) {
 
 async function softDeleteTask(userId, id, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
-  const deleted = await tasksRepository.softDelete(userId, id, boardId);
-  if (!deleted) {
-    throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+  if (boardId === undefined) {
+    const deleted = await tasksRepository.softDelete(userId, id, boardId);
+    if (!deleted) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+    return true;
   }
+  return runCardTransaction(async (client) => {
+    const deleted = await tasksRepository.softDelete(userId, id, boardId, client);
+    if (!deleted) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
+    await activitiesRepository.create({
+      boardId,
+      actorId: userId,
+      action: 'card.archived',
+      metadata: { task_id: Number(id) }
+    }, client);
+    return true;
+  });
+}
+
+async function restoreTask(userId, id, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  return runCardTransaction(async (client) => {
+    const restored = await tasksRepository.restore(userId, id, boardId, client);
+    if (!restored) throw new NotFoundError('Tarjeta archivada no encontrada o no tienes permisos.');
+    await activitiesRepository.create({
+      boardId,
+      actorId: userId,
+      action: 'card.restored',
+      metadata: { task_id: Number(id) }
+    }, client);
+    return restored;
+  });
+}
+
+async function hardDeleteTask(userId, id, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  const deleted = await tasksRepository.hardDelete(userId, id, boardId);
+  if (!deleted) throw new NotFoundError('Tarjeta archivada no encontrada o no tienes permisos.');
   return true;
 }
 
 module.exports = {
   getAllActive,
+  getArchivedTasks,
   createTask,
   updateTask,
   reorderTask,
-  softDeleteTask
+  softDeleteTask,
+  restoreTask,
+  hardDeleteTask
 };

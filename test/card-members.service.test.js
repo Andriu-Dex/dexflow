@@ -271,3 +271,38 @@ test('card labels reject ids outside the board before writing', async (context) 
   );
   assert.equal(createCalled, false);
 });
+
+test('card archive and restore are transactional and auditable', async (context) => {
+  allowBoard(context);
+  const { client, statements } = createTransaction(context);
+  replaceMethod(context, tasksRepository, 'softDelete', async (...input) => {
+    assert.equal(input[3], client);
+    return true;
+  });
+  replaceMethod(context, tasksRepository, 'restore', async (...input) => {
+    assert.equal(input[3], client);
+    return { id: 31, name: 'Tarjeta restaurada' };
+  });
+  const activities = [];
+  replaceMethod(context, activitiesRepository, 'create', async (activity) => activities.push(activity));
+
+  await tasksService.softDeleteTask(7, 31, 12);
+  const restored = await tasksService.restoreTask(7, 31, 12);
+
+  assert.equal(restored.id, 31);
+  assert.deepEqual(activities.map((activity) => activity.action), ['card.archived', 'card.restored']);
+  assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE', 'BEGIN', 'COMMIT', 'RELEASE']);
+});
+
+test('archived card listing is authorized and bounded', async (context) => {
+  allowBoard(context);
+  let repositoryInput;
+  replaceMethod(context, tasksRepository, 'findArchived', async (...input) => {
+    repositoryInput = input;
+    return { items: [], pagination: { limit: 25, offset: 0, total: 0, has_more: false } };
+  });
+
+  const result = await tasksService.getArchivedTasks(7, 12, 25, 0);
+  assert.deepEqual(repositoryInput, [7, 12, 25, 0]);
+  assert.equal(result.pagination.has_more, false);
+});

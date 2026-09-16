@@ -71,6 +71,29 @@ async function findAllActive(userId, boardId, database = pool) {
   return result.rows;
 }
 
+async function findArchived(userId, boardId, limit, offset, database = pool) {
+  const scope = getScope(userId, boardId);
+  const result = await database.query(
+    `SELECT id, name, deleted_at,
+       COUNT(*) OVER()::int AS total_count
+     FROM tasks
+     WHERE ${scope.column} = $1 AND deleted_at IS NOT NULL
+     ORDER BY deleted_at DESC, id DESC
+     LIMIT $2 OFFSET $3`,
+    [scope.value, limit, offset]
+  );
+  const total = result.rows[0]?.total_count || 0;
+  return {
+    items: result.rows.map(({ total_count, ...task }) => task),
+    pagination: {
+      limit,
+      offset,
+      total,
+      has_more: offset + result.rows.length < total
+    }
+  };
+}
+
 async function findById(userId, id, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   const result = await database.query(
@@ -368,9 +391,9 @@ async function reorder(userId, id, columnId, positionOrder, boardId) {
   }
 }
 
-async function softDelete(userId, id, boardId) {
+async function softDelete(userId, id, boardId, database = pool) {
   const scope = getScope(userId, boardId);
-  const result = await pool.query(
+  const result = await database.query(
     `UPDATE tasks
      SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
      WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NULL
@@ -380,21 +403,32 @@ async function softDelete(userId, id, boardId) {
   return result.rowCount > 0;
 }
 
-async function restore(userId, id) {
-  const result = await pool.query(
-    'UPDATE tasks SET deleted_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND user_id = $2 RETURNING id',
-    [id, userId]
+async function restore(userId, id, boardId, database = pool) {
+  const scope = getScope(userId, boardId);
+  const result = await database.query(
+    `UPDATE tasks
+     SET deleted_at = NULL, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NOT NULL
+     RETURNING id, name`,
+    [id, scope.value]
   );
-  return result.rowCount > 0;
+  return result.rows[0] || null;
 }
 
-async function hardDelete(userId, id) {
-  const result = await pool.query('DELETE FROM tasks WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]);
+async function hardDelete(userId, id, boardId, database = pool) {
+  const scope = getScope(userId, boardId);
+  const result = await database.query(
+    `DELETE FROM tasks
+     WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NOT NULL
+     RETURNING id`,
+    [id, scope.value]
+  );
   return result.rowCount > 0;
 }
 
 module.exports = {
   findAllActive,
+  findArchived,
   findById,
   findByIdForUpdate,
   findMemberIds,

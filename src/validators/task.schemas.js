@@ -68,6 +68,13 @@ const reorderTaskSchema = z.object({
   })
 });
 
+const archivedTasksSchema = z.object({
+  query: z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).default(0)
+  })
+});
+
 const subtaskSchema = z.object({
   body: z.object({
     title: z.string().trim().min(1, 'El título es obligatorio').max(255),
@@ -79,5 +86,6 @@ const subtaskSchema = z.object({
 module.exports = {
   taskSchema,
   reorderTaskSchema,
+  archivedTasksSchema,
   subtaskSchema
 };

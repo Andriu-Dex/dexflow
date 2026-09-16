@@ -163,4 +163,14 @@ test('card assignments are board-scoped, multiple and removed with membership', 
   assert.equal(activities.rowCount, 2);
   assert.deepEqual(activities.rows[0].metadata.previous_member_ids, []);
   assert.deepEqual(activities.rows[0].metadata.new_member_ids, [memberId]);
+
+  await tasksService.softDeleteTask(owner.id, created.id, boardId);
+  const archived = await tasksService.getArchivedTasks(owner.id, boardId, 10, 0);
+  assert.deepEqual(archived.items.map((task) => task.id), [created.id]);
+  await tasksService.restoreTask(owner.id, created.id, boardId);
+  assert.equal((await tasksService.getAllActive(owner.id, boardId)).length, 1);
+  await tasksService.softDeleteTask(owner.id, created.id, boardId);
+  await tasksService.hardDeleteTask(owner.id, created.id, boardId);
+  const deletedResult = await pool.query('SELECT id FROM tasks WHERE id = $1', [created.id]);
+  assert.equal(deletedResult.rowCount, 0);
 });

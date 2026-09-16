@@ -1381,15 +1381,96 @@ async function updateTask(taskId, field, value) {
 
 async function deleteTask(taskId) {
   try {
+    const confirmed = await showConfirmModal('¿Archivar esta tarjeta? Podrás restaurarla desde la papelera.');
+    if (!confirmed) return;
     await window.api.deleteTask(state.currentBoardId, taskId);
     await loadState();
     if (state.currentView === 'table') renderTable();
     else renderKanban();
-    showToast('Tarea eliminada', 'info');
+    showToast('Tarjeta archivada', 'info');
   } catch (err) {
     console.error(err);
-    showToast('Error al eliminar tarea', 'error');
+    showToast('Error al archivar la tarjeta', 'error');
   }
+}
+
+async function openTrashModal() {
+  const modal = document.getElementById('modal-trash');
+  const list = document.getElementById('trash-list');
+  modal.classList.remove('hidden');
+  list.innerHTML = '<p class="empty-state">Cargando tarjetas archivadas...</p>';
+  try {
+    const result = await window.api.getArchivedTasks(state.currentBoardId);
+    if (result.items.length === 0) {
+      list.innerHTML = '<p class="empty-state">La papelera está vacía.</p>';
+      return;
+    }
+    const rows = result.items.map((task) => {
+      const row = document.createElement('div');
+      row.className = 'trash-row';
+      const details = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = task.name;
+      const date = document.createElement('small');
+      date.textContent = `Archivada: ${new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(task.deleted_at))}`;
+      details.append(name, date);
+      const actions = document.createElement('div');
+      actions.className = 'trash-actions';
+      const restoreButton = document.createElement('button');
+      restoreButton.className = 'btn btn-accent btn-sm';
+      restoreButton.innerHTML = '<i class="fas fa-undo"></i> Restaurar';
+      restoreButton.addEventListener('click', async () => {
+        await window.api.restoreTask(state.currentBoardId, task.id);
+        await loadState();
+        refreshCurrentView();
+        await openTrashModal();
+        showToast('Tarjeta restaurada', 'success');
+      });
+      const deleteButton = document.createElement('button');
+      deleteButton.className = 'btn btn-danger btn-sm';
+      deleteButton.innerHTML = '<i class="fas fa-trash-alt"></i> Eliminar';
+      deleteButton.addEventListener('click', async () => {
+        const confirmed = await showConfirmModal('Esta eliminación es definitiva. ¿Deseas continuar?');
+        if (!confirmed) return;
+        await window.api.permanentlyDeleteTask(state.currentBoardId, task.id);
+        await openTrashModal();
+        showToast('Tarjeta eliminada definitivamente', 'info');
+      });
+      actions.append(restoreButton, deleteButton);
+      row.append(details, actions);
+      return row;
+    });
+    list.replaceChildren(...rows);
+  } catch (error) {
+    console.error(error);
+    list.innerHTML = '<p class="empty-state">No se pudo cargar la papelera.</p>';
+  }
+}
+
+function closeTrashModal() {
+  document.getElementById('modal-trash').classList.add('hidden');
+}
+
+async function copyCurrentTaskLink() {
+  if (!currentDetailTaskId) return;
+  const url = new URL(window.location.href);
+  url.hash = `board=${state.currentBoardId}&card=${currentDetailTaskId}`;
+  try {
+    await navigator.clipboard.writeText(url.toString());
+    showToast('Enlace de la tarjeta copiado', 'success');
+  } catch (error) {
+    showToast('No se pudo copiar el enlace', 'error');
+  }
+}
+
+function getTaskLinkContext() {
+  const parameters = new URLSearchParams(window.location.hash.slice(1));
+  const boardId = Number(parameters.get('board'));
+  const cardId = Number(parameters.get('card'));
+  return {
+    boardId: Number.isInteger(boardId) && boardId > 0 ? boardId : null,
+    cardId: Number.isInteger(cardId) && cardId > 0 ? cardId : null
+  };
 }
 
 // ---- NEW TASK MODAL ----
@@ -2731,6 +2812,12 @@ function setupEventListeners() {
     document.getElementById('more-dropdown').classList.remove('open');
     openConditionalModal();
   });
+  document.getElementById('btn-open-trash').addEventListener('click', () => {
+    document.getElementById('more-dropdown').classList.remove('open');
+    openTrashModal();
+  });
+  document.getElementById('modal-trash-close').addEventListener('click', closeTrashModal);
+  document.getElementById('modal-trash-done').addEventListener('click', closeTrashModal);
 
   document.getElementById('modal-cond-close').addEventListener('click', closeConditionalModal);
   document.getElementById('modal-cond-cancel').addEventListener('click', closeConditionalModal);
@@ -2950,6 +3037,7 @@ function setupEventListeners() {
   document.getElementById('detail-btn-edit').addEventListener('click', () => {
     if (currentDetailTaskId) openEditTaskModal(currentDetailTaskId);
   });
+  document.getElementById('detail-btn-copy-link').addEventListener('click', copyCurrentTaskLink);
   document.getElementById('detail-btn-delete').addEventListener('click', () => {
     if (currentDetailTaskId) {
       deleteTask(currentDetailTaskId);
@@ -3038,6 +3126,12 @@ async function init() {
 
   try {
     await loadBoards();
+    const taskLink = getTaskLinkContext();
+    if (taskLink.boardId && state.boards.some((board) => board.id === taskLink.boardId)) {
+      state.currentBoardId = taskLink.boardId;
+      localStorage.setItem(CURRENT_BOARD_KEY, String(taskLink.boardId));
+      renderBoardSelector();
+    }
     await loadState();
   } catch (error) {
     console.error('Error loading boards:', error);
@@ -3049,6 +3143,14 @@ async function init() {
   renderAnimationImages();
 
   switchView(state.currentView, { persist: false });
+  const taskLink = getTaskLinkContext();
+  if (taskLink.cardId) {
+    if (state.tasks.some((task) => task.id === taskLink.cardId)) {
+      openTaskDetailModal(taskLink.cardId);
+    } else {
+      showToast('La tarjeta no existe o no tienes acceso', 'error');
+    }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);

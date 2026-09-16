@@ -227,3 +227,9 @@ test('label schemas accept safe colors and unique task label ids', () => {
     body: { name: 'Tarea', column_id: 4, label_ids: [2, 2] }
   }));
 });
+
+test('archived task pagination is bounded', () => {
+  const schema = require('../src/validators/task.schemas').archivedTasksSchema;
+  assert.deepEqual(schema.parse({ query: {} }).query, { limit: 50, offset: 0 });
+  assert.throws(() => schema.parse({ query: { limit: '101', offset: '0' } }));
+});
