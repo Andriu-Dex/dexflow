@@ -8,6 +8,7 @@ const pool = require('../src/config/database');
 const boardAccessService = require('../src/services/board-access.service');
 const columnsRepository = require('../src/repositories/columns.repository');
 const catalogsRepository = require('../src/repositories/catalogs.repository');
+const activitiesRepository = require('../src/repositories/activities.repository');
 const tasksRepository = require('../src/repositories/tasks.repository');
 const settingsRepository = require('../src/repositories/settings.repository');
 const tasksService = require('../src/services/tasks.service');
@@ -71,6 +72,7 @@ test('board-scoped task creation authorizes and validates every relationship in 
     calls.push(['create', ...input.slice(0, 3)]);
     return { id: 40, board_id: 12 };
   });
+  replaceMethod(context, activitiesRepository, 'create', async () => null);
 
   await tasksService.createTask(7, taskInput(), 12);
 

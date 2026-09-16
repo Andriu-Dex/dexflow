@@ -7,6 +7,10 @@ function getScope(userId, boardId) {
     : { column: 'board_id', value: boardId, lockName: 'tasks_order_board' };
 }
 
+function legacyDueDateToUtc(dueDate) {
+  return dueDate ? `${dueDate}T23:59:59.000Z` : null;
+}
+
 const memberSelection = `
   COALESCE(assigned.members, '[]'::jsonb) AS members
 `;
@@ -61,7 +65,7 @@ async function findById(userId, id, boardId, database = pool) {
 async function findByIdForUpdate(userId, id, boardId, database) {
   const scope = getScope(userId, boardId);
   const result = await database.query(
-    `SELECT id, board_id
+    `SELECT *
      FROM tasks
      WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NULL
      FOR UPDATE`,
@@ -97,7 +101,7 @@ async function replaceMembers(taskId, boardId, assignedBy, memberIds, database) 
 
 async function create(
   userId,
-  { name, notes, due_date, assignee, member_ids, column_id, subject_id, priority_id },
+  data,
   boardId,
   database
 ) {
@@ -112,32 +116,52 @@ async function create(
       `SELECT COALESCE(MAX(position_order), -1) + 1 AS next_position
        FROM tasks
        WHERE ${scope.column} = $1 AND column_id = $2 AND deleted_at IS NULL`,
-      [scope.value, column_id]
+      [scope.value, data.column_id]
     );
+    const description = data.description ?? data.notes ?? '';
+    const dueAt = data.due_at !== undefined
+      ? data.due_at
+      : legacyDueDateToUtc(data.due_date);
     const values = [
       userId,
-      name,
-      notes,
-      due_date,
-      assignee || '',
-      column_id,
-      subject_id,
-      priority_id,
-      positionResult.rows[0].next_position
+      data.name,
+      data.notes ?? description,
+      dueAt ? dueAt.slice(0, 10) : null,
+      data.assignee || '',
+      data.column_id,
+      data.subject_id,
+      data.priority_id,
+      positionResult.rows[0].next_position,
+      description,
+      data.start_at ?? null,
+      dueAt,
+      data.timezone ?? null,
+      data.reminder_minutes_before ?? null,
+      data.is_completed ? new Date().toISOString() : null
     ];
     const result = boardId === undefined
       ? await client.query(
-        `INSERT INTO tasks (user_id, name, notes, due_date, assignee, column_id, subject_id, priority_id, position_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        `INSERT INTO tasks (
+           user_id, name, notes, due_date, assignee, column_id, subject_id, priority_id,
+           position_order, description, start_at, due_at, timezone, reminder_minutes_before,
+           completed_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         RETURNING *`,
         values
       )
       : await client.query(
-        `INSERT INTO tasks (user_id, board_id, name, notes, due_date, assignee, column_id, subject_id, priority_id, position_order)
-         VALUES ($1, $10, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        `INSERT INTO tasks (
+           user_id, board_id, name, notes, due_date, assignee, column_id, subject_id,
+           priority_id, position_order, description, start_at, due_at, timezone,
+           reminder_minutes_before, completed_at
+         )
+         VALUES ($1, $16, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         RETURNING *`,
         [...values, boardId]
       );
-    if (boardId !== undefined && member_ids !== undefined) {
-      await replaceMembers(result.rows[0].id, boardId, userId, member_ids, client);
+    if (boardId !== undefined && data.member_ids !== undefined) {
+      await replaceMembers(result.rows[0].id, boardId, userId, data.member_ids, client);
     }
     if (managesTransaction) await client.query('COMMIT');
     return result.rows[0];
@@ -152,20 +176,61 @@ async function create(
 async function update(
   userId,
   id,
-  { name, notes, due_date, assignee, member_ids, column_id, subject_id, priority_id },
+  data,
   boardId,
   database = pool
 ) {
   const scope = getScope(userId, boardId);
+  const hasDescription = data.description !== undefined || data.notes !== undefined;
+  const description = data.description ?? data.notes ?? null;
+  const hasDueAt = data.due_at !== undefined || data.due_date !== undefined;
+  const dueAt = data.due_at !== undefined
+    ? data.due_at
+    : legacyDueDateToUtc(data.due_date);
   const result = await database.query(
-    `UPDATE tasks SET name = $1, notes = $2, due_date = $3,
-       assignee = COALESCE($4, assignee), column_id = $5, subject_id = $6,
-       priority_id = $7, updated_at = CURRENT_TIMESTAMP
-     WHERE id = $8 AND ${scope.column} = $9 AND deleted_at IS NULL RETURNING *`,
-    [name, notes, due_date, assignee, column_id, subject_id, priority_id, id, scope.value]
+    `UPDATE tasks SET
+       name = $1,
+       notes = CASE WHEN $8 THEN $9 ELSE notes END,
+       description = CASE WHEN $8 THEN $9 ELSE description END,
+       due_date = CASE WHEN $10 THEN ($11::timestamptz AT TIME ZONE COALESCE($14, timezone, 'UTC'))::date ELSE due_date END,
+       assignee = COALESCE($2, assignee),
+       column_id = $3,
+       subject_id = $4,
+       priority_id = $5,
+       start_at = CASE WHEN $12 THEN $13::timestamptz ELSE start_at END,
+       due_at = CASE WHEN $10 THEN $11::timestamptz ELSE due_at END,
+       timezone = CASE WHEN $15 THEN $14 ELSE timezone END,
+       reminder_minutes_before = CASE WHEN $16 THEN $17 ELSE reminder_minutes_before END,
+       completed_at = CASE
+         WHEN $18 = TRUE AND completed_at IS NULL THEN CURRENT_TIMESTAMP
+         WHEN $18 = FALSE THEN NULL
+         ELSE completed_at
+       END,
+       updated_at = CURRENT_TIMESTAMP
+     WHERE id = $6 AND ${scope.column} = $7 AND deleted_at IS NULL RETURNING *`,
+    [
+      data.name,
+      data.assignee,
+      data.column_id,
+      data.subject_id,
+      data.priority_id,
+      id,
+      scope.value,
+      hasDescription,
+      description,
+      hasDueAt,
+      dueAt,
+      data.start_at !== undefined,
+      data.start_at ?? null,
+      data.timezone ?? null,
+      data.timezone !== undefined,
+      data.reminder_minutes_before !== undefined,
+      data.reminder_minutes_before ?? null,
+      data.is_completed ?? null
+    ]
   );
-  if (result.rows[0] && boardId !== undefined && member_ids !== undefined) {
-    await replaceMembers(id, boardId, userId, member_ids, database);
+  if (result.rows[0] && boardId !== undefined && data.member_ids !== undefined) {
+    await replaceMembers(id, boardId, userId, data.member_ids, database);
   }
   return result.rows[0] || null;
 }

@@ -172,3 +172,44 @@ test('task schema accepts unique board member assignments only', () => {
     }
   }));
 });
+
+test('task schema validates operational dates, timezone and reminders', () => {
+  const taskSchema = require('../src/validators/task.schemas').taskSchema;
+  const valid = taskSchema.parse({
+    body: {
+      name: 'Preparar lanzamiento',
+      description: 'Coordinar la entrega con el equipo.',
+      column_id: 4,
+      start_at: '2026-09-20T14:00:00.000Z',
+      due_at: '2026-09-21T18:30:00.000Z',
+      timezone: 'America/Guayaquil',
+      reminder_minutes_before: 60,
+      is_completed: false
+    }
+  });
+  assert.equal(valid.body.timezone, 'America/Guayaquil');
+  assert.equal(valid.body.reminder_minutes_before, 60);
+
+  assert.throws(() => taskSchema.parse({
+    body: {
+      name: 'Fechas invertidas',
+      column_id: 4,
+      start_at: '2026-09-22T14:00:00.000Z',
+      due_at: '2026-09-21T14:00:00.000Z'
+    }
+  }));
+  assert.throws(() => taskSchema.parse({
+    body: {
+      name: 'Recordatorio sin fecha',
+      column_id: 4,
+      reminder_minutes_before: 15
+    }
+  }));
+  assert.throws(() => taskSchema.parse({
+    body: {
+      name: 'Zona inválida',
+      column_id: 4,
+      timezone: 'Planeta/Inexistente'
+    }
+  }));
+});

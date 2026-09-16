@@ -258,9 +258,10 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
         const taskResult = await client.query(
           `INSERT INTO tasks (
              user_id, board_id, name, notes, due_date, assignee, column_id,
-             subject_id, priority_id, position_order
+             subject_id, priority_id, position_order, description, start_at, due_at,
+             timezone, reminder_minutes_before, completed_at
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
            RETURNING id`,
           [
             userId,
@@ -272,7 +273,13 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
             columnMap.get(task.column_id),
             task.subject_id ? subjectMap.get(task.subject_id) || null : null,
             task.priority_id ? priorityMap.get(task.priority_id) || null : null,
-            task.position_order
+            task.position_order,
+            task.description,
+            task.start_at,
+            task.due_at,
+            task.timezone,
+            task.reminder_minutes_before,
+            task.completed_at
           ]
         );
 

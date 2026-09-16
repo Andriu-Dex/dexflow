@@ -53,11 +53,18 @@ test('card assignments are board-scoped, multiple and removed with membership', 
 
   const created = await tasksService.createTask(owner.id, {
     name: 'Tarjeta compartida',
-    notes: '',
+    description: 'Descripción compartida',
+    start_at: '2026-09-20T14:00:00.000Z',
+    due_at: '2026-09-21T18:00:00.000Z',
+    timezone: 'America/Guayaquil',
+    reminder_minutes_before: 60,
+    is_completed: false,
     column_id: columnId,
     member_ids: [memberId]
   }, boardId);
   assert.deepEqual(created.members.map((member) => member.user_id), [memberId]);
+  assert.equal(created.description, 'Descripción compartida');
+  assert.equal(created.timezone, 'America/Guayaquil');
 
   await assert.rejects(
     tasksService.updateTask(owner.id, created.id, {
@@ -71,7 +78,12 @@ test('card assignments are board-scoped, multiple and removed with membership', 
 
   const updated = await tasksService.updateTask(owner.id, created.id, {
     name: created.name,
-    notes: '',
+    description: 'Descripción actualizada',
+    start_at: created.start_at.toISOString(),
+    due_at: created.due_at.toISOString(),
+    timezone: created.timezone,
+    reminder_minutes_before: 15,
+    is_completed: true,
     column_id: columnId,
     member_ids: [owner.id, memberId]
   }, boardId);
@@ -79,6 +91,9 @@ test('card assignments are board-scoped, multiple and removed with membership', 
     updated.members.map((member) => member.user_id).sort((left, right) => left - right),
     [owner.id, memberId].sort((left, right) => left - right)
   );
+  assert.equal(updated.description, 'Descripción actualizada');
+  assert.equal(updated.reminder_minutes_before, 15);
+  assert.ok(updated.completed_at);
 
   const listed = await tasksService.getAllActive(memberId, boardId);
   assert.deepEqual(

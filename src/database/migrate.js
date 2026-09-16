@@ -44,6 +44,10 @@ const migrations = [
   {
     name: '010_add_card_members',
     path: path.join(__dirname, 'migrations', '010_add_card_members.sql')
+  },
+  {
+    name: '011_add_card_details',
+    path: path.join(__dirname, 'migrations', '011_add_card_details.sql')
   }
 ];
 

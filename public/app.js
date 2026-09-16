@@ -767,11 +767,18 @@ async function loadState() {
     state.tasks = tasksRes.map(t => ({
       id: t.id,
       name: t.name,
-      notes: t.notes || '',
+      description: t.description || t.notes || '',
+      notes: t.description || t.notes || '',
       materia: t.subject_name || '',
       estado: t.column_name || '',
       priority: t.priority_name || '',
-      fecha: t.due_date ? t.due_date.split('T')[0] : '',
+      fecha: t.due_at || (t.due_date ? t.due_date.split('T')[0] : ''),
+      startAt: t.start_at || null,
+      dueAt: t.due_at || null,
+      timezone: t.timezone || null,
+      reminderMinutesBefore: t.reminder_minutes_before,
+      isCompleted: Boolean(t.completed_at),
+      completedAt: t.completed_at || null,
       members: Array.isArray(t.members) ? t.members : [],
       legacyAssignee: t.assignee || '',
       designado: Array.isArray(t.members) && t.members.length
@@ -836,9 +843,40 @@ function populateMemberFilter() {
 // ---- FORMAT HELPERS ----
 function formatDate(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr + 'T00:00:00');
-  const months = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'];
-  return `${months[d.getMonth()]} ${d.getDate()}`;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+    ? new Date(`${dateStr}T00:00:00`)
+    : new Date(dateStr);
+  return new Intl.DateTimeFormat('es', {
+    day: 'numeric',
+    month: 'short',
+    ...(String(dateStr).includes('T') ? { hour: '2-digit', minute: '2-digit' } : {})
+  }).format(date);
+}
+
+function getUserTimezone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
+function toLocalDateTimeInput(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function toUtcDateTime(value) {
+  return value ? new Date(value).toISOString() : null;
+}
+
+function formatReminder(minutes) {
+  const labels = {
+    0: 'Al vencer',
+    15: '15 minutos antes',
+    60: '1 hora antes',
+    1440: '1 día antes',
+    10080: '1 semana antes'
+  };
+  return labels[minutes] || `${minutes} minutos antes`;
 }
 
 function getMateriaColor(m) {
@@ -1006,7 +1044,7 @@ function renderTable() {
       <tr data-id="${task.id}" style="${rowStyle}">
         <td class="cell-checkbox"><input type="checkbox" data-id="${task.id}"></td>
         <td class="cell-name">
-          <i class="fas fa-file-alt task-icon"></i>
+          <i class="fas ${task.isCompleted ? 'fa-check-circle task-completed-icon' : 'fa-file-alt'} task-icon"></i>
           <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
         </td>
         <td class="cell-colored" data-field="materia" data-id="${task.id}">
@@ -1054,13 +1092,14 @@ function renderKanban() {
       const priorityIcon = prio ? prio.icon : '';
       const cardStyle = getConditionalCardStyle(task);
 
-      const hasNotes = task.notes && task.notes.trim().length > 0;
-      const doneClass = col.isDone ? 'is-done-task' : '';
+      const hasDescription = task.description && task.description.trim().length > 0;
+      const doneClass = col.isDone || task.isCompleted ? 'is-done-task' : '';
 
       return `
         <div class="kanban-card ${doneClass}" draggable="${canWrite}" data-id="${task.id}" style="${cardStyle}">
           <div class="card-title">${escapeHtml(task.name)}</div>
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
+          ${task.isCompleted ? '<div class="card-completed"><i class="fas fa-check-circle"></i> Completada</div>' : ''}
           <div class="card-tags">
             ${task.materia ? `<span class="card-tag" style="color:${materiaColor};border-left-color:${materiaColor};">${escapeHtml(task.materia)}</span>` : ''}
             <span class="card-tag" style="color:${priorityColor};border-left-color:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</span>
@@ -1068,7 +1107,7 @@ function renderKanban() {
           <div class="card-footer">
             ${renderTaskMemberAvatars(task, 3)}
             <span class="card-actions">
-              <i class="far fa-comment comment-btn ${hasNotes ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasNotes ? 'Ver/editar notas' : 'Agregar notas'}"></i>
+              <i class="far fa-file-alt comment-btn ${hasDescription ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasDescription ? 'Ver o editar descripción' : 'Agregar descripción'}"></i>
               <i class="fas fa-paperclip"></i>
             </span>
           </div>
@@ -1244,8 +1283,12 @@ async function updateTask(taskId, field, value) {
     // Reconstruct full payload based on current task to prevent data loss
     let payload = { 
       name: task.name, 
-      notes: task.notes || '',
-      due_date: task.fecha || null,
+      description: task.description || '',
+      start_at: task.startAt,
+      due_at: task.dueAt,
+      timezone: task.timezone || getUserTimezone(),
+      reminder_minutes_before: task.reminderMinutesBefore ?? null,
+      is_completed: task.isCompleted,
       member_ids: task.members.map((member) => member.user_id)
     };
 
@@ -1268,9 +1311,9 @@ async function updateTask(taskId, field, value) {
     } else if (field === 'name') {
       payload.name = value;
     } else if (field === 'fecha') {
-      payload.due_date = value || null;
-    } else if (field === 'notes') {
-      payload.notes = value;
+      payload.due_at = value ? toUtcDateTime(value) : null;
+    } else if (field === 'description' || field === 'notes') {
+      payload.description = value;
     }
 
     await window.api.updateTask(state.currentBoardId, taskId, payload);
@@ -1315,7 +1358,13 @@ function openNewTaskModal(presetEstado) {
   document.getElementById('task-materia').value = '';
   document.getElementById('task-estado').value = presetEstado || '';
   document.getElementById('task-priority').value = '';
-  document.getElementById('task-fecha').value = '';
+  document.getElementById('task-description').value = '';
+  document.getElementById('task-start-at').value = '';
+  document.getElementById('task-due-at').value = '';
+  document.getElementById('task-reminder').value = '';
+  document.querySelectorAll('.task-timezone-help').forEach((element) => {
+    element.textContent = `Zona horaria: ${getUserTimezone()}`;
+  });
   renderTaskMemberPicker('task-members');
   clearFormErrors();
   // Focus on name
@@ -1339,7 +1388,10 @@ async function validateAndCreateTask() {
   const materia = document.getElementById('task-materia').value;
   const estado = document.getElementById('task-estado').value;
   const priority = document.getElementById('task-priority').value;
-  const fecha = document.getElementById('task-fecha').value;
+  const description = document.getElementById('task-description').value;
+  const startAt = document.getElementById('task-start-at').value;
+  const dueAt = document.getElementById('task-due-at').value;
+  const reminderValue = document.getElementById('task-reminder').value;
   const memberIds = getSelectedTaskMemberIds('task-members');
 
   if (!name) {
@@ -1352,7 +1404,14 @@ async function validateAndCreateTask() {
     document.getElementById('error-estado').classList.add('visible');
     isValid = false;
   }
-  // Other validations could be added
+  if (startAt && dueAt && new Date(startAt) > new Date(dueAt)) {
+    showToast('El vencimiento debe ser posterior al inicio', 'error');
+    isValid = false;
+  }
+  if (reminderValue !== '' && !dueAt) {
+    showToast('Selecciona un vencimiento para usar un recordatorio', 'error');
+    isValid = false;
+  }
 
   if (!isValid) return;
 
@@ -1364,12 +1423,16 @@ async function validateAndCreateTask() {
     const payload = {
       name,
       column_id: col ? col.id : state.columns[0].id,
-      notes: '',
+      description,
+      start_at: toUtcDateTime(startAt),
+      due_at: toUtcDateTime(dueAt),
+      timezone: getUserTimezone(),
+      reminder_minutes_before: reminderValue === '' ? null : Number(reminderValue),
+      is_completed: false,
       member_ids: memberIds
     };
     if (subj) payload.subject_id = subj.id;
     if (prio) payload.priority_id = prio.id;
-    if (fecha) payload.due_date = fecha;
     const newTask = await window.api.createTask(state.currentBoardId, payload);
 
     // Refresh fully from server or manually insert
@@ -1418,8 +1481,20 @@ function openTaskDetailModal(taskId) {
         <span class="detail-value"><span class="detail-badge" style="background:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</span></span>
       </div>
       <div class="detail-row">
-        <span class="detail-label">Fecha</span>
-        <span class="detail-value">${task.fecha ? `<i class="far fa-calendar" style="margin-right:4px;"></i>${formatDate(task.fecha)}` : '<span style="color:var(--text-muted);">— Sin fecha —</span>'}</span>
+        <span class="detail-label">Inicio</span>
+        <span class="detail-value">${task.startAt ? `<i class="far fa-calendar" style="margin-right:4px;"></i>${formatDate(task.startAt)}` : '<span style="color:var(--text-muted);">— Sin inicio —</span>'}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Vencimiento</span>
+        <span class="detail-value">${task.fecha ? `<i class="far fa-clock" style="margin-right:4px;"></i>${formatDate(task.fecha)}` : '<span style="color:var(--text-muted);">— Sin vencimiento —</span>'}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Recordatorio</span>
+        <span class="detail-value">${task.reminderMinutesBefore === null || task.reminderMinutesBefore === undefined ? '— Sin recordatorio —' : escapeHtml(formatReminder(task.reminderMinutesBefore))}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Progreso</span>
+        <span class="detail-value">${task.isCompleted ? '<span class="detail-badge completed-badge"><i class="fas fa-check"></i> Completada</span>' : 'Pendiente'}</span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Responsables</span>
@@ -1427,8 +1502,8 @@ function openTaskDetailModal(taskId) {
       </div>
     </div>
     <div class="detail-notes-section">
-      <div class="detail-notes-header"><i class="far fa-comment"></i> Notas / Detalles</div>
-      ${task.notes && task.notes.trim() ? `<div class="detail-notes-content">${escapeHtml(task.notes)}</div>` : '<p class="detail-notes-empty">No hay notas agregadas. Haz clic en el ícono de comentario para agregar.</p>'}
+      <div class="detail-notes-header"><i class="far fa-file-alt"></i> Descripción</div>
+      ${task.description && task.description.trim() ? `<div class="detail-notes-content">${escapeHtml(task.description)}</div>` : '<p class="detail-notes-empty">No hay una descripción todavía.</p>'}
     </div>`;
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
@@ -1464,7 +1539,14 @@ function openEditTaskModal(taskId) {
   document.getElementById('edit-materia').value = task.materia;
   document.getElementById('edit-estado').value = task.estado;
   document.getElementById('edit-priority').value = task.priority;
-  document.getElementById('edit-fecha').value = task.fecha;
+  document.getElementById('edit-description').value = task.description || '';
+  document.getElementById('edit-start-at').value = toLocalDateTimeInput(task.startAt);
+  document.getElementById('edit-due-at').value = toLocalDateTimeInput(task.dueAt);
+  document.getElementById('edit-reminder').value = task.reminderMinutesBefore ?? '';
+  document.getElementById('edit-is-completed').checked = task.isCompleted;
+  document.querySelectorAll('.task-timezone-help').forEach((element) => {
+    element.textContent = `Zona horaria: ${task.timezone || getUserTimezone()}`;
+  });
   renderTaskMemberPicker('edit-members', task.members.map((member) => member.user_id));
   const legacyHelp = document.getElementById('edit-legacy-assignee');
   legacyHelp.textContent = task.legacyAssignee && task.members.length === 0
@@ -1494,11 +1576,23 @@ async function validateAndSaveEdit() {
   const materia = document.getElementById('edit-materia').value;
   const estado = document.getElementById('edit-estado').value;
   const priority = document.getElementById('edit-priority').value;
-  const fecha = document.getElementById('edit-fecha').value;
+  const description = document.getElementById('edit-description').value;
+  const startAt = document.getElementById('edit-start-at').value;
+  const dueAt = document.getElementById('edit-due-at').value;
+  const reminderValue = document.getElementById('edit-reminder').value;
+  const isCompleted = document.getElementById('edit-is-completed').checked;
   const memberIds = getSelectedTaskMemberIds('edit-members');
 
   if (!name) { document.getElementById('edit-name').classList.add('error'); document.getElementById('edit-error-name').classList.add('visible'); isValid = false; }
   if (!estado) { document.getElementById('edit-estado').classList.add('error'); document.getElementById('edit-error-estado').classList.add('visible'); isValid = false; }
+  if (startAt && dueAt && new Date(startAt) > new Date(dueAt)) {
+    showToast('El vencimiento debe ser posterior al inicio', 'error');
+    isValid = false;
+  }
+  if (reminderValue !== '' && !dueAt) {
+    showToast('Selecciona un vencimiento para usar un recordatorio', 'error');
+    isValid = false;
+  }
 
   if (!isValid) return;
 
@@ -1510,8 +1604,12 @@ async function validateAndSaveEdit() {
 
     const payload = {
       name,
-      notes: currentTask?.notes || '',
-      due_date: fecha || null,
+      description,
+      start_at: toUtcDateTime(startAt),
+      due_at: toUtcDateTime(dueAt),
+      timezone: getUserTimezone(),
+      reminder_minutes_before: reminderValue === '' ? null : Number(reminderValue),
+      is_completed: isCompleted,
       column_id: col ? col.id : state.columns[0].id,
       subject_id: subj?.id || null,
       priority_id: prio?.id || null,
@@ -1546,7 +1644,7 @@ function openNotesModal(taskId) {
 
   document.getElementById('notes-task-id').value = taskId;
   document.getElementById('notes-task-name').textContent = task.name;
-  document.getElementById('notes-content').value = task.notes || '';
+  document.getElementById('notes-content').value = task.description || '';
 
   document.getElementById('modal-notes').classList.remove('hidden');
   setTimeout(() => document.getElementById('notes-content').focus(), 100);
@@ -1562,13 +1660,12 @@ async function saveNotes() {
     const task = state.tasks.find(t => t.id === currentNotesTaskId);
     if (!task) return;
 
-    const notesContent = document.getElementById('notes-content').value;
-    // We already have updateTask which we can use
-    await updateTask(currentNotesTaskId, 'notes', notesContent);
+    const description = document.getElementById('notes-content').value;
+    await updateTask(currentNotesTaskId, 'description', description);
     closeNotesModal();
   } catch (err) {
     console.error(err);
-    showToast('Error al guardar notas', 'error');
+    showToast('Error al guardar la descripción', 'error');
   }
 }
 
@@ -2455,7 +2552,7 @@ function setupEventListeners() {
   document.getElementById('modal-task-save').addEventListener('click', validateAndCreateTask);
 
   // Clear errors on input
-  ['task-name', 'task-materia', 'task-estado', 'task-priority', 'task-fecha'].forEach(id => {
+  ['task-name', 'task-materia', 'task-estado', 'task-priority', 'task-start-at', 'task-due-at'].forEach(id => {
     const el = document.getElementById(id);
     el.addEventListener('input', () => { el.classList.remove('error'); });
     el.addEventListener('change', () => { el.classList.remove('error'); });

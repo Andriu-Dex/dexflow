@@ -46,6 +46,32 @@ function haveSameMembers(left, right) {
   return sortedLeft.every((memberId, index) => memberId === sortedRight[index]);
 }
 
+function normalizeDateTime(value) {
+  return value ? new Date(value).toISOString() : null;
+}
+
+function getChangedCardFields(existing, data) {
+  const comparisons = [
+    ['name', data.name, existing.name],
+    ['description', data.description ?? data.notes, existing.description ?? existing.notes ?? ''],
+    ['column_id', data.column_id, existing.column_id],
+    ['subject_id', data.subject_id, existing.subject_id],
+    ['priority_id', data.priority_id, existing.priority_id],
+    ['start_at', data.start_at, existing.start_at, normalizeDateTime],
+    ['due_at', data.due_at, existing.due_at, normalizeDateTime],
+    ['timezone', data.timezone, existing.timezone],
+    ['reminder_minutes_before', data.reminder_minutes_before, existing.reminder_minutes_before],
+    ['is_completed', data.is_completed, Boolean(existing.completed_at)]
+  ];
+
+  return comparisons
+    .filter(([, nextValue]) => nextValue !== undefined)
+    .filter(([, nextValue, currentValue, normalize = (value) => value]) => (
+      normalize(nextValue) !== normalize(currentValue)
+    ))
+    .map(([field]) => field);
+}
+
 async function validateRelationships(userId, data, boardId) {
   const validations = [];
   let assignedMembers;
@@ -112,6 +138,12 @@ async function createTask(userId, data, boardId) {
 
   return runCardTransaction(async (client) => {
     const task = await tasksRepository.create(userId, data, boardId, client);
+    await activitiesRepository.create({
+      boardId,
+      actorId: userId,
+      action: 'card.created',
+      metadata: { task_id: task.id }
+    }, client);
     if (data.member_ids?.length) {
       await activitiesRepository.create({
         boardId,
@@ -143,6 +175,7 @@ async function updateTask(userId, id, data, boardId) {
     const previousMemberIds = data.member_ids === undefined
       ? []
       : await tasksRepository.findMemberIds(id, boardId, client);
+    const changedFields = getChangedCardFields(existing, data);
     const updated = await tasksRepository.update(userId, id, data, boardId, client);
     if (!updated) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
 
@@ -155,6 +188,20 @@ async function updateTask(userId, id, data, boardId) {
           task_id: Number(id),
           previous_member_ids: previousMemberIds,
           new_member_ids: data.member_ids
+        }
+      }, client);
+    }
+    if (changedFields.length > 0) {
+      const action = changedFields.includes('is_completed')
+        ? data.is_completed ? 'card.completed' : 'card.reopened'
+        : 'card.updated';
+      await activitiesRepository.create({
+        boardId,
+        actorId: userId,
+        action,
+        metadata: {
+          task_id: Number(id),
+          changed_fields: changedFields
         }
       }, client);
     }

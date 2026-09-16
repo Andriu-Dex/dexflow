@@ -75,16 +75,24 @@ test('task creation assigns multiple board members and records activity atomical
 
   assert.equal(createInput[3], client);
   assert.deepEqual(result.members, members);
-  assert.deepEqual(activities, [{
-    boardId: 12,
-    actorId: 7,
-    action: 'card.members_changed',
-    metadata: {
-      task_id: 31,
-      previous_member_ids: [],
-      new_member_ids: [7, 9]
+  assert.deepEqual(activities, [
+    {
+      boardId: 12,
+      actorId: 7,
+      action: 'card.created',
+      metadata: { task_id: 31 }
+    },
+    {
+      boardId: 12,
+      actorId: 7,
+      action: 'card.members_changed',
+      metadata: {
+        task_id: 31,
+        previous_member_ids: [],
+        new_member_ids: [7, 9]
+      }
     }
-  }]);
+  ]);
   assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE']);
 });
 
@@ -160,5 +168,57 @@ test('task update records only real assignment changes', async (context) => {
     previous_member_ids: [7],
     new_member_ids: [9]
   });
+  assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE']);
+});
+
+test('task detail updates record changed field names without storing content', async (context) => {
+  allowBoard(context);
+  const { statements } = createTransaction(context);
+  replaceMethod(context, tasksRepository, 'findByIdForUpdate', async () => ({
+    id: 31,
+    name: 'Preparar informe',
+    description: 'Texto anterior',
+    column_id: 4,
+    subject_id: null,
+    priority_id: null,
+    start_at: null,
+    due_at: null,
+    timezone: null,
+    reminder_minutes_before: null,
+    completed_at: null
+  }));
+  replaceMethod(context, tasksRepository, 'update', async () => ({
+    id: 31,
+    board_id: 12,
+    name: 'Preparar informe',
+    description: 'Texto nuevo',
+    completed_at: '2026-09-16T12:00:00.000Z'
+  }));
+  const activities = [];
+  replaceMethod(context, activitiesRepository, 'create', async (activity) => {
+    activities.push(activity);
+  });
+
+  await tasksService.updateTask(7, 31, {
+    name: 'Preparar informe',
+    description: 'Texto nuevo',
+    column_id: 4,
+    start_at: null,
+    due_at: '2026-09-20T17:00:00.000Z',
+    timezone: 'America/Guayaquil',
+    reminder_minutes_before: 60,
+    is_completed: true
+  }, 12);
+
+  assert.equal(activities.length, 1);
+  assert.equal(activities[0].action, 'card.completed');
+  assert.deepEqual(activities[0].metadata.changed_fields, [
+    'description',
+    'due_at',
+    'timezone',
+    'reminder_minutes_before',
+    'is_completed'
+  ]);
+  assert.equal(JSON.stringify(activities[0]).includes('Texto nuevo'), false);
   assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE']);
 });

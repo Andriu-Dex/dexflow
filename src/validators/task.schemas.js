@@ -6,17 +6,51 @@ const memberIdsSchema = z.array(z.number().int().positive('El responsable no es 
     message: 'No repitas responsables'
   });
 
+const nullableDateTimeSchema = z.iso.datetime({ offset: true }).nullable().optional();
+
+const timezoneSchema = z.string().trim().min(1).max(64).refine((timezone) => {
+  try {
+    new Intl.DateTimeFormat('es', { timeZone: timezone });
+    return true;
+  } catch (error) {
+    return false;
+  }
+}, 'La zona horaria no es válida');
+
 const taskSchema = z.object({
   body: z.object({
     name: z.string().trim().min(1, 'El nombre de la tarea es obligatorio').max(255),
-    notes: z.string().optional(),
+    notes: z.string().max(20000).optional(),
+    description: z.string().max(20000, 'La descripción admite hasta 20000 caracteres').optional(),
     due_date: z.string().optional().nullable(),
+    start_at: nullableDateTimeSchema,
+    due_at: nullableDateTimeSchema,
+    timezone: timezoneSchema.nullable().optional(),
+    reminder_minutes_before: z.number().int().min(0).max(525600).nullable().optional(),
+    is_completed: z.boolean().optional(),
     assignee: z.string().max(100).optional(),
     member_ids: memberIdsSchema.optional(),
     column_id: z.number().int().positive('La columna es obligatoria'),
     subject_id: z.number().int().positive().optional().nullable(),
     priority_id: z.number().int().positive().optional().nullable(),
     position_order: z.number().int().nonnegative().optional()
+  }).superRefine((value, context) => {
+    if (value.start_at && value.due_at && new Date(value.start_at) > new Date(value.due_at)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['due_at'],
+        message: 'El vencimiento debe ser posterior al inicio'
+      });
+    }
+    if (value.reminder_minutes_before !== null
+      && value.reminder_minutes_before !== undefined
+      && !value.due_at) {
+      context.addIssue({
+        code: 'custom',
+        path: ['reminder_minutes_before'],
+        message: 'El recordatorio requiere una fecha de vencimiento'
+      });
+    }
   })
 });
 

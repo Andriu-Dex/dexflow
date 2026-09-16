@@ -244,6 +244,11 @@
           <div class="form-error" id="error-name">Este campo es requerido</div>
         </div>
         <div class="form-group">
+          <label for="task-description">Descripción</label>
+          <textarea class="form-textarea" id="task-description" rows="4"
+            placeholder="Añade contexto, instrucciones o enlaces..."></textarea>
+        </div>
+        <div class="form-group">
           <label>Materia</label>
           <select class="form-select" id="task-materia">
             <option value="">— Seleccionar materia —</option>
@@ -277,10 +282,27 @@
           </select>
           <div class="form-error" id="error-priority">Selecciona una prioridad</div>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="task-start-at">Inicio</label>
+            <input type="datetime-local" class="form-input" id="task-start-at">
+          </div>
+          <div class="form-group">
+            <label for="task-due-at">Vencimiento</label>
+            <input type="datetime-local" class="form-input" id="task-due-at">
+          </div>
+        </div>
         <div class="form-group">
-          <label>Fecha</label>
-          <input type="date" class="form-input" id="task-fecha">
-          <div class="form-error" id="error-fecha">Selecciona una fecha</div>
+          <label for="task-reminder">Recordatorio</label>
+          <select class="form-select" id="task-reminder">
+            <option value="">Sin recordatorio</option>
+            <option value="0">Al vencer</option>
+            <option value="15">15 minutos antes</option>
+            <option value="60">1 hora antes</option>
+            <option value="1440">1 día antes</option>
+            <option value="10080">1 semana antes</option>
+          </select>
+          <small class="form-help task-timezone-help"></small>
         </div>
         <div class="form-group">
           <label>Responsables</label>
@@ -435,6 +457,11 @@
           <div class="form-error" id="edit-error-name">Este campo es requerido</div>
         </div>
         <div class="form-group">
+          <label for="edit-description">Descripción</label>
+          <textarea class="form-textarea" id="edit-description" rows="4"
+            placeholder="Añade contexto, instrucciones o enlaces..."></textarea>
+        </div>
+        <div class="form-group">
           <label>Materia</label>
           <select class="form-select" id="edit-materia">
             <option value="">— Seleccionar materia —</option>
@@ -468,10 +495,30 @@
           </select>
           <div class="form-error" id="edit-error-priority">Selecciona una prioridad</div>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-start-at">Inicio</label>
+            <input type="datetime-local" class="form-input" id="edit-start-at">
+          </div>
+          <div class="form-group">
+            <label for="edit-due-at">Vencimiento</label>
+            <input type="datetime-local" class="form-input" id="edit-due-at">
+          </div>
+        </div>
         <div class="form-group">
-          <label>Fecha</label>
-          <input type="date" class="form-input" id="edit-fecha">
-          <div class="form-error" id="edit-error-fecha">Selecciona una fecha</div>
+          <label for="edit-reminder">Recordatorio</label>
+          <select class="form-select" id="edit-reminder">
+            <option value="">Sin recordatorio</option>
+            <option value="0">Al vencer</option>
+            <option value="15">15 minutos antes</option>
+            <option value="60">1 hora antes</option>
+            <option value="1440">1 día antes</option>
+            <option value="10080">1 semana antes</option>
+          </select>
+          <small class="form-help task-timezone-help"></small>
+        </div>
+        <div class="form-group task-completion-control">
+          <label><input type="checkbox" id="edit-is-completed"> Marcar tarjeta como completada</label>
         </div>
         <div class="form-group">
           <label>Responsables</label>
@@ -486,25 +533,25 @@
     </div>
   </div>
 
-  <!-- ===== MODAL: NOTAS / COMENTARIOS ===== -->
+  <!-- ===== MODAL: DESCRIPCIÓN ===== -->
   <div id="modal-notes" class="modal-overlay hidden">
     <div class="modal" style="max-width:500px;">
       <div class="modal-header">
-        <h2><i class="far fa-comment" style="color:var(--success);margin-right:8px;"></i>Notas de la Tarea</h2>
+        <h2><i class="far fa-file-alt" style="color:var(--success);margin-right:8px;"></i>Descripción de la tarea</h2>
         <button class="modal-close" id="modal-notes-close"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="notes-task-id">
         <p id="notes-task-name" style="font-weight:600;margin-bottom:12px;color:var(--text-primary);"></p>
         <div class="form-group">
-          <label>Detalles / Notas</label>
+          <label for="notes-content">Descripción</label>
           <textarea class="form-textarea" id="notes-content" rows="6"
-            placeholder="Escribe notas o detalles adicionales sobre esta tarea..."></textarea>
+            placeholder="Añade contexto, instrucciones o enlaces..."></textarea>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" id="modal-notes-cancel">Cancelar</button>
-        <button class="btn btn-accent" id="modal-notes-save"><i class="fas fa-save"></i> Guardar Notas</button>
+        <button class="btn btn-accent" id="modal-notes-save"><i class="fas fa-save"></i> Guardar descripción</button>
       </div>
     </div>
   </div>
@@ -512,7 +559,7 @@
   <!-- ===== CONTEXT MENU (right-click) ===== -->
   <div id="context-menu" class="context-menu hidden">
     <button class="context-item" id="ctx-edit"><i class="fas fa-edit"></i> Editar</button>
-    <button class="context-item" id="ctx-notes"><i class="far fa-comment"></i> Notas</button>
+    <button class="context-item" id="ctx-notes"><i class="far fa-file-alt"></i> Descripción</button>
     <div class="context-divider"></div>
     <button class="context-item context-danger" id="ctx-delete"><i class="fas fa-trash-alt"></i> Eliminar</button>
   </div>

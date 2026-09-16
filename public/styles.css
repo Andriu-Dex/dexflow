@@ -1273,6 +1273,12 @@ button:disabled:hover {
 /* Form elements */
 .form-group { margin-bottom: 16px; }
 
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .form-group label {
   display: block;
   font-size: 13px;
@@ -1317,6 +1323,15 @@ button:disabled:hover {
 .form-error.visible { display: block; }
 
 .form-textarea { resize: vertical; min-height: 60px; }
+
+.task-completion-control label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.task-completion-control input { width: 18px; height: 18px; accent-color: var(--success); }
 
 /* Buttons */
 .btn {
@@ -1962,6 +1977,20 @@ tr.row-highlight td::before {
 
 .card-footer .comment-btn.has-notes { color: var(--success); }
 
+.card-completed,
+.task-completed-icon { color: var(--success); }
+
+.card-completed {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.completed-badge { background: var(--success); }
+
 /* ===== DONE TASKS ===== */
 .kanban-card.is-done-task {
   opacity: 0.55;
@@ -2255,6 +2284,7 @@ tr.row-highlight td::before {
   
   .modal { width: 95%; }
   .modal-body { padding: 12px 16px; }
+  .form-row { grid-template-columns: 1fr; gap: 0; }
   .invitation-form-grid { grid-template-columns: 1fr; gap: 0; }
   .invitation-link-copy { align-items: stretch; }
   .invitation-link-copy .btn { padding-inline: 12px; }
