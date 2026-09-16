@@ -30,6 +30,13 @@ const tasksRoutes = require('./routes/tasks.routes');
 const imagesRoutes = require('./routes/images.routes');
 const boardsRoutes = require('./routes/boards.routes');
 const settingsRoutes = require('./routes/settings.routes');
+const invitationsRoutes = require('./routes/invitations.routes');
+const membersRoutes = require('./routes/members.routes');
+const authenticate = require('./middlewares/authenticate.middleware');
+const validate = require('./middlewares/validate.middleware');
+const rateLimit = require('./middlewares/rate-limit.middleware');
+const invitationsController = require('./controllers/invitations.controller');
+const invitationSchemas = require('./validators/invitation.schemas');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/cron', cronRoutes);
@@ -37,6 +44,16 @@ app.use('/api/boards/:boardId/catalogs', catalogsRoutes);
 app.use('/api/boards/:boardId/columns', columnsRoutes);
 app.use('/api/boards/:boardId/tasks', tasksRoutes);
 app.use('/api/boards/:boardId/settings', settingsRoutes);
+app.use('/api/boards/:boardId/invitations', invitationsRoutes);
+app.use('/api/boards/:boardId/members', membersRoutes);
+
+app.post(
+  '/api/invitations/accept',
+  rateLimit('invitation-accept', 10, 15 * 60),
+  authenticate,
+  validate(invitationSchemas.acceptInvitationSchema),
+  invitationsController.acceptInvitation
+);
 
 app.use('/api/images', imagesRoutes);
 app.use('/api/boards', boardsRoutes);

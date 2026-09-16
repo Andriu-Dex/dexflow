@@ -28,6 +28,18 @@ const migrations = [
   {
     name: '006_add_last_board_view',
     path: path.join(__dirname, 'migrations', '006_add_last_board_view.sql')
+  },
+  {
+    name: '007_add_board_invitations',
+    path: path.join(__dirname, 'migrations', '007_add_board_invitations.sql')
+  },
+  {
+    name: '008_add_shareable_invitation_links',
+    path: path.join(__dirname, 'migrations', '008_add_shareable_invitation_links.sql')
+  },
+  {
+    name: '009_add_board_activities',
+    path: path.join(__dirname, 'migrations', '009_add_board_activities.sql')
   }
 ];
 

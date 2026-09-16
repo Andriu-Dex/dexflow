@@ -44,6 +44,18 @@ document.addEventListener('DOMContentLoaded', () => {
   // Check if there is a reset token in the URL
   const urlParams = new URLSearchParams(window.location.search);
   const resetToken = urlParams.get('token');
+  const invitationToken = urlParams.get('invitation');
+  if (invitationToken) {
+    sessionStorage.setItem('dexflow-invitation-token', invitationToken);
+    window.history.replaceState(null, '', 'login.html');
+    const existingToken = localStorage.getItem('andriu-token');
+    if (existingToken) {
+      showToast('Validando la invitación...', 'info');
+      finishAuthentication(existingToken);
+    } else {
+      showToast('Inicia sesión o crea una cuenta para aceptar la invitación.', 'info');
+    }
+  }
   if (resetToken) {
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     document.getElementById('tab-reset').classList.add('active');
@@ -59,8 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const { token } = await ApiClient.login({ email, password });
-      localStorage.setItem('andriu-token', token);
-      window.location.href = 'index.html';
+      await finishAuthentication(token);
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -80,8 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const { token } = await ApiClient.register({ name, email, password });
-      localStorage.setItem('andriu-token', token);
-      window.location.href = 'index.html';
+      await finishAuthentication(token);
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -141,11 +151,26 @@ async function handleGoogleCredentialResponse(response) {
   }
   try {
     const { token } = await ApiClient.googleLogin(response.credential);
-    localStorage.setItem('andriu-token', token);
-    window.location.href = 'index.html';
+    await finishAuthentication(token);
   } catch (err) {
     showToast(err.message, 'error');
   }
+}
+
+async function finishAuthentication(token) {
+  localStorage.setItem('andriu-token', token);
+  const invitationToken = sessionStorage.getItem('dexflow-invitation-token');
+  if (invitationToken) {
+    try {
+      const result = await ApiClient.acceptInvitation(invitationToken);
+      sessionStorage.removeItem('dexflow-invitation-token');
+      localStorage.setItem('dex-flow-current-board', String(result.board_id));
+    } catch (error) {
+      showToast(error.message, 'error');
+      return;
+    }
+  }
+  window.location.href = 'index.html';
 }
 
 function showToast(message, type = 'info') {

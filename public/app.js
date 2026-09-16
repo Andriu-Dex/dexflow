@@ -108,6 +108,8 @@ function applyBoardPermissions() {
   const archiveButton = document.getElementById('btn-toggle-board-archive');
   const boardMenuButton = document.getElementById('btn-board-menu');
   const menuEditButton = document.getElementById('board-menu-edit');
+  const inviteButton = document.getElementById('btn-invite');
+  const menuInviteButton = document.getElementById('board-menu-invite');
   const menuDuplicateButton = document.getElementById('board-menu-duplicate');
   const menuArchiveButton = document.getElementById('board-menu-archive');
   if (editButton) editButton.disabled = !canAdminister || board.is_archived;
@@ -126,6 +128,13 @@ function applyBoardPermissions() {
   }
   if (boardMenuButton) boardMenuButton.disabled = !canAdminister;
   if (menuEditButton) menuEditButton.disabled = !canAdminister || board.is_archived;
+  if (inviteButton) {
+    inviteButton.disabled = !board;
+    inviteButton.title = canAdminister && !board.is_archived
+      ? 'Compartir y administrar miembros'
+      : 'Ver miembros del tablero';
+  }
+  if (menuInviteButton) menuInviteButton.disabled = !canAdminister || board.is_archived;
   if (menuDuplicateButton) {
     menuDuplicateButton.disabled = !canAdminister
       || board.is_archived
@@ -172,6 +181,398 @@ async function persistBoardSettings() {
       color: rule.color
     })))
   ]);
+}
+
+const invitationRoleNames = Object.freeze({
+  admin: 'Administrador',
+  member: 'Miembro',
+  viewer: 'Observador'
+});
+
+const invitationStatusNames = Object.freeze({
+  pending: 'Pendiente',
+  accepted: 'Aceptada',
+  cancelled: 'Cancelada',
+  expired: 'Vencida'
+});
+
+function createMemberAvatar(member) {
+  if (member.avatar_url) {
+    try {
+      const avatarUrl = new URL(member.avatar_url);
+      if (['http:', 'https:'].includes(avatarUrl.protocol)) {
+        const image = document.createElement('img');
+        image.className = 'member-avatar';
+        image.src = avatarUrl.toString();
+        image.alt = '';
+        image.referrerPolicy = 'no-referrer';
+        return image;
+      }
+    } catch (error) {
+      // Use initials when the stored avatar URL is not valid.
+    }
+  }
+  const initials = document.createElement('span');
+  initials.className = 'member-avatar';
+  initials.textContent = member.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+  return initials;
+}
+
+function canManageBoardMember(board, member) {
+  if (!board || member.is_current_user || member.role === 'owner') return false;
+  if (board.role === 'owner') return true;
+  return board.role === 'admin' && ['member', 'viewer'].includes(member.role);
+}
+
+function createMemberRoleControl(board, member) {
+  const select = document.createElement('select');
+  select.className = 'form-select member-role-select';
+  select.dataset.memberAction = 'role';
+  select.dataset.memberId = member.user_id;
+  select.dataset.previousRole = member.role;
+  const availableRoles = board.role === 'owner'
+    ? ['admin', 'member', 'viewer']
+    : ['member', 'viewer'];
+  const roles = member.role === 'owner' ? ['owner'] : availableRoles;
+  const roleLabels = { owner: 'Propietario', admin: 'Administrador', member: 'Miembro', viewer: 'Observador' };
+  select.replaceChildren(...roles.map((role) => new Option(roleLabels[role], role)));
+  select.value = member.role;
+  select.disabled = !canManageBoardMember(board, member);
+  select.setAttribute('aria-label', `Rol de ${member.name}`);
+  return select;
+}
+
+function renderMemberList(members) {
+  const list = document.getElementById('member-list');
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  const rows = members.map((member) => {
+    const row = document.createElement('article');
+    row.className = 'member-row';
+    row.appendChild(createMemberAvatar(member));
+
+    const details = document.createElement('div');
+    details.className = 'member-details';
+    const name = document.createElement('strong');
+    name.textContent = member.is_current_user ? `${member.name} (tú)` : member.name;
+    const email = document.createElement('span');
+    email.textContent = member.email;
+    details.append(name, email);
+    row.appendChild(details);
+
+    const controls = document.createElement('div');
+    controls.className = 'member-controls';
+    controls.appendChild(createMemberRoleControl(board, member));
+    if (board.role === 'owner' && !member.is_current_user && member.role !== 'owner') {
+      const transfer = document.createElement('button');
+      transfer.type = 'button';
+      transfer.className = 'btn btn-ghost btn-sm';
+      transfer.dataset.memberAction = 'transfer';
+      transfer.dataset.memberId = member.user_id;
+      transfer.dataset.memberName = member.name;
+      transfer.setAttribute('aria-label', `Transferir propiedad a ${member.name}`);
+      transfer.title = 'Transferir propiedad';
+      transfer.innerHTML = '<i class="fas fa-crown"></i>';
+      controls.appendChild(transfer);
+    }
+    if (canManageBoardMember(board, member)) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-ghost btn-sm';
+      remove.dataset.memberAction = 'remove';
+      remove.dataset.memberId = member.user_id;
+      remove.dataset.memberName = member.name;
+      remove.setAttribute('aria-label', `Retirar a ${member.name}`);
+      remove.title = 'Retirar del tablero';
+      remove.innerHTML = '<i class="fas fa-user-minus"></i>';
+      controls.appendChild(remove);
+    }
+    row.appendChild(controls);
+    return row;
+  });
+  list.replaceChildren(...rows);
+}
+
+async function loadMembers() {
+  const list = document.getElementById('member-list');
+  list.textContent = 'Cargando miembros...';
+  try {
+    const result = await window.api.getBoardMembers(state.currentBoardId);
+    renderMemberList(result.items);
+  } catch (error) {
+    list.textContent = 'No se pudieron cargar los miembros.';
+    showToast(error.message, 'error');
+  }
+}
+
+function renderInvitationList(invitations) {
+  const list = document.getElementById('invitation-list');
+  if (invitations.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'invitation-empty';
+    empty.textContent = 'Todavía no hay invitaciones para este tablero.';
+    list.replaceChildren(empty);
+    return;
+  }
+
+  const rows = invitations.map((invitation) => {
+    const row = document.createElement('article');
+    row.className = 'invitation-row';
+
+    const details = document.createElement('div');
+    details.className = 'invitation-details';
+    const email = document.createElement('strong');
+    email.textContent = invitation.delivery_method === 'link'
+      ? `Enlace compartible #${invitation.id}`
+      : invitation.email;
+    const metadata = document.createElement('span');
+    const expiresAt = new Date(invitation.expires_at).toLocaleDateString('es-EC');
+    metadata.textContent = `${invitationRoleNames[invitation.role]} · ${invitationStatusNames[invitation.status]} · vence ${expiresAt}`;
+    details.append(email, metadata);
+    row.appendChild(details);
+
+    if (['pending', 'expired'].includes(invitation.status)) {
+      const actions = document.createElement('div');
+      actions.className = 'invitation-actions';
+      const resend = document.createElement('button');
+      resend.type = 'button';
+      resend.className = 'btn btn-ghost btn-sm';
+      resend.dataset.invitationAction = 'resend';
+      resend.dataset.invitationId = invitation.id;
+      const invitationTarget = invitation.email || 'enlace compartible';
+      resend.setAttribute(
+        'aria-label',
+        invitation.delivery_method === 'link'
+          ? 'Regenerar enlace de invitación'
+          : `Reenviar invitación a ${invitationTarget}`
+      );
+      resend.innerHTML = invitation.delivery_method === 'link'
+        ? '<i class="fas fa-rotate"></i>'
+        : '<i class="fas fa-paper-plane"></i>';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn btn-ghost btn-sm';
+      cancel.dataset.invitationAction = 'cancel';
+      cancel.dataset.invitationId = invitation.id;
+      cancel.setAttribute('aria-label', `Cancelar invitación para ${invitationTarget}`);
+      cancel.innerHTML = '<i class="fas fa-ban"></i>';
+      actions.append(resend, cancel);
+      row.appendChild(actions);
+    }
+    return row;
+  });
+  list.replaceChildren(...rows);
+}
+
+async function loadInvitations() {
+  const list = document.getElementById('invitation-list');
+  list.textContent = 'Cargando invitaciones...';
+  try {
+    const result = await window.api.getBoardInvitations(state.currentBoardId);
+    renderInvitationList(result.items);
+  } catch (error) {
+    list.textContent = 'No se pudieron cargar las invitaciones.';
+    showToast(error.message, 'error');
+  }
+}
+
+async function openInvitationsModal() {
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  if (!board) return;
+  const canAdminister = !board.is_archived && ['owner', 'admin'].includes(board.role);
+  document.getElementById('invitation-admin-section').classList.toggle('hidden', !canAdminister);
+  document.getElementById('leave-board').classList.toggle('hidden', board.role === 'owner');
+  document.getElementById('modal-invitations').classList.remove('hidden');
+  document.getElementById('invitation-link-result').classList.add('hidden');
+  document.getElementById('invitation-link-value').value = '';
+  document.getElementById('modal-invitations-close').focus();
+  await Promise.all([
+    loadMembers(),
+    canAdminister ? loadInvitations() : Promise.resolve()
+  ]);
+}
+
+function closeInvitationsModal() {
+  document.getElementById('modal-invitations').classList.add('hidden');
+  document.getElementById('invitation-link-value').value = '';
+  document.getElementById('invitation-link-result').classList.add('hidden');
+}
+
+function getInvitationOptions() {
+  return {
+    role: document.getElementById('invitation-role').value,
+    expires_in_days: Number(document.getElementById('invitation-expiration').value)
+  };
+}
+
+function showGeneratedInvitationLink(result) {
+  const linkInput = document.getElementById('invitation-link-value');
+  linkInput.value = result.invitation_url;
+  document.getElementById('invitation-link-result').classList.remove('hidden');
+}
+
+async function generateInvitationLink() {
+  const generateButton = document.getElementById('invitation-link-generate');
+  generateButton.disabled = true;
+  try {
+    const result = await window.api.createBoardInvitation(state.currentBoardId, {
+      delivery_method: 'link',
+      ...getInvitationOptions()
+    });
+    showGeneratedInvitationLink(result);
+    showToast(result.message, 'success');
+    await loadInvitations();
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    generateButton.disabled = false;
+  }
+}
+
+async function copyInvitationLink() {
+  const linkInput = document.getElementById('invitation-link-value');
+  if (!linkInput.value) return;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(linkInput.value);
+    } else {
+      linkInput.select();
+      const copied = document.execCommand('copy');
+      if (!copied) throw new Error('Clipboard unavailable');
+    }
+    showToast('Enlace copiado.', 'success');
+  } catch (error) {
+    linkInput.focus();
+    linkInput.select();
+    showToast('No se pudo copiar automáticamente. Copia el enlace seleccionado.', 'error');
+  }
+}
+
+async function submitEmailInvitation(event) {
+  event.preventDefault();
+  const submitButton = document.getElementById('invitation-email-submit');
+  const emailInput = document.getElementById('invitation-email');
+  if (!emailInput.checkValidity()) {
+    emailInput.reportValidity();
+    return;
+  }
+  submitButton.disabled = true;
+  try {
+    const result = await window.api.createBoardInvitation(state.currentBoardId, {
+      delivery_method: 'email',
+      email: emailInput.value,
+      ...getInvitationOptions()
+    });
+    showToast(result.message, 'success');
+    emailInput.value = '';
+    await loadInvitations();
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+async function handleInvitationAction(event) {
+  const button = event.target.closest('[data-invitation-action]');
+  if (!button) return;
+  const invitationId = Number(button.dataset.invitationId);
+  button.disabled = true;
+  try {
+    if (button.dataset.invitationAction === 'resend') {
+      const result = await window.api.resendBoardInvitation(
+        state.currentBoardId,
+        invitationId,
+        getInvitationOptions().expires_in_days
+      );
+      if (result.invitation_url) showGeneratedInvitationLink(result);
+      showToast(result.message, 'success');
+    } else {
+      const confirmed = await showConfirm('¿Quieres cancelar esta invitación? El enlace dejará de funcionar.');
+      if (!confirmed) return;
+      await window.api.cancelBoardInvitation(state.currentBoardId, invitationId);
+      showToast('Invitación cancelada.', 'success');
+    }
+    await loadInvitations();
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function refreshMemberManagement() {
+  await loadBoards();
+  await loadMembers();
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  const canAdminister = board && !board.is_archived && ['owner', 'admin'].includes(board.role);
+  document.getElementById('invitation-admin-section').classList.toggle('hidden', !canAdminister);
+  document.getElementById('leave-board').classList.toggle('hidden', board?.role === 'owner');
+}
+
+async function handleMemberAction(event) {
+  const control = event.target.closest('[data-member-action]');
+  if (!control) return;
+  const memberId = Number(control.dataset.memberId);
+  const action = control.dataset.memberAction;
+  if ((action === 'role' && event.type !== 'change') || (action !== 'role' && event.type !== 'click')) {
+    return;
+  }
+  control.disabled = true;
+  try {
+    if (action === 'role') {
+      await window.api.updateBoardMemberRole(state.currentBoardId, memberId, control.value);
+      showToast('Rol actualizado.', 'success');
+      await loadMembers();
+      return;
+    }
+
+    const memberName = control.dataset.memberName;
+    if (action === 'remove') {
+      const confirmed = await showConfirm(`¿Quieres retirar a ${memberName} de este tablero?`);
+      if (!confirmed) return;
+      const result = await window.api.removeBoardMember(state.currentBoardId, memberId);
+      showToast(result.message, 'success');
+      await loadMembers();
+      return;
+    }
+
+    const confirmed = await showConfirm(
+      `¿Transferir la propiedad a ${memberName}? Tú pasarás a ser administrador.`
+    );
+    if (!confirmed) return;
+    const result = await window.api.transferBoardOwnership(state.currentBoardId, memberId);
+    showToast(result.message, 'success');
+    await refreshMemberManagement();
+  } catch (error) {
+    if (action === 'role') control.value = control.dataset.previousRole;
+    showToast(error.message, 'error');
+  } finally {
+    control.disabled = false;
+  }
+}
+
+async function leaveCurrentBoard() {
+  const confirmed = await showConfirm('¿Quieres abandonar este tablero? Perderás el acceso compartido.');
+  if (!confirmed) return;
+  const leavingBoardId = state.currentBoardId;
+  try {
+    const result = await window.api.leaveBoard(leavingBoardId);
+    closeInvitationsModal();
+    localStorage.removeItem(CURRENT_BOARD_KEY);
+    await loadBoards();
+    await loadState();
+    populateCatalogSelects();
+    applyBackground();
+    switchView(state.currentView, { persist: false });
+    showToast(result.message, 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
 }
 
 async function persistCurrentView() {
@@ -1842,6 +2243,7 @@ function setupEventListeners() {
   document.getElementById('btn-edit-board').addEventListener('click', () => openBoardModal('edit'));
   document.getElementById('btn-duplicate-board').addEventListener('click', () => openBoardModal('duplicate'));
   document.getElementById('btn-toggle-board-archive').addEventListener('click', toggleBoardArchive);
+  document.getElementById('btn-invite').addEventListener('click', openInvitationsModal);
   document.getElementById('btn-board-menu').addEventListener('click', (event) => {
     event.stopPropagation();
     document.getElementById('board-actions-dropdown').classList.toggle('open');
@@ -1849,6 +2251,10 @@ function setupEventListeners() {
   document.getElementById('board-menu-edit').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
     openBoardModal('edit');
+  });
+  document.getElementById('board-menu-invite').addEventListener('click', () => {
+    document.getElementById('board-actions-dropdown').classList.remove('open');
+    openInvitationsModal();
   });
   document.getElementById('board-menu-duplicate').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
@@ -1861,6 +2267,15 @@ function setupEventListeners() {
   document.getElementById('modal-board-close').addEventListener('click', closeBoardModal);
   document.getElementById('modal-board-cancel').addEventListener('click', closeBoardModal);
   document.getElementById('modal-board-save').addEventListener('click', saveBoard);
+  document.getElementById('modal-invitations-close').addEventListener('click', closeInvitationsModal);
+  document.getElementById('invitation-form').addEventListener('submit', submitEmailInvitation);
+  document.getElementById('invitation-link-generate').addEventListener('click', generateInvitationLink);
+  document.getElementById('invitation-link-copy').addEventListener('click', copyInvitationLink);
+  document.getElementById('invitations-refresh').addEventListener('click', loadInvitations);
+  document.getElementById('invitation-list').addEventListener('click', handleInvitationAction);
+  document.getElementById('member-list').addEventListener('change', handleMemberAction);
+  document.getElementById('member-list').addEventListener('click', handleMemberAction);
+  document.getElementById('leave-board').addEventListener('click', leaveCurrentBoard);
   document.getElementById('board-name').addEventListener('input', (event) => {
     event.target.classList.remove('error');
   });

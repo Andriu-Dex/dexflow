@@ -71,3 +71,27 @@ test('password reset email propagates SMTP delivery errors', async () => {
     /SMTP temporarily unavailable/
   );
 });
+
+test('board invitation email contains the single-use link and escapes visible content', async () => {
+  let message;
+  sendMailImplementation = async (input) => {
+    message = input;
+  };
+
+  await emailAdapter.sendBoardInvitationEmail({
+    recipient: 'invitada@example.com',
+    inviterName: '<Ana>',
+    boardName: 'Producto & ventas',
+    role: 'member',
+    token: 'invitation-token',
+    expiresAt: new Date('2026-09-09T15:00:00.000Z')
+  });
+
+  assert.equal(message.to, 'invitada@example.com');
+  assert.equal(message.subject, 'Te invitaron a un tablero de DexFlow');
+  assert.match(message.html, /&lt;Ana&gt;/);
+  assert.match(message.html, /Producto &amp; ventas/);
+  assert.match(message.html, /login\.html\?invitation=invitation-token/);
+  assert.match(message.text, /login\.html\?invitation=invitation-token/);
+  assert.equal(message.html.includes('token_hash'), false);
+});

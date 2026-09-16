@@ -64,6 +64,9 @@ class ApiClient {
   static async resetPassword(token, newPassword) {
     return this.request('/auth/reset-password', 'POST', { token, newPassword }, { redirectOnUnauthorized: false });
   }
+  static async acceptInvitation(token) {
+    return this.request('/invitations/accept', 'POST', { token }, { redirectOnUnauthorized: false });
+  }
   
   // Specific API calls
   static boardEndpoint(boardId, resource = '') {
@@ -81,6 +84,35 @@ class ApiClient {
   }
   static async archiveBoard(boardId) { return this.post(this.boardEndpoint(boardId, '/archive')); }
   static async restoreBoard(boardId) { return this.post(this.boardEndpoint(boardId, '/restore')); }
+  static async getBoardInvitations(boardId, limit = 25, offset = 0) {
+    return this.get(this.boardEndpoint(boardId, `/invitations?limit=${limit}&offset=${offset}`));
+  }
+  static async createBoardInvitation(boardId, invitation) {
+    return this.post(this.boardEndpoint(boardId, '/invitations'), invitation);
+  }
+  static async resendBoardInvitation(boardId, invitationId, expiresInDays = 7) {
+    return this.post(this.boardEndpoint(boardId, `/invitations/${invitationId}/resend`), {
+      expires_in_days: expiresInDays
+    });
+  }
+  static async cancelBoardInvitation(boardId, invitationId) {
+    return this.delete(this.boardEndpoint(boardId, `/invitations/${invitationId}`));
+  }
+  static async getBoardMembers(boardId, limit = 50, offset = 0) {
+    return this.get(this.boardEndpoint(boardId, `/members?limit=${limit}&offset=${offset}`));
+  }
+  static async updateBoardMemberRole(boardId, memberId, role) {
+    return this.request(this.boardEndpoint(boardId, `/members/${memberId}`), 'PATCH', { role });
+  }
+  static async removeBoardMember(boardId, memberId) {
+    return this.delete(this.boardEndpoint(boardId, `/members/${memberId}`));
+  }
+  static async leaveBoard(boardId) {
+    return this.post(this.boardEndpoint(boardId, '/members/leave'));
+  }
+  static async transferBoardOwnership(boardId, memberId) {
+    return this.post(this.boardEndpoint(boardId, `/members/${memberId}/transfer-ownership`));
+  }
 
   static async getTasks(boardId) { return this.get(this.boardEndpoint(boardId, '/tasks')); }
   static async createTask(boardId, data) { return this.post(this.boardEndpoint(boardId, '/tasks'), data); }

@@ -18,7 +18,13 @@ function createResetUrl(token) {
   return resetUrl.toString();
 }
 
-async function sendPasswordResetEmail({ recipient, recipientName, token }) {
+function createInvitationUrl(token) {
+  const invitationUrl = new URL('/login.html', config.email.appBaseUrl);
+  invitationUrl.searchParams.set('invitation', token);
+  return invitationUrl.toString();
+}
+
+function getTransporter() {
   if (!config.email.host || !config.email.port || !config.email.user || !config.email.password) {
     throw new Error('Email delivery is not configured');
   }
@@ -39,10 +45,14 @@ async function sendPasswordResetEmail({ recipient, recipientName, token }) {
     });
   }
 
+  return transporter;
+}
+
+async function sendPasswordResetEmail({ recipient, recipientName, token }) {
   const resetUrl = createResetUrl(token);
   const safeName = escapeHtml(recipientName || '');
   const safeResetUrl = escapeHtml(resetUrl);
-  await transporter.sendMail({
+  await getTransporter().sendMail({
     from: config.email.from,
     to: recipient,
     subject: 'Restablece tu contraseña de DexFlow',
@@ -51,6 +61,39 @@ async function sendPasswordResetEmail({ recipient, recipientName, token }) {
   });
 }
 
+async function sendBoardInvitationEmail({
+  recipient,
+  inviterName,
+  boardName,
+  role,
+  token,
+  expiresAt
+}) {
+  const invitationUrl = createInvitationUrl(token);
+  const roleNames = { admin: 'administrador', member: 'miembro', viewer: 'observador' };
+  const roleName = roleNames[role];
+  const expirationText = new Intl.DateTimeFormat('es-EC', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'UTC'
+  }).format(expiresAt) + ' UTC';
+  const safeInviterName = escapeHtml(inviterName || 'Un usuario');
+  const safeBoardName = escapeHtml(boardName);
+  const safeRoleName = escapeHtml(roleName);
+  const safeInvitationUrl = escapeHtml(invitationUrl);
+  const safeExpirationText = escapeHtml(expirationText);
+
+  await getTransporter().sendMail({
+    from: config.email.from,
+    to: recipient,
+    subject: 'Te invitaron a un tablero de DexFlow',
+    text: `${inviterName || 'Un usuario'} te invitó al tablero "${boardName}" como ${roleName}. Abre este enlace para aceptar: ${invitationUrl}. El enlace vence el ${expirationText}.`,
+    html: `<p><strong>${safeInviterName}</strong> te invitó al tablero <strong>${safeBoardName}</strong> como ${safeRoleName}.</p><p><a href="${safeInvitationUrl}">Aceptar invitación</a></p><p>El enlace vence el ${safeExpirationText}. Si no esperabas esta invitación, puedes ignorar este mensaje.</p>`
+  });
+}
+
 module.exports = {
-  sendPasswordResetEmail
+  createInvitationUrl,
+  sendPasswordResetEmail,
+  sendBoardInvitationEmail
 };

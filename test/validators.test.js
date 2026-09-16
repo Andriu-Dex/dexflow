@@ -4,6 +4,8 @@ const { idParamSchema, columnSchema } = require('../src/validators/catalog.schem
 const { reorderTaskSchema } = require('../src/validators/task.schemas');
 const boardSchemas = require('../src/validators/board.schemas');
 const settingsSchemas = require('../src/validators/settings.schemas');
+const invitationSchemas = require('../src/validators/invitation.schemas');
+const memberSchemas = require('../src/validators/member.schemas');
 
 test('idParamSchema converts route ids to positive integers', () => {
   const result = idParamSchema.parse({ params: { id: '42' } });
@@ -87,5 +89,68 @@ test('settings schemas bound opacity, URLs and the number of color rules', () =>
         color: '#123456'
       }))
     }
+  }));
+});
+
+test('invitation schemas normalize email and reject unsupported roles or tokens', () => {
+  assert.deepEqual(invitationSchemas.createInvitationSchema.parse({
+    params: { boardId: '12' },
+    body: { email: '  PERSONA@EXAMPLE.COM ', role: 'member' }
+  }), {
+    params: { boardId: 12 },
+    body: {
+      email: 'persona@example.com',
+      role: 'member',
+      expires_in_days: 7,
+      delivery_method: 'email'
+    }
+  });
+  assert.throws(() => invitationSchemas.createInvitationSchema.parse({
+    params: { boardId: '12' },
+    body: { email: 'persona@example.com', role: 'owner' }
+  }));
+  assert.throws(() => invitationSchemas.acceptInvitationSchema.parse({
+    body: { token: 'short-token' }
+  }));
+  assert.deepEqual(invitationSchemas.createInvitationSchema.parse({
+    params: { boardId: '12' },
+    body: { delivery_method: 'link', role: 'viewer', expires_in_days: 30 }
+  }).body, {
+    delivery_method: 'link',
+    role: 'viewer',
+    expires_in_days: 30
+  });
+  assert.throws(() => invitationSchemas.createInvitationSchema.parse({
+    params: { boardId: '12' },
+    body: {
+      delivery_method: 'link',
+      email: 'persona@example.com',
+      role: 'member'
+    }
+  }));
+  assert.deepEqual(invitationSchemas.resendInvitationSchema.parse({
+    params: { boardId: '12', invitationId: '31' },
+    body: { expires_in_days: '1' }
+  }), {
+    params: { boardId: 12, invitationId: 31 },
+    body: { expires_in_days: 1 }
+  });
+});
+
+test('member schemas validate pagination, ids and assignable roles', () => {
+  assert.deepEqual(memberSchemas.listMembersSchema.parse({
+    params: { boardId: '12' },
+    query: {}
+  }), {
+    params: { boardId: 12 },
+    query: { limit: 50, offset: 0 }
+  });
+  assert.deepEqual(memberSchemas.updateMemberRoleSchema.parse({
+    params: { boardId: '12', memberId: '9' },
+    body: { role: 'viewer' }
+  }).body, { role: 'viewer' });
+  assert.throws(() => memberSchemas.updateMemberRoleSchema.parse({
+    params: { boardId: '12', memberId: '9' },
+    body: { role: 'owner' }
   }));
 });

@@ -100,6 +100,7 @@ async function main() {
     runNode(['src/database/migrate.js'], testEnvironment);
     runNode([
       '--test',
+      'test/invitations.postgres.test.js',
       'test/ordering.postgres.test.js',
       'test/workspace-migration.postgres.test.js'
     ], testEnvironment);

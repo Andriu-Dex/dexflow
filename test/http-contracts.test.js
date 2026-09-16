@@ -13,6 +13,8 @@ const boardsService = require('../src/services/boards.service');
 const columnsService = require('../src/services/columns.service');
 const tasksService = require('../src/services/tasks.service');
 const settingsService = require('../src/services/settings.service');
+const invitationsService = require('../src/services/invitations.service');
+const membersService = require('../src/services/members.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
@@ -22,6 +24,10 @@ const originalUpdateBoard = boardsService.updateBoard;
 const originalGetAllColumns = columnsService.getAllColumns;
 const originalGetAllTasks = tasksService.getAllActive;
 const originalGetSettings = settingsService.getSettings;
+const originalCreateInvitation = invitationsService.createInvitation;
+const originalAcceptInvitation = invitationsService.acceptInvitation;
+const originalListMembers = membersService.listMembers;
+const originalUpdateMemberRole = membersService.updateMemberRole;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -52,6 +58,10 @@ test.after(async () => {
   columnsService.getAllColumns = originalGetAllColumns;
   tasksService.getAllActive = originalGetAllTasks;
   settingsService.getSettings = originalGetSettings;
+  invitationsService.createInvitation = originalCreateInvitation;
+  invitationsService.acceptInvitation = originalAcceptInvitation;
+  membersService.listMembers = originalListMembers;
+  membersService.updateMemberRole = originalUpdateMemberRole;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -269,5 +279,148 @@ test('nested settings routes pass user and board context to the service', async 
     assert.equal(response.status, 200);
     assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
     assert.deepEqual(body.data.color_rules, []);
+  });
+});
+
+test('board invitation routes normalize email and pass authenticated board context', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  invitationsService.createInvitation = async (userId, boardId, input) => {
+    serviceInput = { userId, boardId, input };
+    return { message: 'Invitación procesada.' };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/invitations`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email: '  INVITADA@EXAMPLE.COM ', role: 'viewer' })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(serviceInput, {
+      userId: 7,
+      boardId: 12,
+      input: {
+        email: 'invitada@example.com',
+        role: 'viewer',
+        expires_in_days: 7,
+        delivery_method: 'email'
+      }
+    });
+    assert.equal(body.data.message, 'Invitación procesada.');
+  });
+});
+
+test('shareable invitation links do not require an email address', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  invitationsService.createInvitation = async (userId, boardId, input) => {
+    serviceInput = { userId, boardId, input };
+    return { invitation_url: 'https://dexflow.example.test/login.html?invitation=token' };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/invitations`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ delivery_method: 'link', role: 'member', expires_in_days: 30 })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(serviceInput, {
+      userId: 7,
+      boardId: 12,
+      input: { delivery_method: 'link', role: 'member', expires_in_days: 30 }
+    });
+    assert.match(body.data.invitation_url, /^https:\/\//);
+  });
+});
+
+test('invitation acceptance rejects malformed tokens before the service', async () => {
+  let serviceCalled = false;
+  userRepository.isTokenRevoked = async () => false;
+  invitationsService.acceptInvitation = async () => {
+    serviceCalled = true;
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/invitations/accept`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ token: 'not-a-valid-token' })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+    assert.equal(serviceCalled, false);
+  });
+});
+
+test('member listing passes authenticated user and board pagination to the service', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  membersService.listMembers = async (userId, boardId, query) => {
+    serviceInput = { userId, boardId, query };
+    return {
+      items: [{ user_id: 7, role: 'owner', name: 'Ana' }],
+      pagination: { limit: query.limit, offset: query.offset, has_more: false }
+    };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/members?limit=20&offset=5`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, {
+      userId: 7,
+      boardId: 12,
+      query: { limit: 20, offset: 5 }
+    });
+    assert.equal(body.data.items[0].role, 'owner');
+  });
+});
+
+test('member role updates reject owner assignment before calling the service', async () => {
+  let serviceCalled = false;
+  userRepository.isTokenRevoked = async () => false;
+  membersService.updateMemberRole = async () => {
+    serviceCalled = true;
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/members/9`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ role: 'owner' })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+    assert.equal(serviceCalled, false);
   });
 });

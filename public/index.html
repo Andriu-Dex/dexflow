@@ -46,6 +46,7 @@
             </button>
             <div class="toolbar-dropdown" id="board-actions-dropdown">
               <button id="board-menu-edit"><i class="fas fa-pen"></i> Editar tablero</button>
+              <button id="board-menu-invite"><i class="fas fa-user-plus"></i> Invitar personas</button>
               <button id="board-menu-duplicate"><i class="fas fa-copy"></i> Duplicar tablero</button>
               <button id="board-menu-archive"><i class="fas fa-box-archive"></i> Archivar tablero</button>
             </div>
@@ -64,7 +65,7 @@
           <i class="fas fa-sliders-h"></i>
         </button>
         <button class="header-btn" disabled title="Disponible próximamente"><i class="fas fa-bolt"></i> <span>Automatizar</span></button>
-        <button class="header-btn btn-invite" disabled title="Disponible próximamente"><i class="fas fa-user-plus"></i> <span>Invitar</span></button>
+        <button class="header-btn btn-invite" id="btn-invite" title="Invitar personas"><i class="fas fa-user-plus"></i> <span>Invitar</span></button>
         <button class="header-btn header-btn-icon" disabled title="Disponible próximamente" aria-label="Más opciones, disponible próximamente"><i class="fas fa-ellipsis-h"></i></button>
       </div>
     </header>
@@ -582,6 +583,72 @@
       <div class="modal-footer">
         <button class="btn btn-ghost" id="modal-board-cancel">Cancelar</button>
         <button class="btn btn-accent" id="modal-board-save"><i class="fas fa-plus"></i> Crear tablero</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-invitations" class="modal-overlay hidden">
+    <div class="modal" style="max-width: 560px;">
+      <div class="modal-header">
+        <h2><i class="fas fa-user-plus" style="color:var(--accent);margin-right:8px;"></i>Compartir tablero</h2>
+        <button class="modal-close" id="modal-invitations-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <section class="member-section">
+          <div class="invitation-list-header member-list-header">
+            <h3>Miembros del tablero</h3>
+            <button class="btn btn-ghost btn-sm hidden" id="leave-board" type="button"><i class="fas fa-arrow-right-from-bracket"></i> Abandonar</button>
+          </div>
+          <div id="member-list" class="member-list" aria-live="polite"></div>
+        </section>
+
+        <section id="invitation-admin-section" class="invitation-admin-section">
+          <h3 class="invitation-section-title">Invitar personas</h3>
+          <form id="invitation-form">
+          <div class="invitation-form-grid">
+            <div class="form-group">
+              <label for="invitation-role">Rol</label>
+              <select class="form-select" id="invitation-role">
+                <option value="member">Miembro</option>
+                <option value="viewer">Observador</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="invitation-expiration">Vencimiento</label>
+              <select class="form-select" id="invitation-expiration">
+                <option value="1">24 horas</option>
+                <option value="7" selected>7 días</option>
+                <option value="30">30 días</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-accent invitation-primary-action" id="invitation-link-generate" type="button"><i class="fas fa-link"></i> Generar enlace</button>
+
+          <div class="invitation-link-result hidden" id="invitation-link-result">
+            <label for="invitation-link-value">Enlace generado</label>
+            <div class="invitation-link-copy">
+              <input class="form-input" id="invitation-link-value" type="text" readonly>
+              <button class="btn btn-accent" id="invitation-link-copy" type="button"><i class="fas fa-copy"></i> Copiar</button>
+            </div>
+            <p>Este enlace se muestra una sola vez y dejará de funcionar después de aceptarlo.</p>
+          </div>
+
+          <details class="invitation-email-option">
+            <summary>Enviar por correo electrónico (opcional)</summary>
+            <div class="form-group">
+              <label for="invitation-email">Correo electrónico</label>
+              <input class="form-input" id="invitation-email" type="email" maxlength="255" required autocomplete="email" placeholder="persona@ejemplo.com">
+            </div>
+            <button class="btn btn-ghost" id="invitation-email-submit" type="submit"><i class="fas fa-paper-plane"></i> Enviar por correo</button>
+          </details>
+          </form>
+          <div class="invitation-list-header">
+            <h3>Invitaciones</h3>
+            <button class="btn btn-ghost btn-sm" id="invitations-refresh" type="button"><i class="fas fa-rotate"></i> Actualizar</button>
+          </div>
+          <div id="invitation-list" class="invitation-list" aria-live="polite"></div>
+        </section>
       </div>
     </div>
   </div>
