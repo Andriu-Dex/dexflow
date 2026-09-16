@@ -162,6 +162,17 @@ test('workspace owners can create boards while regular members cannot', {
      VALUES ($1, 'Paso copiado', TRUE, 0)`,
     [sourceTask.rows[0].id]
   );
+  const sourceLabel = await pool.query(
+    `INSERT INTO labels (board_id, created_by, name, color)
+     VALUES ($1, $2, 'Etiqueta copiada', '#0073ea')
+     RETURNING id`,
+    [board.id, owner.user_id]
+  );
+  await pool.query(
+    `INSERT INTO card_labels (task_id, board_id, label_id, added_by)
+     VALUES ($1, $2, $3, $4)`,
+    [sourceTask.rows[0].id, board.id, sourceLabel.rows[0].id, owner.user_id]
+  );
 
   const duplicate = await boardsService.duplicateBoard(owner.user_id, board.id, {
     name: 'Segundo tablero (copia)',
@@ -172,11 +183,17 @@ test('workspace owners can create boards while regular members cannot', {
        (SELECT COUNT(*)::int FROM columns WHERE board_id = $1) AS column_count,
        (SELECT COUNT(*)::int FROM subjects WHERE board_id = $1) AS subject_count,
        (SELECT COUNT(*)::int FROM priorities WHERE board_id = $1) AS priority_count,
+       (SELECT COUNT(*)::int FROM labels WHERE board_id = $1) AS label_count,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND deleted_at IS NULL) AS task_count,
        (SELECT COUNT(*)::int
         FROM subtasks st
         JOIN tasks t ON t.id = st.task_id
         WHERE t.board_id = $1) AS subtask_count,
+       (SELECT COUNT(*)::int
+        FROM card_labels cl
+        JOIN tasks t ON t.id = cl.task_id
+        JOIN labels l ON l.id = cl.label_id
+        WHERE t.board_id = $1 AND cl.board_id = $1 AND l.board_id = $1) AS card_label_count,
        (SELECT COUNT(*)::int
         FROM tasks t
         JOIN columns c ON c.id = t.column_id
@@ -190,8 +207,10 @@ test('workspace owners can create boards while regular members cannot', {
     column_count: 4,
     subject_count: 5,
     priority_count: 4,
+    label_count: 1,
     task_count: 1,
     subtask_count: 1,
+    card_label_count: 1,
     cross_board_relations: 0
   });
 

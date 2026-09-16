@@ -8,6 +8,7 @@ const pool = require('../src/config/database');
 const activitiesRepository = require('../src/repositories/activities.repository');
 const boardsRepository = require('../src/repositories/boards.repository');
 const columnsRepository = require('../src/repositories/columns.repository');
+const catalogsRepository = require('../src/repositories/catalogs.repository');
 const membersRepository = require('../src/repositories/members.repository');
 const tasksRepository = require('../src/repositories/tasks.repository');
 const tasksService = require('../src/services/tasks.service');
@@ -221,4 +222,52 @@ test('task detail updates record changed field names without storing content', a
   ]);
   assert.equal(JSON.stringify(activities[0]).includes('Texto nuevo'), false);
   assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE']);
+});
+
+test('card labels are validated by board and activity stores only label ids', async (context) => {
+  allowBoard(context);
+  const { statements } = createTransaction(context);
+  const labels = [
+    { id: 5, board_id: 12, name: 'Urgente', color: '#e2445c' },
+    { id: 8, board_id: 12, name: 'Cliente', color: '#0073ea' }
+  ];
+  replaceMethod(context, catalogsRepository, 'findLabelsByIds', async () => labels);
+  replaceMethod(context, tasksRepository, 'create', async () => ({ id: 41, board_id: 12 }));
+  const activities = [];
+  replaceMethod(context, activitiesRepository, 'create', async (activity) => activities.push(activity));
+
+  const created = await tasksService.createTask(7, {
+    name: 'Tarjeta etiquetada',
+    column_id: 4,
+    label_ids: [5, 8]
+  }, 12);
+
+  assert.deepEqual(created.labels, labels);
+  assert.equal(activities[1].action, 'card.labels_changed');
+  assert.deepEqual(activities[1].metadata, {
+    task_id: 41,
+    previous_label_ids: [],
+    new_label_ids: [5, 8]
+  });
+  assert.equal(JSON.stringify(activities[1]).includes('Urgente'), false);
+  assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE']);
+});
+
+test('card labels reject ids outside the board before writing', async (context) => {
+  allowBoard(context);
+  replaceMethod(context, catalogsRepository, 'findLabelsByIds', async () => [{ id: 5 }]);
+  let createCalled = false;
+  replaceMethod(context, tasksRepository, 'create', async () => {
+    createCalled = true;
+  });
+
+  await assert.rejects(
+    tasksService.createTask(7, {
+      name: 'Tarjeta etiquetada',
+      column_id: 4,
+      label_ids: [5, 99]
+    }, 12),
+    (error) => error.statusCode === 400 && /etiquetas de este tablero/.test(error.message)
+  );
+  assert.equal(createCalled, false);
 });

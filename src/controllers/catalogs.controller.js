@@ -37,6 +37,42 @@ async function deleteSubject(req, res, next) {
   }
 }
 
+async function getAllLabels(req, res, next) {
+  try {
+    const labels = await catalogsService.getAllLabels(req.user.id, req.boardId);
+    res.status(200).json({ data: labels });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createLabel(req, res, next) {
+  try {
+    const label = await catalogsService.createLabel(req.user.id, req.body, req.boardId);
+    res.status(201).json({ data: label });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateLabel(req, res, next) {
+  try {
+    const label = await catalogsService.updateLabel(req.user.id, req.params.id, req.body, req.boardId);
+    res.status(200).json({ data: label });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function deleteLabel(req, res, next) {
+  try {
+    await catalogsService.deleteLabel(req.user.id, req.params.id, req.boardId);
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+
 // Priorities
 async function getAllPriorities(req, res, next) {
   try {
@@ -79,6 +115,10 @@ module.exports = {
   createSubject,
   updateSubject,
   deleteSubject,
+  getAllLabels,
+  createLabel,
+  updateLabel,
+  deleteLabel,
   getAllPriorities,
   createPriority,
   updatePriority,

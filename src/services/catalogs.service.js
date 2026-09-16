@@ -51,6 +51,40 @@ async function deleteSubject(userId, id, boardId) {
   return true;
 }
 
+async function getAllLabels(userId, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
+  return catalogsRepository.findAllLabels(boardId);
+}
+
+async function createLabel(userId, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  try {
+    return await catalogsRepository.createLabel(userId, boardId, data);
+  } catch (error) {
+    if (error.code === '23505') throw new ConflictError('Ya existe una etiqueta con ese nombre.');
+    throw error;
+  }
+}
+
+async function updateLabel(userId, id, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  try {
+    const updated = await catalogsRepository.updateLabel(boardId, id, data);
+    if (!updated) throw new NotFoundError('Etiqueta no encontrada o no tienes permisos.');
+    return updated;
+  } catch (error) {
+    if (error.code === '23505') throw new ConflictError('Ya existe una etiqueta con ese nombre.');
+    throw error;
+  }
+}
+
+async function deleteLabel(userId, id, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  const deleted = await catalogsRepository.deleteLabel(boardId, id);
+  if (!deleted) throw new NotFoundError('Etiqueta no encontrada o no tienes permisos.');
+  return true;
+}
+
 // Priorities
 async function getAllPriorities(userId, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
@@ -99,6 +133,10 @@ module.exports = {
   createSubject,
   updateSubject,
   deleteSubject,
+  getAllLabels,
+  createLabel,
+  updateLabel,
+  deleteLabel,
   getAllPriorities,
   createPriority,
   updatePriority,

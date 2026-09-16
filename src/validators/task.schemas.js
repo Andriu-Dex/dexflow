@@ -6,6 +6,12 @@ const memberIdsSchema = z.array(z.number().int().positive('El responsable no es 
     message: 'No repitas responsables'
   });
 
+const labelIdsSchema = z.array(z.number().int().positive('La etiqueta no es válida'))
+  .max(20, 'Una tarjeta admite hasta 20 etiquetas')
+  .refine((labelIds) => new Set(labelIds).size === labelIds.length, {
+    message: 'No repitas etiquetas'
+  });
+
 const nullableDateTimeSchema = z.iso.datetime({ offset: true }).nullable().optional();
 
 const timezoneSchema = z.string().trim().min(1).max(64).refine((timezone) => {
@@ -30,6 +36,7 @@ const taskSchema = z.object({
     is_completed: z.boolean().optional(),
     assignee: z.string().max(100).optional(),
     member_ids: memberIdsSchema.optional(),
+    label_ids: labelIdsSchema.optional(),
     column_id: z.number().int().positive('La columna es obligatoria'),
     subject_id: z.number().int().positive().optional().nullable(),
     priority_id: z.number().int().positive().optional().nullable(),

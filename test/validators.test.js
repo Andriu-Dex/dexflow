@@ -213,3 +213,17 @@ test('task schema validates operational dates, timezone and reminders', () => {
     }
   }));
 });
+
+test('label schemas accept safe colors and unique task label ids', () => {
+  const catalogSchemas = require('../src/validators/catalog.schemas');
+  const taskSchema = require('../src/validators/task.schemas').taskSchema;
+  assert.deepEqual(catalogSchemas.labelSchema.parse({
+    body: { name: '  Cliente  ', color: '#12abEF' }
+  }).body, { name: 'Cliente', color: '#12abEF' });
+  assert.throws(() => catalogSchemas.labelSchema.parse({
+    body: { name: 'Etiqueta', color: 'red' }
+  }));
+  assert.throws(() => taskSchema.parse({
+    body: { name: 'Tarea', column_id: 4, label_ids: [2, 2] }
+  }));
+});

@@ -282,6 +282,15 @@
           </select>
           <div class="form-error" id="error-priority">Selecciona una prioridad</div>
         </div>
+        <div class="form-group">
+          <div class="form-label-row">
+            <label>Etiquetas</label>
+            <button type="button" class="inline-action label-create-button" data-picker="task-labels">
+              <i class="fas fa-plus"></i> Nueva etiqueta
+            </button>
+          </div>
+          <div class="task-label-picker" id="task-labels" role="group" aria-label="Etiquetas de la tarea"></div>
+        </div>
         <div class="form-row">
           <div class="form-group">
             <label for="task-start-at">Inicio</label>
@@ -313,6 +322,30 @@
       <div class="modal-footer">
         <button class="btn btn-ghost" id="modal-task-cancel">Cancelar</button>
         <button class="btn btn-accent" id="modal-task-save"><i class="fas fa-check"></i> Crear Tarea</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: NUEVA ETIQUETA ===== -->
+  <div id="modal-label" class="modal-overlay hidden">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h2><i class="fas fa-tag" style="color:var(--accent);margin-right:8px;"></i>Nueva etiqueta</h2>
+        <button class="modal-close" id="modal-label-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="label-name">Nombre <span class="required">*</span></label>
+          <input type="text" class="form-input" id="label-name" maxlength="100" placeholder="Ej. Bloqueada">
+        </div>
+        <div class="form-group">
+          <label for="label-color">Color</label>
+          <input type="color" class="form-input" id="label-color" value="#0073ea">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-label-cancel">Cancelar</button>
+        <button class="btn btn-accent" id="modal-label-save"><i class="fas fa-save"></i> Crear etiqueta</button>
       </div>
     </div>
   </div>
@@ -494,6 +527,15 @@
             <option value="Critical">Critical ⚠</option>
           </select>
           <div class="form-error" id="edit-error-priority">Selecciona una prioridad</div>
+        </div>
+        <div class="form-group">
+          <div class="form-label-row">
+            <label>Etiquetas</label>
+            <button type="button" class="inline-action label-create-button" data-picker="edit-labels">
+              <i class="fas fa-plus"></i> Nueva etiqueta
+            </button>
+          </div>
+          <div class="task-label-picker" id="edit-labels" role="group" aria-label="Etiquetas de la tarea"></div>
         </div>
         <div class="form-row">
           <div class="form-group">

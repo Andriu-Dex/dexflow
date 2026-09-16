@@ -34,6 +34,13 @@ const subjectSchema = z.object({
   })
 });
 
+const labelSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(1, 'El nombre es obligatorio').max(100),
+    color: colorSchema
+  })
+});
+
 const prioritySchema = z.object({
   body: z.object({
     name: z.string().trim().min(1, 'El nombre es obligatorio').max(100),
@@ -48,5 +55,6 @@ module.exports = {
   boardContextSchema,
   columnSchema,
   subjectSchema,
+  labelSchema,
   prioritySchema
 };

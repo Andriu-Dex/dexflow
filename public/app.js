@@ -34,6 +34,7 @@ let state = {
   currentBoardId: null,
   tasks: [],
   members: [],
+  labels: [],
   columns: [
     { id: 'col_1', label: 'Genericas', color: '#e2445c', isDone: false },
     { id: 'col_2', label: 'En espera', color: '#fdab3d', isDone: false },
@@ -720,14 +721,16 @@ async function loadState() {
       state.subjects = [];
       state.priorities = [];
       state.members = [];
+      state.labels = [];
       return;
     }
 
-    const [tasksRes, columnsRes, subjectsRes, prioritiesRes, settingsRes, membersRes] = await Promise.all([
+    const [tasksRes, columnsRes, subjectsRes, prioritiesRes, labelsRes, settingsRes, membersRes] = await Promise.all([
       window.api.getTasks(state.currentBoardId),
       window.api.getColumns(state.currentBoardId),
       window.api.getSubjects(state.currentBoardId),
       window.api.getPriorities(state.currentBoardId),
+      window.api.getLabels(state.currentBoardId),
       window.api.getSettings(state.currentBoardId),
       loadAllBoardMembers(state.currentBoardId)
     ]);
@@ -743,6 +746,7 @@ async function loadState() {
 
     state.subjects = subjectsRes;
     state.priorities = prioritiesRes;
+    state.labels = labelsRes;
     state.members = membersRes;
     populateMemberFilter();
 
@@ -779,6 +783,7 @@ async function loadState() {
       reminderMinutesBefore: t.reminder_minutes_before,
       isCompleted: Boolean(t.completed_at),
       completedAt: t.completed_at || null,
+      labels: Array.isArray(t.labels) ? t.labels : [],
       members: Array.isArray(t.members) ? t.members : [],
       legacyAssignee: t.assignee || '',
       designado: Array.isArray(t.members) && t.members.length
@@ -974,6 +979,47 @@ function haveSameTaskMembers(taskMembers, memberIds) {
     && currentIds.every((memberId, index) => memberId === nextIds[index]);
 }
 
+function renderTaskLabels(task, limit = 4) {
+  if (!task.labels?.length) return '';
+  const visibleLabels = task.labels.slice(0, limit).map((label) => (
+    `<span class="task-label" style="--label-color:${safeColor(label.color, '#555878')}" title="${escapeAttribute(label.name)}">${escapeHtml(label.name)}</span>`
+  ));
+  if (task.labels.length > limit) {
+    visibleLabels.push(`<span class="task-label task-label-more">+${task.labels.length - limit}</span>`);
+  }
+  return `<span class="task-labels">${visibleLabels.join('')}</span>`;
+}
+
+function renderTaskLabelPicker(containerId, selectedLabelIds = []) {
+  const container = document.getElementById(containerId);
+  const selected = new Set(selectedLabelIds.map(Number));
+  if (state.labels.length === 0) {
+    container.innerHTML = '<span class="empty-picker">No hay etiquetas. Crea la primera para este tablero.</span>';
+    return;
+  }
+  const options = state.labels.map((label) => {
+    const option = document.createElement('label');
+    option.className = 'task-label-option';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = label.id;
+    checkbox.checked = selected.has(label.id);
+    const color = document.createElement('span');
+    color.className = 'task-label-color';
+    color.style.backgroundColor = safeColor(label.color, '#555878');
+    const name = document.createElement('span');
+    name.textContent = label.name;
+    option.append(checkbox, color, name);
+    return option;
+  });
+  container.replaceChildren(...options);
+}
+
+function getSelectedTaskLabelIds(containerId) {
+  return [...document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`)]
+    .map((checkbox) => Number(checkbox.value));
+}
+
 // ---- TOAST NOTIFICATIONS ----
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
@@ -1045,7 +1091,10 @@ function renderTable() {
         <td class="cell-checkbox"><input type="checkbox" data-id="${task.id}"></td>
         <td class="cell-name">
           <i class="fas ${task.isCompleted ? 'fa-check-circle task-completed-icon' : 'fa-file-alt'} task-icon"></i>
-          <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
+          <span class="task-name-content">
+            <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
+            ${renderTaskLabels(task, 3)}
+          </span>
         </td>
         <td class="cell-colored" data-field="materia" data-id="${task.id}">
           <div class="cell-badge ${!task.materia ? 'empty-badge' : ''}" style="background:${task.materia ? materiaColor : ''};">
@@ -1098,6 +1147,7 @@ function renderKanban() {
       return `
         <div class="kanban-card ${doneClass}" draggable="${canWrite}" data-id="${task.id}" style="${cardStyle}">
           <div class="card-title">${escapeHtml(task.name)}</div>
+          ${renderTaskLabels(task, 3)}
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
           ${task.isCompleted ? '<div class="card-completed"><i class="fas fa-check-circle"></i> Completada</div>' : ''}
           <div class="card-tags">
@@ -1289,7 +1339,8 @@ async function updateTask(taskId, field, value) {
       timezone: task.timezone || getUserTimezone(),
       reminder_minutes_before: task.reminderMinutesBefore ?? null,
       is_completed: task.isCompleted,
-      member_ids: task.members.map((member) => member.user_id)
+      member_ids: task.members.map((member) => member.user_id),
+      label_ids: task.labels.map((label) => label.id)
     };
 
     payload.column_id = state.columns.find(c => c.label === task.estado)?.id || state.columns[0].id;
@@ -1366,6 +1417,7 @@ function openNewTaskModal(presetEstado) {
     element.textContent = `Zona horaria: ${getUserTimezone()}`;
   });
   renderTaskMemberPicker('task-members');
+  renderTaskLabelPicker('task-labels');
   clearFormErrors();
   // Focus on name
   setTimeout(() => document.getElementById('task-name').focus(), 100);
@@ -1393,6 +1445,7 @@ async function validateAndCreateTask() {
   const dueAt = document.getElementById('task-due-at').value;
   const reminderValue = document.getElementById('task-reminder').value;
   const memberIds = getSelectedTaskMemberIds('task-members');
+  const labelIds = getSelectedTaskLabelIds('task-labels');
 
   if (!name) {
     document.getElementById('task-name').classList.add('error');
@@ -1429,7 +1482,8 @@ async function validateAndCreateTask() {
       timezone: getUserTimezone(),
       reminder_minutes_before: reminderValue === '' ? null : Number(reminderValue),
       is_completed: false,
-      member_ids: memberIds
+      member_ids: memberIds,
+      label_ids: labelIds
     };
     if (subj) payload.subject_id = subj.id;
     if (prio) payload.priority_id = prio.id;
@@ -1446,6 +1500,47 @@ async function validateAndCreateTask() {
   } catch (error) {
     console.error(error);
     showToast('Error al crear tarea', 'error');
+  }
+}
+
+// ---- LABEL CREATION ----
+let activeLabelPickerId = null;
+
+function openLabelModal(pickerId) {
+  activeLabelPickerId = pickerId;
+  document.getElementById('label-name').value = '';
+  document.getElementById('label-color').value = '#0073ea';
+  document.getElementById('modal-label').classList.remove('hidden');
+  setTimeout(() => document.getElementById('label-name').focus(), 100);
+}
+
+function closeLabelModal() {
+  document.getElementById('modal-label').classList.add('hidden');
+  activeLabelPickerId = null;
+}
+
+async function createLabelFromModal() {
+  const name = document.getElementById('label-name').value.trim();
+  const color = document.getElementById('label-color').value;
+  if (!name) {
+    showToast('Escribe un nombre para la etiqueta', 'error');
+    return;
+  }
+  try {
+    const selectedIds = activeLabelPickerId
+      ? getSelectedTaskLabelIds(activeLabelPickerId)
+      : [];
+    const label = await window.api.createLabel(state.currentBoardId, { name, color });
+    state.labels.push(label);
+    state.labels.sort((left, right) => left.name.localeCompare(right.name, 'es'));
+    if (activeLabelPickerId) {
+      renderTaskLabelPicker(activeLabelPickerId, [...selectedIds, label.id]);
+    }
+    closeLabelModal();
+    showToast('Etiqueta creada', 'success');
+  } catch (error) {
+    console.error(error);
+    showToast(error.message || 'No se pudo crear la etiqueta', 'error');
   }
 }
 
@@ -1479,6 +1574,10 @@ function openTaskDetailModal(taskId) {
       <div class="detail-row">
         <span class="detail-label">Prioridad</span>
         <span class="detail-value"><span class="detail-badge" style="background:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</span></span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Etiquetas</span>
+        <span class="detail-value">${task.labels.length ? renderTaskLabels(task, 12) : '<span style="color:var(--text-muted);">— Sin etiquetas —</span>'}</span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Inicio</span>
@@ -1548,6 +1647,7 @@ function openEditTaskModal(taskId) {
     element.textContent = `Zona horaria: ${task.timezone || getUserTimezone()}`;
   });
   renderTaskMemberPicker('edit-members', task.members.map((member) => member.user_id));
+  renderTaskLabelPicker('edit-labels', task.labels.map((label) => label.id));
   const legacyHelp = document.getElementById('edit-legacy-assignee');
   legacyHelp.textContent = task.legacyAssignee && task.members.length === 0
     ? `Responsable histórico conservado: ${task.legacyAssignee}`
@@ -1582,6 +1682,7 @@ async function validateAndSaveEdit() {
   const reminderValue = document.getElementById('edit-reminder').value;
   const isCompleted = document.getElementById('edit-is-completed').checked;
   const memberIds = getSelectedTaskMemberIds('edit-members');
+  const labelIds = getSelectedTaskLabelIds('edit-labels');
 
   if (!name) { document.getElementById('edit-name').classList.add('error'); document.getElementById('edit-error-name').classList.add('visible'); isValid = false; }
   if (!estado) { document.getElementById('edit-estado').classList.add('error'); document.getElementById('edit-error-estado').classList.add('visible'); isValid = false; }
@@ -1613,7 +1714,8 @@ async function validateAndSaveEdit() {
       column_id: col ? col.id : state.columns[0].id,
       subject_id: subj?.id || null,
       priority_id: prio?.id || null,
-      member_ids: memberIds
+      member_ids: memberIds,
+      label_ids: labelIds
     };
     if (currentTask && !haveSameTaskMembers(currentTask.members, memberIds)) {
       payload.assignee = '';
@@ -2550,6 +2652,15 @@ function setupEventListeners() {
   document.getElementById('modal-task-close').addEventListener('click', closeNewTaskModal);
   document.getElementById('modal-task-cancel').addEventListener('click', closeNewTaskModal);
   document.getElementById('modal-task-save').addEventListener('click', validateAndCreateTask);
+  document.querySelectorAll('.label-create-button').forEach((button) => {
+    button.addEventListener('click', () => openLabelModal(button.dataset.picker));
+  });
+  document.getElementById('modal-label-close').addEventListener('click', closeLabelModal);
+  document.getElementById('modal-label-cancel').addEventListener('click', closeLabelModal);
+  document.getElementById('modal-label-save').addEventListener('click', createLabelFromModal);
+  document.getElementById('label-name').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') createLabelFromModal();
+  });
 
   // Clear errors on input
   ['task-name', 'task-materia', 'task-estado', 'task-priority', 'task-start-at', 'task-due-at'].forEach(id => {

@@ -34,6 +34,28 @@ router.delete(
   catalogsController.deleteSubject
 );
 
+// Labels
+router.get('/labels', catalogsController.getAllLabels);
+
+router.post(
+  '/labels',
+  validate(schemas.labelSchema),
+  catalogsController.createLabel
+);
+
+router.put(
+  '/labels/:id',
+  validate(schemas.idParamSchema),
+  validate(schemas.labelSchema),
+  catalogsController.updateLabel
+);
+
+router.delete(
+  '/labels/:id',
+  validate(schemas.idParamSchema),
+  catalogsController.deleteLabel
+);
+
 // Priorities
 router.get('/priorities', catalogsController.getAllPriorities);
 

@@ -133,6 +133,16 @@ class ApiClient {
 
   static async getSubjects(boardId) { return this.get(this.boardEndpoint(boardId, '/catalogs/subjects')); }
   static async getPriorities(boardId) { return this.get(this.boardEndpoint(boardId, '/catalogs/priorities')); }
+  static async getLabels(boardId) { return this.get(this.boardEndpoint(boardId, '/catalogs/labels')); }
+  static async createLabel(boardId, label) {
+    return this.post(this.boardEndpoint(boardId, '/catalogs/labels'), label);
+  }
+  static async updateLabel(boardId, labelId, label) {
+    return this.put(this.boardEndpoint(boardId, `/catalogs/labels/${labelId}`), label);
+  }
+  static async deleteLabel(boardId, labelId) {
+    return this.delete(this.boardEndpoint(boardId, `/catalogs/labels/${labelId}`));
+  }
 
   static async getSettings(boardId) { return this.get(this.boardEndpoint(boardId, '/settings')); }
   static async updateSettings(boardId, settings) { return this.put(this.boardEndpoint(boardId, '/settings'), settings); }

@@ -35,6 +35,9 @@ async function runCardTransaction(operation) {
     if (error.code === '23503' && error.constraint === 'fk_card_members_board_user') {
       throw new ValidationError('Uno de los responsables ya no pertenece al tablero.');
     }
+    if (error.code === '23503' && error.constraint === 'fk_card_labels_label') {
+      throw new ValidationError('Una de las etiquetas ya no pertenece al tablero.');
+    }
     throw error;
   }
 }
@@ -45,6 +48,8 @@ function haveSameMembers(left, right) {
   const sortedRight = [...right].sort((first, second) => first - second);
   return sortedLeft.every((memberId, index) => memberId === sortedRight[index]);
 }
+
+const haveSameIds = haveSameMembers;
 
 function normalizeDateTime(value) {
   return value ? new Date(value).toISOString() : null;
@@ -75,6 +80,7 @@ function getChangedCardFields(existing, data) {
 async function validateRelationships(userId, data, boardId) {
   const validations = [];
   let assignedMembers;
+  let assignedLabels;
 
   if (data.column_id) {
     validations.push(
@@ -122,8 +128,25 @@ async function validateRelationships(userId, data, boardId) {
     }
   }
 
+
+  if (data.label_ids !== undefined) {
+    if (boardId === undefined && data.label_ids.length > 0) {
+      throw new ValidationError('Las etiquetas requieren un tablero compartido.');
+    }
+    if (boardId !== undefined) {
+      validations.push(
+        catalogsRepository.findLabelsByIds(boardId, data.label_ids).then((labels) => {
+          if (labels.length !== data.label_ids.length) {
+            throw new ValidationError('Solo puedes usar etiquetas de este tablero.');
+          }
+          assignedLabels = labels;
+        })
+      );
+    }
+  }
+
   await Promise.all(validations);
-  return { assignedMembers };
+  return { assignedMembers, assignedLabels };
 }
 
 async function getAllActive(userId, boardId) {
@@ -133,7 +156,7 @@ async function getAllActive(userId, boardId) {
 
 async function createTask(userId, data, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
-  const { assignedMembers } = await validateRelationships(userId, data, boardId);
+  const { assignedMembers, assignedLabels } = await validateRelationships(userId, data, boardId);
   if (boardId === undefined) return tasksRepository.create(userId, data, boardId);
 
   return runCardTransaction(async (client) => {
@@ -156,13 +179,25 @@ async function createTask(userId, data, boardId) {
         }
       }, client);
     }
-    return { ...task, members: assignedMembers || [] };
+    if (data.label_ids?.length) {
+      await activitiesRepository.create({
+        boardId,
+        actorId: userId,
+        action: 'card.labels_changed',
+        metadata: {
+          task_id: task.id,
+          previous_label_ids: [],
+          new_label_ids: data.label_ids
+        }
+      }, client);
+    }
+    return { ...task, members: assignedMembers || [], labels: assignedLabels || [] };
   });
 }
 
 async function updateTask(userId, id, data, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
-  const { assignedMembers } = await validateRelationships(userId, data, boardId);
+  const { assignedMembers, assignedLabels } = await validateRelationships(userId, data, boardId);
   if (boardId === undefined) {
     const updated = await tasksRepository.update(userId, id, data, boardId);
     if (!updated) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
@@ -175,6 +210,9 @@ async function updateTask(userId, id, data, boardId) {
     const previousMemberIds = data.member_ids === undefined
       ? []
       : await tasksRepository.findMemberIds(id, boardId, client);
+    const previousLabelIds = data.label_ids === undefined
+      ? []
+      : await tasksRepository.findLabelIds(id, boardId, client);
     const changedFields = getChangedCardFields(existing, data);
     const updated = await tasksRepository.update(userId, id, data, boardId, client);
     if (!updated) throw new NotFoundError('Tarea no encontrada o no tienes permisos.');
@@ -188,6 +226,18 @@ async function updateTask(userId, id, data, boardId) {
           task_id: Number(id),
           previous_member_ids: previousMemberIds,
           new_member_ids: data.member_ids
+        }
+      }, client);
+    }
+    if (data.label_ids !== undefined && !haveSameIds(previousLabelIds, data.label_ids)) {
+      await activitiesRepository.create({
+        boardId,
+        actorId: userId,
+        action: 'card.labels_changed',
+        metadata: {
+          task_id: Number(id),
+          previous_label_ids: previousLabelIds,
+          new_label_ids: data.label_ids
         }
       }, client);
     }
@@ -205,9 +255,11 @@ async function updateTask(userId, id, data, boardId) {
         }
       }, client);
     }
-    return data.member_ids === undefined
-      ? updated
-      : { ...updated, members: assignedMembers || [] };
+    return {
+      ...updated,
+      ...(data.member_ids === undefined ? {} : { members: assignedMembers || [] }),
+      ...(data.label_ids === undefined ? {} : { labels: assignedLabels || [] })
+    };
   });
 }
 

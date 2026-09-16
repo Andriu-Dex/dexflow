@@ -32,18 +32,39 @@ const memberJoin = `
   ) assigned ON TRUE
 `;
 
+const labelSelection = `
+  COALESCE(assigned_labels.labels, '[]'::jsonb) AS labels
+`;
+
+const labelJoin = `
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(
+      jsonb_build_object(
+        'id', label.id,
+        'name', label.name,
+        'color', label.color
+      )
+      ORDER BY LOWER(label.name), label.id
+    ) AS labels
+    FROM card_labels cl
+    JOIN labels label ON label.id = cl.label_id AND label.board_id = cl.board_id
+    WHERE cl.task_id = t.id AND cl.board_id = t.board_id
+  ) assigned_labels ON TRUE
+`;
+
 async function findAllActive(userId, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   // Return all tasks that are not soft-deleted
   const result = await database.query(`
     SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color,
       p.name as priority_name, p.color as priority_color, p.icon as priority_icon,
-      ${memberSelection}
+      ${memberSelection}, ${labelSelection}
     FROM tasks t
     LEFT JOIN columns c ON t.column_id = c.id
     LEFT JOIN subjects s ON t.subject_id = s.id
     LEFT JOIN priorities p ON t.priority_id = p.id
     ${memberJoin}
+    ${labelJoin}
     WHERE t.${scope.column} = $1 AND t.deleted_at IS NULL
     ORDER BY c.position_order ASC, c.id ASC, t.position_order ASC, t.created_at ASC, t.id ASC
   `, [scope.value]);
@@ -53,9 +74,10 @@ async function findAllActive(userId, boardId, database = pool) {
 async function findById(userId, id, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   const result = await database.query(
-    `SELECT t.*, ${memberSelection}
+    `SELECT t.*, ${memberSelection}, ${labelSelection}
      FROM tasks t
      ${memberJoin}
+     ${labelJoin}
      WHERE t.id = $1 AND t.${scope.column} = $2 AND t.deleted_at IS NULL`,
     [id, scope.value]
   );
@@ -85,6 +107,17 @@ async function findMemberIds(taskId, boardId, database = pool) {
   return result.rows.map((row) => row.user_id);
 }
 
+async function findLabelIds(taskId, boardId, database = pool) {
+  const result = await database.query(
+    `SELECT label_id
+     FROM card_labels
+     WHERE task_id = $1 AND board_id = $2
+     ORDER BY label_id`,
+    [taskId, boardId]
+  );
+  return result.rows.map((row) => row.label_id);
+}
+
 async function replaceMembers(taskId, boardId, assignedBy, memberIds, database) {
   await database.query(
     'DELETE FROM card_members WHERE task_id = $1 AND board_id = $2',
@@ -96,6 +129,20 @@ async function replaceMembers(taskId, boardId, assignedBy, memberIds, database) 
      SELECT $1, $2, member_id, $3
      FROM UNNEST($4::int[]) AS member_id`,
     [taskId, boardId, assignedBy, memberIds]
+  );
+}
+
+async function replaceLabels(taskId, boardId, addedBy, labelIds, database) {
+  await database.query(
+    'DELETE FROM card_labels WHERE task_id = $1 AND board_id = $2',
+    [taskId, boardId]
+  );
+  if (labelIds.length === 0) return;
+  await database.query(
+    `INSERT INTO card_labels (task_id, board_id, label_id, added_by)
+     SELECT $1, $2, label_id, $3
+     FROM UNNEST($4::int[]) AS label_id`,
+    [taskId, boardId, addedBy, labelIds]
   );
 }
 
@@ -162,6 +209,9 @@ async function create(
       );
     if (boardId !== undefined && data.member_ids !== undefined) {
       await replaceMembers(result.rows[0].id, boardId, userId, data.member_ids, client);
+    }
+    if (boardId !== undefined && data.label_ids !== undefined) {
+      await replaceLabels(result.rows[0].id, boardId, userId, data.label_ids, client);
     }
     if (managesTransaction) await client.query('COMMIT');
     return result.rows[0];
@@ -231,6 +281,9 @@ async function update(
   );
   if (result.rows[0] && boardId !== undefined && data.member_ids !== undefined) {
     await replaceMembers(id, boardId, userId, data.member_ids, database);
+  }
+  if (result.rows[0] && boardId !== undefined && data.label_ids !== undefined) {
+    await replaceLabels(id, boardId, userId, data.label_ids, database);
   }
   return result.rows[0] || null;
 }
@@ -345,6 +398,7 @@ module.exports = {
   findById,
   findByIdForUpdate,
   findMemberIds,
+  findLabelIds,
   create,
   update,
   reorder,

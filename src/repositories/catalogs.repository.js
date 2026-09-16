@@ -55,6 +55,55 @@ async function deleteSubject(userId, id, boardId) {
   return result.rowCount > 0;
 }
 
+async function findAllLabels(boardId, database = pool) {
+  const result = await database.query(
+    'SELECT id, board_id, name, color FROM labels WHERE board_id = $1 ORDER BY LOWER(name), id',
+    [boardId]
+  );
+  return result.rows;
+}
+
+async function findLabelsByIds(boardId, labelIds, database = pool) {
+  if (labelIds.length === 0) return [];
+  const result = await database.query(
+    `SELECT id, board_id, name, color
+     FROM labels
+     WHERE board_id = $1 AND id = ANY($2::int[])
+     ORDER BY LOWER(name), id`,
+    [boardId, labelIds]
+  );
+  return result.rows;
+}
+
+async function createLabel(userId, boardId, { name, color }) {
+  const result = await pool.query(
+    `INSERT INTO labels (board_id, created_by, name, color)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, board_id, name, color`,
+    [boardId, userId, name, color]
+  );
+  return result.rows[0];
+}
+
+async function updateLabel(boardId, id, { name, color }) {
+  const result = await pool.query(
+    `UPDATE labels
+     SET name = $1, color = $2, updated_at = CURRENT_TIMESTAMP
+     WHERE id = $3 AND board_id = $4
+     RETURNING id, board_id, name, color`,
+    [name, color, id, boardId]
+  );
+  return result.rows[0] || null;
+}
+
+async function deleteLabel(boardId, id) {
+  const result = await pool.query(
+    'DELETE FROM labels WHERE id = $1 AND board_id = $2 RETURNING id',
+    [id, boardId]
+  );
+  return result.rowCount > 0;
+}
+
 // Priorities
 
 async function findAllPriorities(userId, boardId) {
@@ -113,6 +162,11 @@ module.exports = {
   createSubject,
   updateSubject,
   deleteSubject,
+  findAllLabels,
+  findLabelsByIds,
+  createLabel,
+  updateLabel,
+  deleteLabel,
   findAllPriorities,
   findPriorityById,
   createPriority,

@@ -196,6 +196,21 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
       priorityMap.set(priority.id, result.rows[0].id);
     }
 
+    const labelMap = new Map();
+    const labelsResult = await client.query(
+      'SELECT * FROM labels WHERE board_id = $1 ORDER BY id ASC',
+      [sourceBoardId]
+    );
+    for (const label of labelsResult.rows) {
+      const result = await client.query(
+        `INSERT INTO labels (board_id, created_by, name, color)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        [board.id, userId, label.name, label.color]
+      );
+      labelMap.set(label.id, result.rows[0].id);
+    }
+
     const settingsResult = await client.query(
       'SELECT * FROM user_settings WHERE board_id = $1 AND user_id = $2',
       [sourceBoardId, userId]
@@ -247,11 +262,26 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
            ORDER BY task_id ASC, position_order ASC, id ASC`,
           [taskIds]
         );
+      const cardLabelsResult = taskIds.length === 0
+        ? { rows: [] }
+        : await client.query(
+          `SELECT task_id, label_id
+           FROM card_labels
+           WHERE task_id = ANY($1::int[])
+           ORDER BY task_id, label_id`,
+          [taskIds]
+        );
       const subtasksByTask = new Map();
       for (const subtask of subtasksResult.rows) {
         const subtasks = subtasksByTask.get(subtask.task_id) || [];
         subtasks.push(subtask);
         subtasksByTask.set(subtask.task_id, subtasks);
+      }
+      const labelsByTask = new Map();
+      for (const cardLabel of cardLabelsResult.rows) {
+        const labelIds = labelsByTask.get(cardLabel.task_id) || [];
+        labelIds.push(cardLabel.label_id);
+        labelsByTask.set(cardLabel.task_id, labelIds);
       }
 
       for (const task of tasksResult.rows) {
@@ -288,6 +318,17 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
             `INSERT INTO subtasks (task_id, title, is_completed, position_order)
              VALUES ($1, $2, $3, $4)`,
             [taskResult.rows[0].id, subtask.title, subtask.is_completed, subtask.position_order]
+          );
+        }
+        const copiedLabelIds = (labelsByTask.get(task.id) || [])
+          .map((labelId) => labelMap.get(labelId))
+          .filter(Boolean);
+        if (copiedLabelIds.length > 0) {
+          await client.query(
+            `INSERT INTO card_labels (task_id, board_id, label_id, added_by)
+             SELECT $1, $2, label_id, $3
+             FROM UNNEST($4::int[]) AS label_id`,
+            [taskResult.rows[0].id, board.id, userId, copiedLabelIds]
           );
         }
       }

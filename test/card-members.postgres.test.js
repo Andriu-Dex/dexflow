@@ -16,7 +16,7 @@ test('card assignments are board-scoped, multiple and removed with membership', 
   });
 
   const ownerResult = await pool.query(`
-    SELECT u.id, b.workspace_id
+    SELECT u.id, b.id AS personal_board_id, b.workspace_id
     FROM users u
     JOIN boards b ON b.owner_id = u.id AND b.is_personal = TRUE
     WHERE u.email = 'legacy-migration@example.test'
@@ -50,6 +50,23 @@ test('card assignments are board-scoped, multiple and removed with membership', 
     [owner.id, boardId]
   );
   const columnId = columnResult.rows[0].id;
+  const labelsResult = await pool.query(
+    `INSERT INTO labels (board_id, created_by, name, color)
+     VALUES
+       ($1, $2, 'Urgente', '#e2445c'),
+       ($1, $2, 'Cliente', '#0073ea')
+     RETURNING id, name`,
+    [boardId, owner.id]
+  );
+  const urgentLabelId = labelsResult.rows.find((label) => label.name === 'Urgente').id;
+  const clientLabelId = labelsResult.rows.find((label) => label.name === 'Cliente').id;
+  const outsiderLabelResult = await pool.query(
+    `INSERT INTO labels (board_id, created_by, name, color)
+     VALUES ($1, $2, 'Otro tablero', '#00c875')
+     RETURNING id`,
+    [owner.personal_board_id, owner.id]
+  );
+  const outsiderLabelId = outsiderLabelResult.rows[0].id;
 
   const created = await tasksService.createTask(owner.id, {
     name: 'Tarjeta compartida',
@@ -60,9 +77,14 @@ test('card assignments are board-scoped, multiple and removed with membership', 
     reminder_minutes_before: 60,
     is_completed: false,
     column_id: columnId,
-    member_ids: [memberId]
+    member_ids: [memberId],
+    label_ids: [urgentLabelId, clientLabelId]
   }, boardId);
   assert.deepEqual(created.members.map((member) => member.user_id), [memberId]);
+  assert.deepEqual(
+    created.labels.map((label) => label.id).sort((left, right) => left - right),
+    [urgentLabelId, clientLabelId].sort((left, right) => left - right)
+  );
   assert.equal(created.description, 'Descripción compartida');
   assert.equal(created.timezone, 'America/Guayaquil');
 
@@ -72,6 +94,16 @@ test('card assignments are board-scoped, multiple and removed with membership', 
       notes: '',
       column_id: columnId,
       member_ids: [outsiderId]
+    }, boardId),
+    (error) => error.statusCode === 400
+  );
+  await assert.rejects(
+    tasksService.updateTask(owner.id, created.id, {
+      name: created.name,
+      description: created.description,
+      column_id: columnId,
+      member_ids: [memberId],
+      label_ids: [outsiderLabelId]
     }, boardId),
     (error) => error.statusCode === 400
   );
@@ -85,7 +117,8 @@ test('card assignments are board-scoped, multiple and removed with membership', 
     reminder_minutes_before: 15,
     is_completed: true,
     column_id: columnId,
-    member_ids: [owner.id, memberId]
+    member_ids: [owner.id, memberId],
+    label_ids: [urgentLabelId, clientLabelId]
   }, boardId);
   assert.deepEqual(
     updated.members.map((member) => member.user_id).sort((left, right) => left - right),
@@ -94,12 +127,21 @@ test('card assignments are board-scoped, multiple and removed with membership', 
   assert.equal(updated.description, 'Descripción actualizada');
   assert.equal(updated.reminder_minutes_before, 15);
   assert.ok(updated.completed_at);
+  assert.equal(updated.labels.length, 2);
 
   const listed = await tasksService.getAllActive(memberId, boardId);
   assert.deepEqual(
     listed[0].members.map((member) => member.user_id).sort((left, right) => left - right),
     [owner.id, memberId].sort((left, right) => left - right)
   );
+  assert.equal(listed[0].labels.length, 2);
+
+  await pool.query('DELETE FROM labels WHERE id = $1 AND board_id = $2', [urgentLabelId, boardId]);
+  const remainingLabels = await pool.query(
+    'SELECT label_id FROM card_labels WHERE task_id = $1 ORDER BY label_id',
+    [created.id]
+  );
+  assert.deepEqual(remainingLabels.rows.map((row) => row.label_id), [clientLabelId]);
 
   await pool.query(
     'DELETE FROM board_members WHERE board_id = $1 AND user_id = $2',
