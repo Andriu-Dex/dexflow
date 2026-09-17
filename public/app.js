@@ -796,6 +796,11 @@ async function loadState() {
       coverColor: safeColor(t.cover_color, null),
       coverAttachmentId: t.cover_attachment_id ? Number(t.cover_attachment_id) : null,
       coverUrl: t.cover_url || null,
+      addressText: t.address_text || '',
+      locationName: t.location_name || '',
+      placeId: t.place_id || null,
+      latitude: t.latitude === null || t.latitude === undefined ? null : Number(t.latitude),
+      longitude: t.longitude === null || t.longitude === undefined ? null : Number(t.longitude),
       labels: Array.isArray(t.labels) ? t.labels : [],
       members: Array.isArray(t.members) ? t.members : [],
       checklistTotal: Number(t.checklist_total) || 0,
@@ -1126,6 +1131,7 @@ function renderTable() {
             ${renderTaskLabels(task, 3)}
             ${renderChecklistProgressBadge(task)}
             ${renderCommentCountBadge(task)}
+            ${task.addressText ? `<i class="fas fa-map-marker-alt task-location-indicator" title="${escapeAttribute(task.addressText)}" aria-label="Tiene ubicación"></i>` : ''}
           </span>
         </td>
         <td class="cell-colored" data-field="materia" data-id="${task.id}">
@@ -1194,6 +1200,7 @@ function renderKanban() {
             ${renderTaskMemberAvatars(task, 3)}
             <span class="card-actions">
               ${renderCommentCountBadge(task)}
+              ${task.addressText ? `<i class="fas fa-map-marker-alt task-location-indicator" title="${escapeAttribute(task.addressText)}" aria-label="Tiene ubicación"></i>` : ''}
               <i class="far fa-file-alt notes-btn ${hasDescription ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasDescription ? 'Ver o editar descripción' : 'Agregar descripción'}"></i>
               <i class="fas fa-paperclip"></i>
             </span>
@@ -1290,25 +1297,133 @@ function getFilteredTasks() {
       || (task.materia && task.materia.toLowerCase().includes(q))
       || task.estado.toLowerCase().includes(q)
       || task.priority.toLowerCase().includes(q)
-      || task.designado.toLowerCase().includes(q);
+      || task.designado.toLowerCase().includes(q)
+      || task.addressText.toLowerCase().includes(q)
+      || task.locationName.toLowerCase().includes(q);
     const matchesMember = !state.memberFilter
       || (filteredMemberId && task.members.some((member) => member.user_id === filteredMemberId));
     return matchesSearch && matchesMember;
   });
 }
 
+let boardMap = null;
+let boardMapMarkers = null;
+let boardMapBoardId = null;
+
+function createMapLocationRow(task) {
+  const hasCoordinates = task.latitude !== null && task.longitude !== null;
+  return `
+    <button type="button" class="map-location-row" data-task-id="${task.id}">
+      <i class="fas ${hasCoordinates ? 'fa-map-marker-alt' : 'fa-location-dot'}" aria-hidden="true"></i>
+      <span>
+        <strong>${escapeHtml(task.name)}</strong>
+        <small>${escapeHtml(task.locationName || task.addressText)}</small>
+      </span>
+      ${hasCoordinates ? '' : '<em>Sin coordenadas</em>'}
+    </button>`;
+}
+
+function createMapPopup(tasks) {
+  const container = document.createElement('div');
+  container.className = 'map-popup';
+  const heading = document.createElement('strong');
+  heading.textContent = tasks.length === 1
+    ? (tasks[0].locationName || tasks[0].addressText)
+    : `${tasks.length} tarjetas en esta zona`;
+  container.appendChild(heading);
+  tasks.forEach((task) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = task.name;
+    button.addEventListener('click', () => openTaskDetailModal(task.id));
+    container.appendChild(button);
+  });
+  return container;
+}
+
+function groupMapTasks(tasks) {
+  const groups = new Map();
+  tasks.forEach((task) => {
+    const key = `${task.latitude.toFixed(4)}:${task.longitude.toFixed(4)}`;
+    const group = groups.get(key) || [];
+    group.push(task);
+    groups.set(key, group);
+  });
+  return [...groups.values()];
+}
+
+function renderMapView() {
+  const list = document.getElementById('map-location-list');
+  const summary = document.getElementById('map-view-summary');
+  const filter = document.getElementById('map-location-filter');
+  if (!list || !summary || !filter) return;
+
+  const addressedTasks = getFilteredTasks().filter((task) => task.addressText);
+  const mappedTasks = addressedTasks.filter((task) => (
+    Number.isFinite(task.latitude) && Number.isFinite(task.longitude)
+  ));
+  const visibleTasks = filter.value === 'coordinates' ? mappedTasks : addressedTasks;
+  summary.textContent = `${addressedTasks.length} con dirección · ${mappedTasks.length} con coordenadas`;
+  list.innerHTML = visibleTasks.length
+    ? visibleTasks.map(createMapLocationRow).join('')
+    : '<p class="map-empty-state">No hay ubicaciones que coincidan con los filtros actuales.</p>';
+
+  if (!window.L) {
+    document.getElementById('board-map').innerHTML = `
+      <div class="map-error-state">
+        <i class="fas fa-map-marked-alt"></i>
+        <strong>El mapa no está disponible</strong>
+        <span>Puedes abrir cada dirección desde la lista sin bloquear el tablero.</span>
+      </div>`;
+    return;
+  }
+
+  if (!boardMap || boardMapBoardId !== state.currentBoardId) {
+    if (boardMap) boardMap.remove();
+    document.getElementById('board-map').replaceChildren();
+    boardMap = window.L.map('board-map', { preferCanvas: true });
+    boardMapBoardId = state.currentBoardId;
+    window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(boardMap);
+    boardMapMarkers = window.L.layerGroup().addTo(boardMap);
+  }
+
+  boardMapMarkers.clearLayers();
+  const bounds = [];
+  groupMapTasks(mappedTasks).forEach((tasks) => {
+    const latitude = tasks.reduce((total, task) => total + task.latitude, 0) / tasks.length;
+    const longitude = tasks.reduce((total, task) => total + task.longitude, 0) / tasks.length;
+    const marker = window.L.marker([latitude, longitude], {
+      title: tasks.length === 1 ? tasks[0].name : `${tasks.length} tarjetas`
+    });
+    marker.bindPopup(createMapPopup(tasks));
+    marker.addTo(boardMapMarkers);
+    bounds.push([latitude, longitude]);
+  });
+
+  if (bounds.length === 1) boardMap.setView(bounds[0], 15);
+  else if (bounds.length > 1) boardMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+  else boardMap.setView([0, 0], 2);
+  setTimeout(() => boardMap?.invalidateSize(), 0);
+}
+
 // ---- VIEW SWITCHING ----
 function switchView(view, { persist = true } = {}) {
+  if (!['table', 'kanban', 'map'].includes(view)) view = 'table';
   state.currentView = view;
   document.getElementById('table-view').classList.toggle('hidden', view !== 'table');
   document.getElementById('kanban-view').classList.toggle('hidden', view !== 'kanban');
+  document.getElementById('map-view').classList.toggle('hidden', view !== 'map');
 
   document.querySelectorAll('.tab[data-view]').forEach(tab => {
     tab.classList.toggle('active', tab.dataset.view === view);
   });
 
   if (view === 'table') renderTable();
-  else renderKanban();
+  else if (view === 'kanban') renderKanban();
+  else renderMapView();
   saveState();
   if (persist) {
     persistCurrentView().catch((error) => {
@@ -1875,6 +1990,12 @@ function openTaskDetailModal(taskId) {
       <div class="detail-notes-header"><i class="far fa-file-alt"></i> Descripción</div>
       ${task.description && task.description.trim() ? `<div class="detail-notes-content">${escapeHtml(task.description)}</div>` : '<p class="detail-notes-empty">No hay una descripción todavía.</p>'}
     </div>
+    <section class="detail-location-section" aria-labelledby="detail-location-title">
+      <div class="detail-location-header">
+        <h3 id="detail-location-title"><i class="fas fa-map-marker-alt"></i> Ubicación</h3>
+      </div>
+      <div id="detail-location-content"></div>
+    </section>
     <section class="detail-attachments-section" aria-labelledby="detail-attachments-title">
       <div class="detail-attachments-header">
         <h3 id="detail-attachments-title"><i class="fas fa-paperclip"></i> Adjuntos</h3>
@@ -1933,6 +2054,7 @@ function openTaskDetailModal(taskId) {
     </section>`;
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
+  renderTaskLocation(taskId);
   loadDetailAttachments(taskId);
   loadDetailChecklists(taskId);
   loadCardTimeline(taskId);
@@ -1941,9 +2063,187 @@ function openTaskDetailModal(taskId) {
 function closeTaskDetailModal() {
   activeAttachmentUploads.forEach((controller) => controller.abort());
   activeAttachmentUploads.clear();
+  clearTimeout(locationSearchTimer);
+  locationSearchTimer = null;
+  locationSearchSequence += 1;
+  selectedLocationToken = null;
   document.getElementById('modal-task-detail').classList.add('hidden');
   currentDetailTaskId = null;
   currentTimeline = { taskId: null, items: [], pagination: null };
+}
+
+let locationSearchTimer = null;
+let locationSearchSequence = 0;
+let selectedLocationToken = null;
+
+function getNavigationUrl(task) {
+  if (task.latitude !== null && task.longitude !== null) {
+    return `https://www.openstreetmap.org/?mlat=${encodeURIComponent(task.latitude)}&mlon=${encodeURIComponent(task.longitude)}#map=16/${encodeURIComponent(task.latitude)}/${encodeURIComponent(task.longitude)}`;
+  }
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(task.addressText)}`;
+}
+
+function getEmbeddedMapUrl(task) {
+  const latitude = Number(task.latitude);
+  const longitude = Number(task.longitude);
+  const latitudeDelta = 0.006;
+  const longitudeDelta = 0.009;
+  const bbox = [
+    longitude - longitudeDelta,
+    latitude - latitudeDelta,
+    longitude + longitudeDelta,
+    latitude + latitudeDelta
+  ].join(',');
+  const url = new URL('https://www.openstreetmap.org/export/embed.html');
+  url.searchParams.set('bbox', bbox);
+  url.searchParams.set('layer', 'mapnik');
+  url.searchParams.set('marker', `${latitude},${longitude}`);
+  return url.toString();
+}
+
+function updateTaskLocationState(taskId, location) {
+  const task = state.tasks.find((candidate) => candidate.id === taskId);
+  if (!task) return;
+  task.addressText = location.address_text || '';
+  task.locationName = location.location_name || '';
+  task.placeId = location.place_id || null;
+  task.latitude = location.latitude === null ? null : Number(location.latitude);
+  task.longitude = location.longitude === null ? null : Number(location.longitude);
+}
+
+function renderLocationSuggestions(taskId, result) {
+  const list = document.getElementById('location-suggestions');
+  const help = document.getElementById('location-search-help');
+  if (!list || currentDetailTaskId !== taskId) return;
+  if (!result.provider_available) {
+    list.innerHTML = '';
+    help.textContent = 'El autocompletado no está disponible. Puedes guardar la dirección como texto libre.';
+    return;
+  }
+  help.textContent = result.items.length
+    ? 'Selecciona un resultado para guardar coordenadas exactas.'
+    : 'No encontramos coincidencias. Puedes guardar el texto tal como está.';
+  list.innerHTML = result.items.map((location, index) => `
+    <button type="button" data-location-index="${index}">
+      <strong>${escapeHtml(location.location_name || location.address_text)}</strong>
+      <span>${escapeHtml(location.address_text)}</span>
+    </button>`).join('');
+  list.querySelectorAll('[data-location-index]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const location = result.items[Number(button.dataset.locationIndex)];
+      const input = document.getElementById('location-address-input');
+      if (!location || !input) return;
+      input.value = location.address_text;
+      selectedLocationToken = location.selection_token;
+      list.innerHTML = '';
+      help.textContent = `Ubicación seleccionada: ${location.location_name || location.address_text}`;
+    });
+  });
+}
+
+async function searchLocations(taskId, query, sequence) {
+  try {
+    const result = await window.api.searchTaskLocations(state.currentBoardId, taskId, query);
+    if (sequence !== locationSearchSequence) return;
+    renderLocationSuggestions(taskId, result);
+  } catch (error) {
+    if (sequence !== locationSearchSequence) return;
+    const help = document.getElementById('location-search-help');
+    if (help) help.textContent = error.message || 'No se pudo buscar la dirección. Puedes guardar texto libre.';
+  }
+}
+
+function bindLocationEditor(taskId) {
+  const form = document.getElementById('location-form');
+  const input = document.getElementById('location-address-input');
+  const removeButton = document.getElementById('location-remove');
+  if (!form || !input) return;
+  input.addEventListener('input', () => {
+    selectedLocationToken = null;
+    locationSearchSequence += 1;
+    const sequence = locationSearchSequence;
+    clearTimeout(locationSearchTimer);
+    const query = input.value.trim();
+    const list = document.getElementById('location-suggestions');
+    if (query.length < 3) {
+      if (list) list.innerHTML = '';
+      return;
+    }
+    const help = document.getElementById('location-search-help');
+    if (help) help.textContent = 'Buscando ubicaciones…';
+    locationSearchTimer = setTimeout(() => searchLocations(taskId, query, sequence), 350);
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const addressText = input.value.trim();
+    if (!addressText) return;
+    try {
+      const location = await window.api.updateTaskLocation(state.currentBoardId, taskId, {
+        address_text: addressText,
+        ...(selectedLocationToken ? { selection_token: selectedLocationToken } : {})
+      });
+      updateTaskLocationState(taskId, location);
+      selectedLocationToken = null;
+      refreshCurrentView();
+      renderTaskLocation(taskId);
+      showToast(location.latitude === null ? 'Dirección guardada como texto' : 'Ubicación guardada', 'success');
+    } catch (error) {
+      showToast(error.message || 'No se pudo guardar la ubicación', 'error');
+    }
+  });
+  removeButton?.addEventListener('click', async () => {
+    if (!await showConfirmModal('¿Quitar la ubicación de esta tarjeta?')) return;
+    try {
+      const location = await window.api.updateTaskLocation(
+        state.currentBoardId,
+        taskId,
+        { address_text: null }
+      );
+      updateTaskLocationState(taskId, location);
+      refreshCurrentView();
+      renderTaskLocation(taskId);
+      showToast('Ubicación eliminada', 'success');
+    } catch (error) {
+      showToast(error.message || 'No se pudo eliminar la ubicación', 'error');
+    }
+  });
+}
+
+function renderTaskLocation(taskId) {
+  const container = document.getElementById('detail-location-content');
+  const task = state.tasks.find((candidate) => candidate.id === taskId);
+  if (!container || !task || currentDetailTaskId !== taskId) return;
+  selectedLocationToken = null;
+  const hasCoordinates = task.latitude !== null && task.longitude !== null;
+  const currentLocation = task.addressText ? `
+    <div class="location-summary">
+      <div class="location-summary-text">
+        <strong>${escapeHtml(task.locationName || task.addressText)}</strong>
+        ${task.locationName && task.locationName !== task.addressText ? `<span>${escapeHtml(task.addressText)}</span>` : ''}
+      </div>
+      <a class="btn btn-ghost btn-sm" href="${escapeAttribute(getNavigationUrl(task))}" target="_blank" rel="noopener noreferrer"><i class="fas fa-directions"></i> Abrir mapa</a>
+      ${hasCoordinates ? '<button id="location-load-map" class="btn btn-ghost btn-sm" type="button"><i class="fas fa-map"></i> Cargar mini mapa</button>' : ''}
+    </div>
+    ${hasCoordinates ? '<div id="location-map-container" class="location-map-container"><p>El mapa se carga solo cuando lo solicitas para proteger la privacidad de la ubicación.</p></div>' : '<p class="location-text-only"><i class="fas fa-info-circle"></i> Dirección guardada como texto libre, sin coordenadas.</p>'}` : '<p class="detail-notes-empty">Esta tarjeta no tiene una ubicación.</p>';
+  const editor = canWriteCurrentBoard() ? `
+    <form id="location-form" class="location-form" autocomplete="off">
+      <label for="location-address-input">${task.addressText ? 'Corregir dirección' : 'Añadir dirección'}</label>
+      <div class="location-input-row">
+        <input id="location-address-input" class="form-input" maxlength="500" value="${escapeAttribute(task.addressText)}" placeholder="Calle, ciudad o lugar" required aria-describedby="location-search-help">
+        <button class="btn btn-accent btn-sm" type="submit">Guardar</button>
+        ${task.addressText ? '<button id="location-remove" class="btn btn-ghost btn-sm" type="button">Quitar</button>' : ''}
+      </div>
+      <span id="location-search-help" class="form-help">Escribe al menos 3 caracteres para buscar o guarda texto libre.</span>
+      <div id="location-suggestions" class="location-suggestions"></div>
+    </form>` : '';
+  container.innerHTML = `${currentLocation}${editor}`;
+  bindLocationEditor(taskId);
+  document.getElementById('location-load-map')?.addEventListener('click', () => {
+    const mapContainer = document.getElementById('location-map-container');
+    if (!mapContainer) return;
+    mapContainer.innerHTML = `<iframe title="Mapa de ${escapeAttribute(task.locationName || task.addressText)}" src="${escapeAttribute(getEmbeddedMapUrl(task))}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <small>Mapa © colaboradores de OpenStreetMap.</small>`;
+  }, { once: true });
 }
 
 function formatAttachmentSize(sizeBytes) {
@@ -2510,6 +2810,8 @@ function activityMessage(action) {
     'card.moved_out': 'movió la tarjeta fuera de este tablero',
     'card.cover_changed': 'actualizó la portada de la tarjeta',
     'card.cover_removed': 'quitó la portada de la tarjeta',
+    'card.location_changed': 'actualizó la ubicación de la tarjeta',
+    'card.location_removed': 'quitó la ubicación de la tarjeta',
     'checklist.created': 'agregó un checklist',
     'checklist.updated': 'actualizó un checklist',
     'checklist.deleted': 'eliminó un checklist',
@@ -3667,7 +3969,8 @@ function safeColor(value, fallback) {
 
 function refreshCurrentView() {
   if (state.currentView === 'table') renderTable();
-  else renderKanban();
+  else if (state.currentView === 'kanban') renderKanban();
+  else renderMapView();
 }
 
 // ---- EVENT SETUP ----
@@ -3742,6 +4045,11 @@ function setupEventListeners() {
   // Tab switching
   document.querySelectorAll('.tab[data-view]').forEach(tab => {
     tab.addEventListener('click', () => switchView(tab.dataset.view));
+  });
+  document.getElementById('map-location-filter').addEventListener('change', renderMapView);
+  document.getElementById('map-location-list').addEventListener('click', (event) => {
+    const row = event.target.closest('[data-task-id]');
+    if (row) openTaskDetailModal(Number(row.dataset.taskId));
   });
 
   // Top buttons

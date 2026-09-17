@@ -72,6 +72,14 @@ const migrations = [
   {
     name: '017_add_card_attachments',
     path: path.join(__dirname, 'migrations', '017_add_card_attachments.sql')
+  },
+  {
+    name: '018_add_card_locations',
+    path: path.join(__dirname, 'migrations', '018_add_card_locations.sql')
+  },
+  {
+    name: '019_add_map_view_preference',
+    path: path.join(__dirname, 'migrations', '019_add_map_view_preference.sql')
   }
 ];
 

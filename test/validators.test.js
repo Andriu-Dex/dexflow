@@ -6,6 +6,7 @@ const boardSchemas = require('../src/validators/board.schemas');
 const settingsSchemas = require('../src/validators/settings.schemas');
 const invitationSchemas = require('../src/validators/invitation.schemas');
 const memberSchemas = require('../src/validators/member.schemas');
+const locationSchemas = require('../src/validators/location.schemas');
 
 test('idParamSchema converts route ids to positive integers', () => {
   const result = idParamSchema.parse({ params: { id: '42' } });
@@ -107,6 +108,14 @@ test('settings schemas bound opacity, URLs and the number of color rules', () =>
       }))
     }
   }));
+  assert.equal(settingsSchemas.settingsSchema.parse({
+    body: {
+      background_type: 'default',
+      background_opacity: 85,
+      color_rules_enabled: false,
+      last_view: 'map'
+    }
+  }).body.last_view, 'map');
 });
 
 test('invitation schemas normalize email and reject unsupported roles or tokens', () => {
@@ -169,6 +178,24 @@ test('member schemas validate pagination, ids and assignable roles', () => {
   assert.throws(() => memberSchemas.updateMemberRoleSchema.parse({
     params: { boardId: '12', memberId: '9' },
     body: { role: 'owner' }
+  }));
+});
+
+test('location schemas accept text-only addresses and bounded searches', () => {
+  assert.deepEqual(locationSchemas.searchLocationSchema.parse({
+    query: { query: '  Quito centro  ' }
+  }).query, { query: 'Quito centro' });
+  assert.deepEqual(locationSchemas.updateLocationSchema.parse({
+    body: { address_text: '  Frente al parque  ' }
+  }).body, { address_text: 'Frente al parque' });
+  assert.deepEqual(locationSchemas.updateLocationSchema.parse({
+    body: { address_text: null }
+  }).body, { address_text: null });
+  assert.throws(() => locationSchemas.searchLocationSchema.parse({
+    query: { query: 'ab' }
+  }));
+  assert.throws(() => locationSchemas.updateLocationSchema.parse({
+    body: { address_text: '' }
   }));
 });
 

@@ -139,6 +139,19 @@ class ApiClient {
   static async permanentlyDeleteTask(boardId, id) {
     return this.delete(this.boardEndpoint(boardId, `/tasks/${id}/permanent`));
   }
+  static async searchTaskLocations(boardId, taskId, query) {
+    return this.get(this.boardEndpoint(
+      boardId,
+      `/tasks/${Number(taskId)}/location-suggestions?query=${encodeURIComponent(query)}`
+    ));
+  }
+  static async updateTaskLocation(boardId, taskId, location) {
+    return this.request(
+      this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/location`),
+      'PATCH',
+      location
+    );
+  }
   static checklistEndpoint(boardId, taskId, resource = '') {
     return this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/checklists${resource}`);
   }

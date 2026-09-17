@@ -9,6 +9,7 @@ test('card copy and move preserve safe data across authorized boards', {
   const { Pool } = require('pg');
   const checklistsService = require('../src/services/checklists.service');
   const commentsService = require('../src/services/comments.service');
+  const locationsService = require('../src/services/locations.service');
   const tasksService = require('../src/services/tasks.service');
   const applicationPool = require('../src/config/database');
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
@@ -124,6 +125,9 @@ test('card copy and move preserve safe data across authorized boards', {
     member_ids: [sharedUserId, sourceOnlyUserId],
     label_ids: sourceLabelIds
   }, sourceBoardId);
+  await locationsService.updateLocation(owner.id, sourceBoardId, sourceTask.id, {
+    address_text: 'Oficina principal, Quito'
+  });
   const checklist = await checklistsService.createChecklist(
     owner.id,
     sourceBoardId,
@@ -152,6 +156,7 @@ test('card copy and move preserve safe data across authorized boards', {
   }, sourceBoardId);
   assert.equal(copied.task.name, 'Copia para destino');
   assert.equal(copied.task.cover_color, '#0073ea');
+  assert.equal(copied.task.address_text, 'Oficina principal, Quito');
   assert.equal(copied.task.subject_id, destinationSubjectId);
   assert.equal(copied.task.priority_id, destinationPriorityId);
   assert.deepEqual(copied.task.members.map((member) => member.user_id), [sharedUserId]);
@@ -200,6 +205,7 @@ test('card copy and move preserve safe data across authorized boards', {
   assert.notEqual(movedAcrossBoards.task.id, sourceTask.id);
   assert.equal(movedAcrossBoards.source_archived, true);
   assert.equal(movedAcrossBoards.task.cover_color, '#e2445c');
+  assert.equal(movedAcrossBoards.task.address_text, 'Oficina principal, Quito');
   const sourceState = await pool.query(
     'SELECT deleted_at FROM tasks WHERE id = $1 AND board_id = $2',
     [sourceTask.id, sourceBoardId]

@@ -6,6 +6,8 @@ const validate = require('../middlewares/validate.middleware');
 const schemas = require('../validators/task.schemas');
 const { idParamSchema, boardContextSchema } = require('../validators/catalog.schemas');
 const captureBoardContext = require('../middlewares/board-context.middleware');
+const locationsController = require('../controllers/locations.controller');
+const locationSchemas = require('../validators/location.schemas');
 
 const router = Router({ mergeParams: true });
 
@@ -15,6 +17,21 @@ router.use(captureBoardContext);
 
 router.get('/', tasksController.getAllActive);
 router.get('/archived', validate(schemas.archivedTasksSchema), tasksController.getArchivedTasks);
+
+router.get(
+  '/:id/location-suggestions',
+  rateLimit('location-search', 120, 60),
+  validate(idParamSchema),
+  validate(locationSchemas.searchLocationSchema),
+  locationsController.searchLocations
+);
+
+router.patch(
+  '/:id/location',
+  validate(idParamSchema),
+  validate(locationSchemas.updateLocationSchema),
+  locationsController.updateLocation
+);
 
 router.post(
   '/', 

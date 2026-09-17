@@ -59,6 +59,8 @@ Sigue estos pasos para ejecutar DexFlow en tu entorno local:
    SMTP_PASS=reemplaza-esto-por-tu-contraseña-de-aplicación
    SMTP_FROM=DexFlow <tu-cuenta@gmail.com>
    APP_BASE_URL=http://localhost:3000
+   # Opcional: activa el autocompletado de direcciones
+   GEOAPIFY_API_KEY=reemplaza-esto-por-tu-clave-de-geoapify
    ```
 
 4. **Iniciar la aplicación:**
@@ -103,6 +105,9 @@ crearse como nuevas migraciones versionadas.
 
 El procedimiento obligatorio de respaldo, despliegue, verificación y reversión está documentado en
 [`docs/database-deployments.md`](docs/database-deployments.md).
+
+El tratamiento de direcciones, coordenadas y solicitudes a proveedores externos está documentado
+en [`docs/location-privacy.md`](docs/location-privacy.md).
 
 ## Arquitectura
 

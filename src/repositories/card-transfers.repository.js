@@ -155,11 +155,12 @@ async function copyCard({
     `INSERT INTO tasks (
        user_id, board_id, name, notes, due_date, assignee, column_id, subject_id,
        priority_id, position_order, description, start_at, due_at, timezone,
-       reminder_minutes_before, completed_at, cover_color
+       reminder_minutes_before, completed_at, cover_color, address_text, location_name,
+       place_id, latitude, longitude, location_updated_at
      )
      VALUES (
        $1, $2, $3, $4, $5, $6, $7, $8,
-       $9, $10, $11, $12, $13, $14, $15, $16, $17
+       $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
      )
      RETURNING id`,
     [
@@ -179,7 +180,13 @@ async function copyCard({
       source.timezone,
       source.reminder_minutes_before,
       source.completed_at,
-      source.cover_color
+      source.cover_color,
+      source.address_text,
+      source.location_name,
+      source.place_id,
+      source.latitude,
+      source.longitude,
+      source.location_updated_at
     ]
   );
   const copiedTaskId = inserted.rows[0].id;

@@ -156,9 +156,14 @@ test('workspace owners can create boards while regular members cannot', {
   );
   const sourceTask = await pool.query(
     `INSERT INTO tasks (
-       user_id, board_id, name, notes, column_id, subject_id, priority_id, position_order
+       user_id, board_id, name, notes, column_id, subject_id, priority_id, position_order,
+       address_text, location_name, place_id, latitude, longitude, location_updated_at
      )
-     VALUES ($1, $2, 'Tarjeta para duplicar', 'Contenido copiado', $3, $4, $5, 0)
+     VALUES (
+       $1, $2, 'Tarjeta para duplicar', 'Contenido copiado', $3, $4, $5, 0,
+       'Plaza Grande, Quito', 'Plaza Grande', 'place-duplicate', -0.220164, -78.512327,
+       CURRENT_TIMESTAMP
+     )
      RETURNING id`,
     [
       owner.user_id,
@@ -204,6 +209,12 @@ test('workspace owners can create boards while regular members cannot', {
        (SELECT COUNT(*)::int FROM priorities WHERE board_id = $1) AS priority_count,
        (SELECT COUNT(*)::int FROM labels WHERE board_id = $1) AS label_count,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND deleted_at IS NULL) AS task_count,
+       (SELECT COUNT(*)::int
+        FROM tasks
+        WHERE board_id = $1
+          AND address_text = 'Plaza Grande, Quito'
+          AND latitude = -0.220164
+          AND longitude = -78.512327) AS located_task_count,
        (SELECT COUNT(*)::int FROM checklists WHERE board_id = $1) AS checklist_count,
        (SELECT COUNT(*)::int FROM checklist_items WHERE board_id = $1) AS checklist_item_count,
        (SELECT COUNT(*)::int
@@ -230,6 +241,7 @@ test('workspace owners can create boards while regular members cannot', {
     priority_count: 4,
     label_count: 1,
     task_count: 1,
+    located_task_count: 1,
     checklist_count: 1,
     checklist_item_count: 1,
     preserved_checklist_item_count: 1,
@@ -339,10 +351,10 @@ test('board-scoped resources allow viewer reads and reject viewer mutations', {
     background_opacity: 85,
     custom_image_url: null,
     color_rules_enabled: false,
-    last_view: 'kanban'
+    last_view: 'map'
   });
   const ownerSettings = await settingsService.getSettings(ownerId, boardId);
-  assert.equal(ownerSettings.preferences.last_view, 'kanban');
+  assert.equal(ownerSettings.preferences.last_view, 'map');
   const visibleSettings = await settingsService.getSettings(viewerId, boardId);
   assert.deepEqual(visibleSettings.color_rules, []);
   await assert.rejects(

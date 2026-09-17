@@ -7,6 +7,7 @@
   <title>DexFlow — Gestión de Proyectos</title>
   <meta name="description" content="Plataforma de gestión de trabajos y proyectos. Tabla principal y tablero Kanban.">
   <link rel="icon" type="image/png" href="img/Logo.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
@@ -80,7 +81,9 @@
         <i class="fas fa-columns"></i> Kanban
       </button>
       <button class="tab-more" disabled title="Disponible próximamente" aria-label="Opciones de Kanban, disponible próximamente">···</button>
-      <button class="tab-add" disabled title="Agregar vista, disponible próximamente" aria-label="Agregar vista, disponible próximamente">+</button>
+      <button class="tab" data-view="map" id="tab-map">
+        <i class="fas fa-map-location-dot"></i> Mapa
+      </button>
     </nav>
 
     <!-- ===== TOOLBAR ===== -->
@@ -226,6 +229,27 @@
             </select>
           </div>
         </aside>
+      </div>
+
+      <!-- MAP VIEW -->
+      <div id="map-view" class="view-container hidden">
+        <div class="map-view-header">
+          <div>
+            <h2>Ubicaciones del tablero</h2>
+            <p id="map-view-summary">Cargando ubicaciones…</p>
+          </div>
+          <label for="map-location-filter">
+            Mostrar
+            <select id="map-location-filter" class="form-select">
+              <option value="all">Todas las direcciones</option>
+              <option value="coordinates">Solo con coordenadas</option>
+            </select>
+          </label>
+        </div>
+        <div class="map-view-layout">
+          <div id="board-map" aria-label="Mapa de ubicaciones de las tarjetas"></div>
+          <aside id="map-location-list" class="map-location-list" aria-live="polite"></aside>
+        </div>
       </div>
 
     </main>
@@ -862,6 +886,7 @@
 
 
   <script src="api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="app.js"></script>
 </body>
 

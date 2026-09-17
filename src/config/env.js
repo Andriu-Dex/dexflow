@@ -19,6 +19,9 @@ const config = {
     apiKey: process.env.CLOUDINARY_API_KEY,
     apiSecret: process.env.CLOUDINARY_API_SECRET,
   },
+  geoapify: {
+    apiKey: process.env.GEOAPIFY_API_KEY?.trim(),
+  },
   redis: {
     url: process.env.UPSTASH_REDIS_REST_URL,
     token: process.env.UPSTASH_REDIS_REST_TOKEN,

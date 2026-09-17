@@ -15,6 +15,7 @@ const tasksService = require('../src/services/tasks.service');
 const checklistsService = require('../src/services/checklists.service');
 const commentsService = require('../src/services/comments.service');
 const attachmentsService = require('../src/services/attachments.service');
+const locationsService = require('../src/services/locations.service');
 const settingsService = require('../src/services/settings.service');
 const invitationsService = require('../src/services/invitations.service');
 const membersService = require('../src/services/members.service');
@@ -30,6 +31,8 @@ const originalCopyTask = tasksService.copyTask;
 const originalListChecklists = checklistsService.listChecklists;
 const originalListTimeline = commentsService.listTimeline;
 const originalListAttachments = attachmentsService.listAttachments;
+const originalSearchLocations = locationsService.searchLocations;
+const originalUpdateLocation = locationsService.updateLocation;
 const originalGetSettings = settingsService.getSettings;
 const originalCreateInvitation = invitationsService.createInvitation;
 const originalAcceptInvitation = invitationsService.acceptInvitation;
@@ -68,6 +71,8 @@ test.after(async () => {
   checklistsService.listChecklists = originalListChecklists;
   commentsService.listTimeline = originalListTimeline;
   attachmentsService.listAttachments = originalListAttachments;
+  locationsService.searchLocations = originalSearchLocations;
+  locationsService.updateLocation = originalUpdateLocation;
   settingsService.getSettings = originalGetSettings;
   invitationsService.createInvitation = originalCreateInvitation;
   invitationsService.acceptInvitation = originalAcceptInvitation;
@@ -381,6 +386,50 @@ test('nested attachment routes pass the full authorized card context', async () 
     assert.equal(response.status, 200);
     assert.deepEqual(serviceInput, { userId: 7, boardId: 12, taskId: 9 });
     assert.equal(body.data[0].display_name, 'Informe.pdf');
+  });
+});
+
+test('location routes validate input and pass authenticated card context', async () => {
+  const calls = [];
+  userRepository.isTokenRevoked = async () => false;
+  locationsService.searchLocations = async (userId, boardId, taskId, query) => {
+    calls.push({ operation: 'search', userId, boardId, taskId, query });
+    return { items: [], provider_available: false };
+  };
+  locationsService.updateLocation = async (userId, boardId, taskId, input) => {
+    calls.push({ operation: 'update', userId, boardId, taskId, input });
+    return { id: taskId, address_text: input.address_text, latitude: null, longitude: null };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const searchResponse = await fetch(
+      `${baseUrl}/api/boards/12/tasks/9/location-suggestions?query=Quito%20centro`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    const updateResponse = await fetch(`${baseUrl}/api/boards/12/tasks/9/location`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ address_text: '  Frente al parque  ' })
+    });
+    const updateBody = await updateResponse.json();
+
+    assert.equal(searchResponse.status, 200);
+    assert.equal(updateResponse.status, 200);
+    assert.deepEqual(calls, [
+      { operation: 'search', userId: 7, boardId: 12, taskId: 9, query: 'Quito centro' },
+      {
+        operation: 'update',
+        userId: 7,
+        boardId: 12,
+        taskId: 9,
+        input: { address_text: 'Frente al parque' }
+      }
+    ]);
+    assert.equal(updateBody.data.address_text, 'Frente al parque');
   });
 });
 

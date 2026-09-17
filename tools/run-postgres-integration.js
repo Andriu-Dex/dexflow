@@ -110,6 +110,7 @@ async function main() {
       '--test',
       'test/attachments.postgres.test.js',
       'test/invitations.postgres.test.js',
+      'test/locations.postgres.test.js',
       'test/card-members.postgres.test.js',
       'test/card-transfers.postgres.test.js',
       'test/checklists.postgres.test.js',
