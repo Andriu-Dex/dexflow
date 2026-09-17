@@ -253,3 +253,30 @@ test('checklist schemas validate nested ids, assignments and dates', () => {
     body: { title: 'Fecha inválida', due_at: 'mañana' }
   }));
 });
+
+test('comment schemas bound content, mentions and timeline pagination', () => {
+  const schemas = require('../src/validators/comment.schemas');
+  const comment = schemas.commentBodySchema.parse({
+    body: {
+      content: '  Hola @Ana  ',
+      mentioned_user_ids: [7, 9]
+    }
+  });
+  assert.deepEqual(comment.body, {
+    content: 'Hola @Ana',
+    mentioned_user_ids: [7, 9]
+  });
+  assert.throws(() => schemas.commentBodySchema.parse({
+    body: { content: 'Duplicado', mentioned_user_ids: [7, 7] }
+  }));
+  assert.throws(() => schemas.commentBodySchema.parse({
+    body: { content: '   ', mentioned_user_ids: [] }
+  }));
+  assert.deepEqual(schemas.timelineSchema.parse({
+    params: { boardId: '2', taskId: '3' },
+    query: {}
+  }), {
+    params: { boardId: 2, taskId: 3 },
+    query: { limit: 25, offset: 0 }
+  });
+});

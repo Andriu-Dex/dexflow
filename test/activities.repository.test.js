@@ -13,7 +13,7 @@ test('activity persistence stores structured metadata without invitation secrets
     async query(sql, values) {
       statement = sql;
       parameters = values;
-      return { rows: [{ id: 1, action: values[4], metadata: JSON.parse(values[5]) }] };
+      return { rows: [{ id: 1, task_id: values[4], action: values[5], metadata: JSON.parse(values[6]) }] };
     }
   };
 
@@ -32,6 +32,7 @@ test('activity persistence stores structured metadata without invitation secrets
     7,
     9,
     31,
+    null,
     'member.role_changed',
     '{"previous_role":"viewer","new_role":"member"}'
   ]);

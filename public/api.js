@@ -181,6 +181,25 @@ class ApiClient {
       columnId ? { column_id: columnId } : {}
     );
   }
+  static async getCardTimeline(boardId, taskId, limit = 25, offset = 0) {
+    return this.get(this.boardEndpoint(
+      boardId,
+      `/tasks/${Number(taskId)}/timeline?limit=${limit}&offset=${offset}`
+    ));
+  }
+  static async createComment(boardId, taskId, comment) {
+    return this.post(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/comments`), comment);
+  }
+  static async updateComment(boardId, taskId, commentId, comment) {
+    return this.request(
+      this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/comments/${commentId}`),
+      'PATCH',
+      comment
+    );
+  }
+  static async deleteComment(boardId, taskId, commentId) {
+    return this.delete(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/comments/${commentId}`));
+  }
 
   static async getColumns(boardId) { return this.get(this.boardEndpoint(boardId, '/columns')); }
   static async createColumn(boardId, data) { return this.post(this.boardEndpoint(boardId, '/columns'), data); }

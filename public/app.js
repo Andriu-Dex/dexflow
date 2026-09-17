@@ -787,6 +787,7 @@ async function loadState() {
       members: Array.isArray(t.members) ? t.members : [],
       checklistTotal: Number(t.checklist_total) || 0,
       checklistCompleted: Number(t.checklist_completed) || 0,
+      commentCount: Number(t.comment_count) || 0,
       legacyAssignee: t.assignee || '',
       designado: Array.isArray(t.members) && t.members.length
         ? t.members.map((member) => member.name).join(', ')
@@ -998,6 +999,11 @@ function renderChecklistProgressBadge(task) {
   return `<span class="checklist-progress-badge ${isComplete ? 'is-complete' : ''}" title="Progreso de checklist"><i class="fas fa-check-square"></i> ${task.checklistCompleted}/${task.checklistTotal}</span>`;
 }
 
+function renderCommentCountBadge(task) {
+  if (!task.commentCount) return '';
+  return `<button type="button" class="comment-count-badge" data-id="${task.id}" aria-label="Abrir ${task.commentCount} comentarios"><i class="far fa-comment"></i> ${task.commentCount}</button>`;
+}
+
 function renderTaskLabelPicker(containerId, selectedLabelIds = []) {
   const container = document.getElementById(containerId);
   const selected = new Set(selectedLabelIds.map(Number));
@@ -1103,6 +1109,7 @@ function renderTable() {
             <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
             ${renderTaskLabels(task, 3)}
             ${renderChecklistProgressBadge(task)}
+            ${renderCommentCountBadge(task)}
           </span>
         </td>
         <td class="cell-colored" data-field="materia" data-id="${task.id}">
@@ -1167,7 +1174,8 @@ function renderKanban() {
           <div class="card-footer">
             ${renderTaskMemberAvatars(task, 3)}
             <span class="card-actions">
-              <i class="far fa-file-alt comment-btn ${hasDescription ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasDescription ? 'Ver o editar descripción' : 'Agregar descripción'}"></i>
+              ${renderCommentCountBadge(task)}
+              <i class="far fa-file-alt notes-btn ${hasDescription ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasDescription ? 'Ver o editar descripción' : 'Agregar descripción'}"></i>
               <i class="fas fa-paperclip"></i>
             </span>
           </div>
@@ -1637,6 +1645,7 @@ async function createLabelFromModal() {
 
 // ---- TASK DETAIL MODAL ----
 let currentDetailTaskId = null;
+let currentTimeline = { taskId: null, items: [], pagination: null };
 
 function openTaskDetailModal(taskId) {
   const task = state.tasks.find(t => t.id === taskId);
@@ -1708,15 +1717,36 @@ function openTaskDetailModal(taskId) {
           <input id="detail-checklist-title-input" class="form-input" maxlength="255" placeholder="Nuevo checklist…" required>
           <button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-plus"></i> Agregar</button>
         </form>` : ''}
+    </section>
+    <section class="detail-timeline-section" aria-labelledby="detail-timeline-title">
+      <div class="detail-timeline-header">
+        <h3 id="detail-timeline-title"><i class="far fa-comments"></i> Comentarios y actividad</h3>
+      </div>
+      ${canWriteCurrentBoard() ? `
+        <form id="detail-comment-form" class="comment-form">
+          <label class="sr-only" for="detail-comment-content">Escribe un comentario</label>
+          <textarea id="detail-comment-content" class="form-textarea" maxlength="10000" rows="3" placeholder="Escribe un comentario…" required></textarea>
+          ${renderMentionPicker([])}
+          <div class="comment-form-actions">
+            <span class="form-help">Puedes mencionar miembros con los botones @.</span>
+            <button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-paper-plane"></i> Comentar</button>
+          </div>
+        </form>` : ''}
+      <div id="detail-timeline-list" class="detail-timeline-list" aria-live="polite">
+        <p class="detail-notes-empty">Cargando actividad…</p>
+      </div>
+      <button id="detail-timeline-more" class="btn btn-ghost btn-sm hidden" type="button">Cargar anteriores</button>
     </section>`;
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
   loadDetailChecklists(taskId);
+  loadCardTimeline(taskId);
 }
 
 function closeTaskDetailModal() {
   document.getElementById('modal-task-detail').classList.add('hidden');
   currentDetailTaskId = null;
+  currentTimeline = { taskId: null, items: [], pagination: null };
 }
 
 function updateTaskChecklistProgress(taskId, checklists) {
@@ -1963,6 +1993,276 @@ function bindChecklistControls(taskId, checklists) {
       );
     }
   };
+}
+
+function renderMentionPicker(selectedUserIds) {
+  if (state.members.length === 0) return '';
+  const selected = new Set(selectedUserIds.map(Number));
+  return `<div class="comment-mention-picker" role="group" aria-label="Mencionar miembros">
+    ${state.members.map((member) => `
+      <button type="button" class="comment-mention-option ${selected.has(member.user_id) ? 'is-selected' : ''}"
+        data-user-id="${member.user_id}" data-user-name="${escapeAttribute(member.name)}"
+        aria-pressed="${selected.has(member.user_id)}" title="Mencionar a ${escapeAttribute(member.name)}">
+        @${escapeHtml(member.name)}
+      </button>`).join('')}
+  </div>`;
+}
+
+function renderTimelineAvatar(entry) {
+  const avatarUrl = getSafeAvatarUrl(entry.actor_avatar_url);
+  const actorName = entry.actor_name || 'Usuario eliminado';
+  return avatarUrl
+    ? `<img class="timeline-avatar" src="${escapeAttribute(avatarUrl)}" alt="" referrerpolicy="no-referrer">`
+    : `<span class="timeline-avatar">${escapeHtml(getMemberInitials(actorName))}</span>`;
+}
+
+function formatTimelineDate(value) {
+  return new Intl.DateTimeFormat('es', {
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  }).format(new Date(value));
+}
+
+function escapeRegularExpression(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderCommentContent(entry) {
+  let content = escapeHtml(entry.content);
+  for (const mention of entry.mentions || []) {
+    const visibleMention = `@${escapeHtml(mention.name)}`;
+    content = content.replace(
+      new RegExp(escapeRegularExpression(visibleMention), 'g'),
+      `<span class="comment-mention">${visibleMention}</span>`
+    );
+  }
+  return content;
+}
+
+function activityMessage(action) {
+  const messages = {
+    'card.created': 'creó la tarjeta',
+    'card.updated': 'actualizó la tarjeta',
+    'card.completed': 'marcó la tarjeta como completada',
+    'card.reopened': 'reabrió la tarjeta',
+    'card.members_changed': 'actualizó los responsables',
+    'card.labels_changed': 'actualizó las etiquetas',
+    'card.archived': 'archivó la tarjeta',
+    'card.restored': 'restauró la tarjeta',
+    'checklist.created': 'agregó un checklist',
+    'checklist.updated': 'actualizó un checklist',
+    'checklist.deleted': 'eliminó un checklist',
+    'checklist.reordered': 'reordenó los checklists',
+    'checklist.item_created': 'agregó un elemento de checklist',
+    'checklist.item_updated': 'actualizó un elemento de checklist',
+    'checklist.item_completed': 'completó un elemento de checklist',
+    'checklist.item_reopened': 'reabrió un elemento de checklist',
+    'checklist.item_deleted': 'eliminó un elemento de checklist',
+    'checklist.item_reordered': 'reordenó un elemento de checklist',
+    'checklist.item_converted': 'convirtió un elemento en tarjeta',
+    'comment.deleted': 'eliminó un comentario'
+  };
+  return messages[action] || 'realizó una actualización';
+}
+
+function renderTimelineEntry(entry) {
+  const actorName = entry.actor_name || 'Usuario eliminado';
+  if (entry.entry_type === 'activity') {
+    return `<article class="timeline-entry timeline-activity">
+      ${renderTimelineAvatar(entry)}
+      <div class="timeline-entry-body">
+        <p><strong>${escapeHtml(actorName)}</strong> ${escapeHtml(activityMessage(entry.action))}</p>
+        <time datetime="${escapeAttribute(entry.created_at)}">${escapeHtml(formatTimelineDate(entry.created_at))}</time>
+      </div>
+    </article>`;
+  }
+
+  const currentUserId = state.members.find((member) => member.is_current_user)?.user_id;
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  const canEdit = currentUserId === entry.actor_id && canWriteCurrentBoard();
+  const canDelete = canWriteCurrentBoard()
+    && (canEdit || ['owner', 'admin'].includes(board?.role));
+  const wasEdited = new Date(entry.updated_at).getTime() > new Date(entry.created_at).getTime() + 1000;
+  const mentionedIds = (entry.mentions || []).map((mention) => mention.user_id);
+  return `<article class="timeline-entry timeline-comment" data-comment-id="${entry.entry_id}">
+    ${renderTimelineAvatar(entry)}
+    <div class="timeline-entry-body">
+      <div class="timeline-comment-header">
+        <span><strong>${escapeHtml(actorName)}</strong>${wasEdited ? ' <small>(editado)</small>' : ''}</span>
+        <time datetime="${escapeAttribute(entry.created_at)}">${escapeHtml(formatTimelineDate(entry.created_at))}</time>
+      </div>
+      <div class="timeline-comment-view">
+        <p class="timeline-comment-content">${renderCommentContent(entry)}</p>
+        ${(canEdit || canDelete) ? `<div class="timeline-comment-actions">
+          ${canEdit ? '<button type="button" data-comment-action="edit">Editar</button>' : ''}
+          ${canDelete ? '<button type="button" data-comment-action="delete">Eliminar</button>' : ''}
+        </div>` : ''}
+      </div>
+      ${canEdit ? `<form class="comment-edit-form hidden">
+        <label class="sr-only" for="comment-edit-${entry.entry_id}">Editar comentario</label>
+        <textarea id="comment-edit-${entry.entry_id}" class="form-textarea" maxlength="10000" rows="3" required>${escapeHtml(entry.content)}</textarea>
+        ${renderMentionPicker(mentionedIds)}
+        <div class="comment-form-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-comment-action="cancel">Cancelar</button>
+          <button class="btn btn-accent btn-sm" type="submit">Guardar</button>
+        </div>
+      </form>` : ''}
+    </div>
+  </article>`;
+}
+
+function updateTaskCommentCount(taskId, delta) {
+  const task = state.tasks.find((candidate) => candidate.id === taskId);
+  if (!task) return;
+  task.commentCount = Math.max(0, task.commentCount + delta);
+  refreshCurrentView();
+}
+
+function renderCardTimeline(taskId) {
+  const container = document.getElementById('detail-timeline-list');
+  const moreButton = document.getElementById('detail-timeline-more');
+  if (!container || currentDetailTaskId !== taskId) return;
+  container.innerHTML = currentTimeline.items.length
+    ? currentTimeline.items.map(renderTimelineEntry).join('')
+    : '<p class="detail-notes-empty">Todavía no hay comentarios ni actividad.</p>';
+  moreButton.classList.toggle('hidden', !currentTimeline.pagination?.has_more);
+  bindTimelineControls(taskId);
+}
+
+async function loadCardTimeline(taskId, { append = false } = {}) {
+  const offset = append ? currentTimeline.items.length : 0;
+  const container = document.getElementById('detail-timeline-list');
+  try {
+    const result = await window.api.getCardTimeline(state.currentBoardId, taskId, 25, offset);
+    if (currentDetailTaskId !== taskId) return;
+    currentTimeline = {
+      taskId,
+      items: append ? [...currentTimeline.items, ...result.items] : result.items,
+      pagination: result.pagination
+    };
+    renderCardTimeline(taskId);
+  } catch (error) {
+    console.error(error);
+    if (container && currentDetailTaskId === taskId) {
+      container.innerHTML = '<p class="checklist-error">No se pudo cargar la actividad.</p>';
+    }
+    bindTimelineControls(taskId);
+  }
+}
+
+function selectedMentionIds(form) {
+  return [...form.querySelectorAll('.comment-mention-option.is-selected')]
+    .map((button) => Number(button.dataset.userId));
+}
+
+function toggleMention(button, form) {
+  const isSelected = button.classList.toggle('is-selected');
+  button.setAttribute('aria-pressed', String(isSelected));
+  if (!isSelected) return;
+  const textarea = form.querySelector('textarea');
+  const marker = `@${button.dataset.userName}`;
+  if (!textarea.value.includes(marker)) {
+    textarea.value = `${textarea.value.trimEnd()}${textarea.value.trim() ? ' ' : ''}${marker} `;
+  }
+  textarea.focus();
+}
+
+async function runCommentMutation(taskId, operation, successMessage, countDelta = 0) {
+  try {
+    await operation();
+    if (countDelta) updateTaskCommentCount(taskId, countDelta);
+    await loadCardTimeline(taskId);
+    showToast(successMessage, 'success');
+    return true;
+  } catch (error) {
+    console.error(error);
+    showToast(error.message || 'No se pudo actualizar el comentario', 'error');
+    return false;
+  }
+}
+
+function bindTimelineControls(taskId) {
+  const section = document.querySelector('.detail-timeline-section');
+  const createForm = document.getElementById('detail-comment-form');
+  const timeline = document.getElementById('detail-timeline-list');
+  const moreButton = document.getElementById('detail-timeline-more');
+  if (!section || !timeline || !moreButton) return;
+
+  section.onclick = async (event) => {
+    const mentionButton = event.target.closest('.comment-mention-option');
+    if (mentionButton) {
+      toggleMention(mentionButton, mentionButton.closest('form'));
+      return;
+    }
+    const actionButton = event.target.closest('[data-comment-action]');
+    if (!actionButton) return;
+    const comment = actionButton.closest('.timeline-comment');
+    const action = actionButton.dataset.commentAction;
+    if (action === 'edit') {
+      comment.querySelector('.timeline-comment-view').classList.add('hidden');
+      comment.querySelector('.comment-edit-form').classList.remove('hidden');
+      comment.querySelector('textarea').focus();
+      return;
+    }
+    if (action === 'cancel') {
+      comment.querySelector('.timeline-comment-view').classList.remove('hidden');
+      comment.querySelector('.comment-edit-form').classList.add('hidden');
+      return;
+    }
+    if (action === 'delete') {
+      if (!await showConfirmModal('¿Eliminar este comentario?')) return;
+      const commentId = Number(comment.dataset.commentId);
+      await runCommentMutation(
+        taskId,
+        () => window.api.deleteComment(state.currentBoardId, taskId, commentId),
+        'Comentario eliminado',
+        -1
+      );
+    }
+  };
+
+  if (createForm) {
+    createForm.onsubmit = async (event) => {
+      event.preventDefault();
+      const content = createForm.querySelector('textarea').value.trim();
+      if (!content) return;
+      const created = await runCommentMutation(
+        taskId,
+        () => window.api.createComment(state.currentBoardId, taskId, {
+          content,
+          mentioned_user_ids: selectedMentionIds(createForm)
+        }),
+        'Comentario publicado',
+        1
+      );
+      if (created) {
+        createForm.reset();
+        createForm.querySelectorAll('.comment-mention-option').forEach((button) => {
+          button.classList.remove('is-selected');
+          button.setAttribute('aria-pressed', 'false');
+        });
+      }
+    };
+  }
+
+  timeline.onsubmit = async (event) => {
+    const form = event.target.closest('.comment-edit-form');
+    if (!form) return;
+    event.preventDefault();
+    const commentId = Number(form.closest('.timeline-comment').dataset.commentId);
+    const content = form.querySelector('textarea').value.trim();
+    if (!content) return;
+    await runCommentMutation(
+      taskId,
+      () => window.api.updateComment(state.currentBoardId, taskId, commentId, {
+        content,
+        mentioned_user_ids: selectedMentionIds(form)
+      }),
+      'Comentario actualizado'
+    );
+  };
+
+  moreButton.onclick = () => loadCardTimeline(taskId, { append: true });
 }
 
 // ---- EDIT TASK MODAL ----
@@ -3136,6 +3436,11 @@ function setupEventListeners() {
 
   // Table cell clicks for editing
   document.getElementById('table-body').addEventListener('click', (e) => {
+    const commentsButton = e.target.closest('.comment-count-badge');
+    if (commentsButton) {
+      openTaskDetailModal(Number(commentsButton.dataset.id));
+      return;
+    }
     const td = e.target.closest('td.cell-colored');
     if (td) {
       if (!canWriteCurrentBoard()) {
@@ -3152,15 +3457,22 @@ function setupEventListeners() {
   // Kanban board click delegation
   document.getElementById('kanban-board').addEventListener('click', (e) => {
     // Comment/notes icon click
-    const commentBtn = e.target.closest('.comment-btn');
-    if (commentBtn) {
+    const notesButton = e.target.closest('.notes-btn');
+    if (notesButton) {
       e.stopPropagation();
       if (!canWriteCurrentBoard()) {
         showToast('Este tablero está disponible en modo de solo lectura', 'info');
         return;
       }
-      const taskId = parseInt(commentBtn.dataset.id);
+      const taskId = parseInt(notesButton.dataset.id);
       openNotesModal(taskId);
+      return;
+    }
+
+    const commentsButton = e.target.closest('.comment-count-badge');
+    if (commentsButton) {
+      e.stopPropagation();
+      openTaskDetailModal(Number(commentsButton.dataset.id));
       return;
     }
 

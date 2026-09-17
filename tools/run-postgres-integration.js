@@ -111,6 +111,7 @@ async function main() {
       'test/invitations.postgres.test.js',
       'test/card-members.postgres.test.js',
       'test/checklists.postgres.test.js',
+      'test/comments.postgres.test.js',
       'test/ordering.postgres.test.js',
       'test/workspace-migration.postgres.test.js'
     ], testEnvironment);

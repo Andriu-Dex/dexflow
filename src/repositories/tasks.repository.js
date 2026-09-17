@@ -69,13 +69,27 @@ const checklistProgressJoin = `
   ) checklist_progress ON TRUE
 `;
 
+const commentCountSelection = `
+  COALESCE(comment_summary.total, 0)::int AS comment_count
+`;
+
+const commentCountJoin = `
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*) AS total
+    FROM comments comment
+    WHERE comment.task_id = t.id
+      AND comment.board_id = t.board_id
+      AND comment.deleted_at IS NULL
+  ) comment_summary ON TRUE
+`;
+
 async function findAllActive(userId, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   // Return all tasks that are not soft-deleted
   const result = await database.query(`
     SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color,
       p.name as priority_name, p.color as priority_color, p.icon as priority_icon,
-      ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}
+      ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}, ${commentCountSelection}
     FROM tasks t
     LEFT JOIN columns c ON t.column_id = c.id
     LEFT JOIN subjects s ON t.subject_id = s.id
@@ -83,6 +97,7 @@ async function findAllActive(userId, boardId, database = pool) {
     ${memberJoin}
     ${labelJoin}
     ${checklistProgressJoin}
+    ${commentCountJoin}
     WHERE t.${scope.column} = $1 AND t.deleted_at IS NULL
     ORDER BY c.position_order ASC, c.id ASC, t.position_order ASC, t.created_at ASC, t.id ASC
   `, [scope.value]);
@@ -115,11 +130,12 @@ async function findArchived(userId, boardId, limit, offset, database = pool) {
 async function findById(userId, id, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   const result = await database.query(
-    `SELECT t.*, ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}
+    `SELECT t.*, ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}, ${commentCountSelection}
      FROM tasks t
      ${memberJoin}
      ${labelJoin}
      ${checklistProgressJoin}
+     ${commentCountJoin}
      WHERE t.id = $1 AND t.${scope.column} = $2 AND t.deleted_at IS NULL`,
     [id, scope.value]
   );

@@ -60,6 +60,10 @@ const migrations = [
   {
     name: '014_enforce_checklist_assignees',
     path: path.join(__dirname, 'migrations', '014_enforce_checklist_assignees.sql')
+  },
+  {
+    name: '015_add_card_comments',
+    path: path.join(__dirname, 'migrations', '015_add_card_comments.sql')
   }
 ];
 
