@@ -67,7 +67,8 @@ function getChangedCardFields(existing, data) {
     ['due_at', data.due_at, existing.due_at, normalizeDateTime],
     ['timezone', data.timezone, existing.timezone],
     ['reminder_minutes_before', data.reminder_minutes_before, existing.reminder_minutes_before],
-    ['is_completed', data.is_completed, Boolean(existing.completed_at)]
+    ['is_completed', data.is_completed, Boolean(existing.completed_at)],
+    ['cover_color', data.cover_color, existing.cover_color]
   ];
 
   return comparisons

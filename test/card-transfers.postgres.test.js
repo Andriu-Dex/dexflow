@@ -117,6 +117,7 @@ test('card copy and move preserve safe data across authorized boards', {
   const sourceTask = await tasksService.createTask(owner.id, {
     name: 'Preparar diseño',
     description: 'Información operativa segura',
+    cover_color: '#0073ea',
     column_id: sourceColumnId,
     subject_id: sourceSubjectId,
     priority_id: sourcePriorityId,
@@ -150,6 +151,7 @@ test('card copy and move preserve safe data across authorized boards', {
     name: 'Copia para destino'
   }, sourceBoardId);
   assert.equal(copied.task.name, 'Copia para destino');
+  assert.equal(copied.task.cover_color, '#0073ea');
   assert.equal(copied.task.subject_id, destinationSubjectId);
   assert.equal(copied.task.priority_id, destinationPriorityId);
   assert.deepEqual(copied.task.members.map((member) => member.user_id), [sharedUserId]);
@@ -181,12 +183,23 @@ test('card copy and move preserve safe data across authorized boards', {
   );
   assert.equal(existingComment.rows[0].content, 'Conversación que no debe cruzar tableros.');
 
+  const updatedCover = await tasksService.updateTask(owner.id, sourceTask.id, {
+    name: 'Preparar diseño',
+    description: 'Información operativa segura',
+    cover_color: '#e2445c',
+    column_id: sourceSecondColumnId,
+    subject_id: sourceSubjectId,
+    priority_id: sourcePriorityId
+  }, sourceBoardId);
+  assert.equal(updatedCover.cover_color, '#e2445c');
+
   const movedAcrossBoards = await tasksService.moveTask(owner.id, sourceTask.id, {
     destination_board_id: destinationBoardId,
     destination_column_id: destinationSecondColumnId
   }, sourceBoardId);
   assert.notEqual(movedAcrossBoards.task.id, sourceTask.id);
   assert.equal(movedAcrossBoards.source_archived, true);
+  assert.equal(movedAcrossBoards.task.cover_color, '#e2445c');
   const sourceState = await pool.query(
     'SELECT deleted_at FROM tasks WHERE id = $1 AND board_id = $2',
     [sourceTask.id, sourceBoardId]
@@ -202,6 +215,10 @@ test('card copy and move preserve safe data across authorized boards', {
     [movedAcrossBoards.task.id, destinationBoardId]
   );
   assert.equal(destinationDiscussion.rows[0].total, 0);
+  await assert.rejects(
+    pool.query('UPDATE tasks SET cover_color = $1 WHERE id = $2', ['red', copied.task.id]),
+    (error) => error.code === '23514'
+  );
 
   await assert.rejects(
     tasksService.copyTask(outsiderId, sourceTask.id, {

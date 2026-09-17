@@ -793,6 +793,7 @@ async function loadState() {
       reminderMinutesBefore: t.reminder_minutes_before,
       isCompleted: Boolean(t.completed_at),
       completedAt: t.completed_at || null,
+      coverColor: safeColor(t.cover_color, null),
       labels: Array.isArray(t.labels) ? t.labels : [],
       members: Array.isArray(t.members) ? t.members : [],
       checklistTotal: Number(t.checklist_total) || 0,
@@ -1115,6 +1116,7 @@ function renderTable() {
         <td class="cell-checkbox"><input type="checkbox" data-id="${task.id}"></td>
         <td class="cell-name">
           <i class="fas ${task.isCompleted ? 'fa-check-circle task-completed-icon' : 'fa-file-alt'} task-icon"></i>
+          ${task.coverColor ? `<span class="table-cover-color" style="background:${task.coverColor};" title="Portada de color"></span>` : ''}
           <span class="task-name-content">
             <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
             ${renderTaskLabels(task, 3)}
@@ -1172,6 +1174,7 @@ function renderKanban() {
 
       return `
         <div class="kanban-card ${doneClass}" draggable="${canWrite}" data-id="${task.id}" style="${cardStyle}">
+          ${task.coverColor ? `<div class="kanban-card-cover" style="background:${task.coverColor};" aria-label="Portada de color"></div>` : ''}
           <div class="card-title">${escapeHtml(task.name)}</div>
           ${renderTaskLabels(task, 3)}
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
@@ -1664,6 +1667,7 @@ function openNewTaskModal(presetEstado) {
   document.getElementById('task-estado').value = presetEstado || '';
   document.getElementById('task-priority').value = '';
   document.getElementById('task-description').value = '';
+  document.getElementById('task-cover-color').value = '';
   document.getElementById('task-start-at').value = '';
   document.getElementById('task-due-at').value = '';
   document.getElementById('task-reminder').value = '';
@@ -1695,6 +1699,7 @@ async function validateAndCreateTask() {
   const estado = document.getElementById('task-estado').value;
   const priority = document.getElementById('task-priority').value;
   const description = document.getElementById('task-description').value;
+  const coverColor = document.getElementById('task-cover-color').value;
   const startAt = document.getElementById('task-start-at').value;
   const dueAt = document.getElementById('task-due-at').value;
   const reminderValue = document.getElementById('task-reminder').value;
@@ -1731,6 +1736,7 @@ async function validateAndCreateTask() {
       name,
       column_id: col ? col.id : state.columns[0].id,
       description,
+      cover_color: coverColor || null,
       start_at: toUtcDateTime(startAt),
       due_at: toUtcDateTime(dueAt),
       timezone: getUserTimezone(),
@@ -1814,6 +1820,7 @@ function openTaskDetailModal(taskId) {
 
   const body = document.getElementById('detail-body');
   body.innerHTML = `
+    ${task.coverColor ? `<div class="detail-cover" style="background:${task.coverColor};" aria-label="Portada de color"></div>` : ''}
     <div class="detail-title">${escapeHtml(task.name)}</div>
     <div class="detail-grid">
       <div class="detail-row">
@@ -2450,6 +2457,7 @@ function openEditTaskModal(taskId) {
   document.getElementById('edit-estado').value = task.estado;
   document.getElementById('edit-priority').value = task.priority;
   document.getElementById('edit-description').value = task.description || '';
+  document.getElementById('edit-cover-color').value = task.coverColor || '';
   document.getElementById('edit-start-at').value = toLocalDateTimeInput(task.startAt);
   document.getElementById('edit-due-at').value = toLocalDateTimeInput(task.dueAt);
   document.getElementById('edit-reminder').value = task.reminderMinutesBefore ?? '';
@@ -2488,6 +2496,7 @@ async function validateAndSaveEdit() {
   const estado = document.getElementById('edit-estado').value;
   const priority = document.getElementById('edit-priority').value;
   const description = document.getElementById('edit-description').value;
+  const coverColor = document.getElementById('edit-cover-color').value;
   const startAt = document.getElementById('edit-start-at').value;
   const dueAt = document.getElementById('edit-due-at').value;
   const reminderValue = document.getElementById('edit-reminder').value;
@@ -2517,6 +2526,7 @@ async function validateAndSaveEdit() {
     const payload = {
       name,
       description,
+      cover_color: coverColor || null,
       start_at: toUtcDateTime(startAt),
       due_at: toUtcDateTime(dueAt),
       timezone: getUserTimezone(),

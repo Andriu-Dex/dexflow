@@ -595,6 +595,14 @@ button:disabled:hover {
   flex-shrink: 0;
 }
 
+.table-cover-color {
+  width: 8px;
+  height: 24px;
+  flex: 0 0 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
 .cell-name .task-text {
   white-space: nowrap;
   overflow: hidden;
@@ -768,6 +776,13 @@ button:disabled:hover {
 }
 
 .kanban-card:active { cursor: grabbing; }
+
+.kanban-card-cover {
+  height: 42px;
+  margin: -12px -12px 10px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}
 
 .kanban-card.dragging {
   opacity: 0.4 !important;
@@ -2065,6 +2080,13 @@ tr.row-highlight td::before {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border-light);
   margin-bottom: 4px;
+}
+
+.detail-cover {
+  height: 96px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
 .detail-notes-section {

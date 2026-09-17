@@ -13,6 +13,10 @@ const labelIdsSchema = z.array(z.number().int().positive('La etiqueta no es vál
   });
 
 const nullableDateTimeSchema = z.iso.datetime({ offset: true }).nullable().optional();
+const nullableCoverColorSchema = z.string().regex(
+  /^#[0-9a-fA-F]{6}$/,
+  'El color de portada debe usar el formato hexadecimal #RRGGBB'
+).nullable().optional();
 
 const timezoneSchema = z.string().trim().min(1).max(64).refine((timezone) => {
   try {
@@ -34,6 +38,7 @@ const taskSchema = z.object({
     timezone: timezoneSchema.nullable().optional(),
     reminder_minutes_before: z.number().int().min(0).max(525600).nullable().optional(),
     is_completed: z.boolean().optional(),
+    cover_color: nullableCoverColorSchema,
     assignee: z.string().max(100).optional(),
     member_ids: memberIdsSchema.optional(),
     label_ids: labelIdsSchema.optional(),

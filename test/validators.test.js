@@ -231,6 +231,31 @@ test('task schema validates operational dates, timezone and reminders', () => {
   }));
 });
 
+test('task schema accepts only safe optional cover colors', () => {
+  const taskSchema = require('../src/validators/task.schemas').taskSchema;
+  assert.equal(taskSchema.parse({
+    body: {
+      name: 'Tarjeta con portada',
+      column_id: 4,
+      cover_color: '#a25ddc'
+    }
+  }).body.cover_color, '#a25ddc');
+  assert.equal(taskSchema.parse({
+    body: {
+      name: 'Tarjeta sin portada',
+      column_id: 4,
+      cover_color: null
+    }
+  }).body.cover_color, null);
+  assert.throws(() => taskSchema.parse({
+    body: {
+      name: 'Portada insegura',
+      column_id: 4,
+      cover_color: 'red; background:url(javascript:alert(1))'
+    }
+  }));
+});
+
 test('label schemas accept safe colors and unique task label ids', () => {
   const catalogSchemas = require('../src/validators/catalog.schemas');
   const taskSchema = require('../src/validators/task.schemas').taskSchema;

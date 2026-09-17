@@ -242,16 +242,17 @@ async function create(
       dueAt,
       data.timezone ?? null,
       data.reminder_minutes_before ?? null,
-      data.is_completed ? new Date().toISOString() : null
+      data.is_completed ? new Date().toISOString() : null,
+      data.cover_color ?? null
     ];
     const result = boardId === undefined
       ? await client.query(
         `INSERT INTO tasks (
            user_id, name, notes, due_date, assignee, column_id, subject_id, priority_id,
            position_order, description, start_at, due_at, timezone, reminder_minutes_before,
-           completed_at
+           completed_at, cover_color
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING *`,
         values
       )
@@ -259,9 +260,9 @@ async function create(
         `INSERT INTO tasks (
            user_id, board_id, name, notes, due_date, assignee, column_id, subject_id,
            priority_id, position_order, description, start_at, due_at, timezone,
-           reminder_minutes_before, completed_at
+           reminder_minutes_before, completed_at, cover_color
          )
-         VALUES ($1, $16, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         VALUES ($1, $17, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING *`,
         [...values, boardId]
       );
@@ -314,6 +315,7 @@ async function update(
          WHEN $18 = FALSE THEN NULL
          ELSE completed_at
        END,
+       cover_color = CASE WHEN $19 THEN $20 ELSE cover_color END,
        updated_at = CURRENT_TIMESTAMP
      WHERE id = $6 AND ${scope.column} = $7 AND deleted_at IS NULL RETURNING *`,
     [
@@ -334,7 +336,9 @@ async function update(
       data.timezone !== undefined,
       data.reminder_minutes_before !== undefined,
       data.reminder_minutes_before ?? null,
-      data.is_completed ?? null
+      data.is_completed ?? null,
+      data.cover_color !== undefined,
+      data.cover_color ?? null
     ]
   );
   if (result.rows[0] && boardId !== undefined && data.member_ids !== undefined) {

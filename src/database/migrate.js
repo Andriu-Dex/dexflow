@@ -64,6 +64,10 @@ const migrations = [
   {
     name: '015_add_card_comments',
     path: path.join(__dirname, 'migrations', '015_add_card_comments.sql')
+  },
+  {
+    name: '016_add_card_cover_color',
+    path: path.join(__dirname, 'migrations', '016_add_card_cover_color.sql')
   }
 ];
 

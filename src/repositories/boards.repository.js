@@ -304,9 +304,9 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
           `INSERT INTO tasks (
              user_id, board_id, name, notes, due_date, assignee, column_id,
              subject_id, priority_id, position_order, description, start_at, due_at,
-             timezone, reminder_minutes_before, completed_at
+             timezone, reminder_minutes_before, completed_at, cover_color
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
            RETURNING id`,
           [
             userId,
@@ -324,7 +324,8 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
             task.due_at,
             task.timezone,
             task.reminder_minutes_before,
-            task.completed_at
+            task.completed_at,
+            task.cover_color
           ]
         );
 
