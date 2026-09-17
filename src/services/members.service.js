@@ -1,6 +1,7 @@
 const pool = require('../config/database');
 const activitiesRepository = require('../repositories/activities.repository');
 const membersRepository = require('../repositories/members.repository');
+const checklistsRepository = require('../repositories/checklists.repository');
 const { BOARD_OPERATIONS, authorizeBoard } = require('./board-access.service');
 const { ConflictError, ForbiddenError, NotFoundError } = require('../errors/AppError');
 
@@ -84,6 +85,7 @@ async function removeMember(userId, boardId, memberId) {
   return runInTransaction(async (client) => {
     const { actor, target } = await getLockedContext(client, userId, boardId, memberId);
     assertCanManageMember(actor, target);
+    await checklistsRepository.clearMemberAssignments(boardId, memberId, client);
     await membersRepository.remove(boardId, memberId, client);
     await activitiesRepository.create({
       boardId,
@@ -110,6 +112,7 @@ async function leaveBoard(userId, boardId) {
     if (membership.role === 'owner' || board.owner_id === userId) {
       throw new ConflictError('Transfiere la propiedad antes de abandonar el tablero.');
     }
+    await checklistsRepository.clearMemberAssignments(boardId, userId, client);
     await membersRepository.remove(boardId, userId, client);
     await activitiesRepository.create({
       boardId,

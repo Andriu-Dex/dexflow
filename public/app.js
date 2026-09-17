@@ -785,6 +785,8 @@ async function loadState() {
       completedAt: t.completed_at || null,
       labels: Array.isArray(t.labels) ? t.labels : [],
       members: Array.isArray(t.members) ? t.members : [],
+      checklistTotal: Number(t.checklist_total) || 0,
+      checklistCompleted: Number(t.checklist_completed) || 0,
       legacyAssignee: t.assignee || '',
       designado: Array.isArray(t.members) && t.members.length
         ? t.members.map((member) => member.name).join(', ')
@@ -990,6 +992,12 @@ function renderTaskLabels(task, limit = 4) {
   return `<span class="task-labels">${visibleLabels.join('')}</span>`;
 }
 
+function renderChecklistProgressBadge(task) {
+  if (!task.checklistTotal) return '';
+  const isComplete = task.checklistCompleted === task.checklistTotal;
+  return `<span class="checklist-progress-badge ${isComplete ? 'is-complete' : ''}" title="Progreso de checklist"><i class="fas fa-check-square"></i> ${task.checklistCompleted}/${task.checklistTotal}</span>`;
+}
+
 function renderTaskLabelPicker(containerId, selectedLabelIds = []) {
   const container = document.getElementById(containerId);
   const selected = new Set(selectedLabelIds.map(Number));
@@ -1094,6 +1102,7 @@ function renderTable() {
           <span class="task-name-content">
             <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
             ${renderTaskLabels(task, 3)}
+            ${renderChecklistProgressBadge(task)}
           </span>
         </td>
         <td class="cell-colored" data-field="materia" data-id="${task.id}">
@@ -1150,6 +1159,7 @@ function renderKanban() {
           ${renderTaskLabels(task, 3)}
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
           ${task.isCompleted ? '<div class="card-completed"><i class="fas fa-check-circle"></i> Completada</div>' : ''}
+          ${renderChecklistProgressBadge(task)}
           <div class="card-tags">
             ${task.materia ? `<span class="card-tag" style="color:${materiaColor};border-left-color:${materiaColor};">${escapeHtml(task.materia)}</span>` : ''}
             <span class="card-tag" style="color:${priorityColor};border-left-color:${priorityColor};">${escapeHtml(priorityIcon)} ${escapeHtml(task.priority)}</span>
@@ -1684,14 +1694,275 @@ function openTaskDetailModal(taskId) {
     <div class="detail-notes-section">
       <div class="detail-notes-header"><i class="far fa-file-alt"></i> Descripción</div>
       ${task.description && task.description.trim() ? `<div class="detail-notes-content">${escapeHtml(task.description)}</div>` : '<p class="detail-notes-empty">No hay una descripción todavía.</p>'}
-    </div>`;
+    </div>
+    <section class="detail-checklists-section" aria-labelledby="detail-checklists-title">
+      <div class="detail-checklists-header">
+        <h3 id="detail-checklists-title"><i class="fas fa-check-square"></i> Checklists</h3>
+      </div>
+      <div id="detail-checklists-list" class="detail-checklists-list" aria-live="polite">
+        <p class="detail-notes-empty">Cargando checklists…</p>
+      </div>
+      ${canWriteCurrentBoard() ? `
+        <form id="detail-checklist-form" class="checklist-add-form">
+          <label class="sr-only" for="detail-checklist-title-input">Título del nuevo checklist</label>
+          <input id="detail-checklist-title-input" class="form-input" maxlength="255" placeholder="Nuevo checklist…" required>
+          <button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-plus"></i> Agregar</button>
+        </form>` : ''}
+    </section>`;
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
+  loadDetailChecklists(taskId);
 }
 
 function closeTaskDetailModal() {
   document.getElementById('modal-task-detail').classList.add('hidden');
   currentDetailTaskId = null;
+}
+
+function updateTaskChecklistProgress(taskId, checklists) {
+  const task = state.tasks.find((candidate) => candidate.id === taskId);
+  if (!task) return;
+  const items = checklists.flatMap((checklist) => checklist.items || []);
+  task.checklistTotal = items.length;
+  task.checklistCompleted = items.filter((item) => item.is_completed).length;
+  refreshCurrentView();
+}
+
+function checklistMemberOptions(selectedMemberId) {
+  return [
+    '<option value="">Sin responsable</option>',
+    ...state.members.map((member) => (
+      `<option value="${member.user_id}" ${member.user_id === selectedMemberId ? 'selected' : ''}>${escapeHtml(member.name)}</option>`
+    ))
+  ].join('');
+}
+
+function renderDetailChecklists(taskId, checklists) {
+  const container = document.getElementById('detail-checklists-list');
+  if (!container || currentDetailTaskId !== taskId) return;
+  const canWrite = canWriteCurrentBoard();
+  if (checklists.length === 0) {
+    container.innerHTML = '<p class="detail-notes-empty">No hay checklists todavía.</p>';
+  } else {
+    container.innerHTML = checklists.map((checklist, checklistIndex) => {
+      const items = checklist.items || [];
+      const completed = items.filter((item) => item.is_completed).length;
+      const percentage = items.length ? Math.round((completed / items.length) * 100) : 0;
+      const itemsHtml = items.length
+        ? items.map((item, itemIndex) => `
+          <div class="checklist-item ${item.is_completed ? 'is-complete' : ''}" data-item-id="${item.id}">
+            <input class="checklist-item-toggle" type="checkbox" ${item.is_completed ? 'checked' : ''} ${canWrite ? '' : 'disabled'} aria-label="${item.is_completed ? 'Reabrir' : 'Completar'} ${escapeAttribute(item.title)}">
+            <div class="checklist-item-main">
+              ${canWrite
+                ? `<input class="checklist-item-title" value="${escapeAttribute(item.title)}" maxlength="255" aria-label="Título del elemento">`
+                : `<span class="checklist-item-title-text">${escapeHtml(item.title)}</span>`}
+              <div class="checklist-item-fields">
+                ${canWrite
+                  ? `<label><span class="sr-only">Responsable</span><select class="checklist-item-assignee form-select">${checklistMemberOptions(item.assignee_id)}</select></label>
+                     <label><span class="sr-only">Vencimiento</span><input class="checklist-item-due form-input" type="datetime-local" value="${escapeAttribute(toLocalDateTimeInput(item.due_at))}"></label>`
+                  : `${item.assignee_name ? `<span><i class="far fa-user"></i> ${escapeHtml(item.assignee_name)}</span>` : ''}
+                     ${item.due_at ? `<span><i class="far fa-clock"></i> ${formatDate(item.due_at)}</span>` : ''}`}
+              </div>
+            </div>
+            ${canWrite ? `<div class="checklist-row-actions">
+              <button type="button" data-action="item-up" title="Subir" aria-label="Subir elemento" ${itemIndex === 0 ? 'disabled' : ''}><i class="fas fa-chevron-up"></i></button>
+              <button type="button" data-action="item-down" title="Bajar" aria-label="Bajar elemento" ${itemIndex === items.length - 1 ? 'disabled' : ''}><i class="fas fa-chevron-down"></i></button>
+              <button type="button" data-action="item-convert" title="Convertir en tarjeta" aria-label="Convertir elemento en tarjeta"><i class="far fa-clone"></i></button>
+              <button type="button" data-action="item-delete" title="Eliminar" aria-label="Eliminar elemento"><i class="fas fa-trash-alt"></i></button>
+            </div>` : ''}
+          </div>`).join('')
+        : '<p class="checklist-empty">Este checklist no tiene elementos.</p>';
+
+      return `<article class="checklist-card" data-checklist-id="${checklist.id}">
+        <div class="checklist-card-header">
+          ${canWrite
+            ? `<input class="checklist-title-input" value="${escapeAttribute(checklist.title)}" maxlength="255" aria-label="Título del checklist">`
+            : `<h4>${escapeHtml(checklist.title)}</h4>`}
+          ${canWrite ? `<div class="checklist-row-actions">
+            <button type="button" data-action="checklist-up" title="Subir" aria-label="Subir checklist" ${checklistIndex === 0 ? 'disabled' : ''}><i class="fas fa-chevron-up"></i></button>
+            <button type="button" data-action="checklist-down" title="Bajar" aria-label="Bajar checklist" ${checklistIndex === checklists.length - 1 ? 'disabled' : ''}><i class="fas fa-chevron-down"></i></button>
+            <button type="button" data-action="checklist-delete" title="Eliminar checklist" aria-label="Eliminar checklist"><i class="fas fa-trash-alt"></i></button>
+          </div>` : ''}
+        </div>
+        <div class="checklist-progress-row">
+          <span>${completed}/${items.length}</span>
+          <div class="checklist-progress-track"><span style="width:${percentage}%"></span></div>
+          <span>${percentage}%</span>
+        </div>
+        <div class="checklist-items">${itemsHtml}</div>
+        ${canWrite ? `<form class="checklist-item-add-form">
+          <label class="sr-only" for="checklist-new-item-${checklist.id}">Nuevo elemento</label>
+          <input id="checklist-new-item-${checklist.id}" class="form-input" maxlength="255" placeholder="Agregar elemento…" required>
+          <button class="btn btn-ghost btn-sm" type="submit"><i class="fas fa-plus"></i> Agregar</button>
+        </form>` : ''}
+      </article>`;
+    }).join('');
+  }
+
+  bindChecklistControls(taskId, checklists);
+}
+
+async function loadDetailChecklists(taskId) {
+  const container = document.getElementById('detail-checklists-list');
+  try {
+    const checklists = await window.api.getChecklists(state.currentBoardId, taskId);
+    if (currentDetailTaskId !== taskId) return;
+    updateTaskChecklistProgress(taskId, checklists);
+    renderDetailChecklists(taskId, checklists);
+  } catch (error) {
+    console.error(error);
+    if (container && currentDetailTaskId === taskId) {
+      container.innerHTML = '<p class="checklist-error">No se pudieron cargar los checklists.</p>';
+    }
+  }
+}
+
+async function runChecklistMutation(taskId, operation, successMessage, reloadBoard = false) {
+  try {
+    await operation();
+    if (reloadBoard) {
+      await loadState();
+      refreshCurrentView();
+    }
+    await loadDetailChecklists(taskId);
+    showToast(successMessage, 'success');
+  } catch (error) {
+    console.error(error);
+    showToast(error.message || 'No se pudo actualizar el checklist', 'error');
+  }
+}
+
+function bindChecklistControls(taskId, checklists) {
+  const section = document.querySelector('.detail-checklists-section');
+  const container = document.getElementById('detail-checklists-list');
+  const createForm = document.getElementById('detail-checklist-form');
+  if (!section || !container) return;
+
+  if (createForm) {
+    createForm.onsubmit = async (event) => {
+      event.preventDefault();
+      const input = createForm.querySelector('input');
+      const title = input.value.trim();
+      if (!title) return;
+      await runChecklistMutation(
+        taskId,
+        () => window.api.createChecklist(state.currentBoardId, taskId, title),
+        'Checklist agregado'
+      );
+    };
+  }
+
+  container.onchange = async (event) => {
+    const checklistCard = event.target.closest('.checklist-card');
+    if (!checklistCard) return;
+    const checklistId = Number(checklistCard.dataset.checklistId);
+    const itemRow = event.target.closest('.checklist-item');
+    const itemId = Number(itemRow?.dataset.itemId);
+    let operation;
+    let message = 'Checklist actualizado';
+    if (event.target.matches('.checklist-title-input')) {
+      const title = event.target.value.trim();
+      if (!title) return loadDetailChecklists(taskId);
+      operation = () => window.api.updateChecklist(state.currentBoardId, taskId, checklistId, title);
+    } else if (event.target.matches('.checklist-item-toggle')) {
+      operation = () => window.api.updateChecklistItem(
+        state.currentBoardId, taskId, checklistId, itemId, { is_completed: event.target.checked }
+      );
+      message = event.target.checked ? 'Elemento completado' : 'Elemento reabierto';
+    } else if (event.target.matches('.checklist-item-title')) {
+      const title = event.target.value.trim();
+      if (!title) return loadDetailChecklists(taskId);
+      operation = () => window.api.updateChecklistItem(
+        state.currentBoardId, taskId, checklistId, itemId, { title }
+      );
+    } else if (event.target.matches('.checklist-item-assignee')) {
+      operation = () => window.api.updateChecklistItem(
+        state.currentBoardId,
+        taskId,
+        checklistId,
+        itemId,
+        { assignee_id: event.target.value ? Number(event.target.value) : null }
+      );
+    } else if (event.target.matches('.checklist-item-due')) {
+      operation = () => window.api.updateChecklistItem(
+        state.currentBoardId,
+        taskId,
+        checklistId,
+        itemId,
+        { due_at: toUtcDateTime(event.target.value) }
+      );
+    }
+    if (operation) await runChecklistMutation(taskId, operation, message);
+  };
+
+  container.onsubmit = async (event) => {
+    const form = event.target.closest('.checklist-item-add-form');
+    if (!form) return;
+    event.preventDefault();
+    const checklistId = Number(form.closest('.checklist-card').dataset.checklistId);
+    const title = form.querySelector('input').value.trim();
+    if (!title) return;
+    await runChecklistMutation(
+      taskId,
+      () => window.api.createChecklistItem(state.currentBoardId, taskId, checklistId, { title }),
+      'Elemento agregado'
+    );
+  };
+
+  container.onclick = async (event) => {
+    const button = event.target.closest('button[data-action]');
+    if (!button || button.disabled) return;
+    const checklistCard = button.closest('.checklist-card');
+    const checklistId = Number(checklistCard.dataset.checklistId);
+    const checklistIndex = checklists.findIndex((checklist) => checklist.id === checklistId);
+    const itemRow = button.closest('.checklist-item');
+    const itemId = Number(itemRow?.dataset.itemId);
+    const checklist = checklists[checklistIndex];
+    const itemIndex = checklist?.items.findIndex((item) => item.id === itemId);
+    const action = button.dataset.action;
+
+    if (action === 'checklist-delete') {
+      if (!await showConfirmModal('¿Eliminar este checklist y todos sus elementos?')) return;
+      return runChecklistMutation(
+        taskId,
+        () => window.api.deleteChecklist(state.currentBoardId, taskId, checklistId),
+        'Checklist eliminado'
+      );
+    }
+    if (action === 'checklist-up' || action === 'checklist-down') {
+      const target = checklistIndex + (action === 'checklist-up' ? -1 : 1);
+      return runChecklistMutation(
+        taskId,
+        () => window.api.reorderChecklist(state.currentBoardId, taskId, checklistId, target),
+        'Checklist reordenado'
+      );
+    }
+    if (action === 'item-delete') {
+      if (!await showConfirmModal('¿Eliminar este elemento?')) return;
+      return runChecklistMutation(
+        taskId,
+        () => window.api.deleteChecklistItem(state.currentBoardId, taskId, checklistId, itemId),
+        'Elemento eliminado'
+      );
+    }
+    if (action === 'item-up' || action === 'item-down') {
+      const target = itemIndex + (action === 'item-up' ? -1 : 1);
+      return runChecklistMutation(
+        taskId,
+        () => window.api.reorderChecklistItem(state.currentBoardId, taskId, checklistId, itemId, target),
+        'Elemento reordenado'
+      );
+    }
+    if (action === 'item-convert') {
+      if (!await showConfirmModal('¿Convertir este elemento en una tarjeta de la misma columna?')) return;
+      return runChecklistMutation(
+        taskId,
+        () => window.api.convertChecklistItem(state.currentBoardId, taskId, checklistId, itemId),
+        'Elemento convertido en tarjeta',
+        true
+      );
+    }
+  };
 }
 
 // ---- EDIT TASK MODAL ----

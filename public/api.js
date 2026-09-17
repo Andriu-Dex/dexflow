@@ -133,6 +133,54 @@ class ApiClient {
   static async permanentlyDeleteTask(boardId, id) {
     return this.delete(this.boardEndpoint(boardId, `/tasks/${id}/permanent`));
   }
+  static checklistEndpoint(boardId, taskId, resource = '') {
+    return this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/checklists${resource}`);
+  }
+  static async getChecklists(boardId, taskId) {
+    return this.get(this.checklistEndpoint(boardId, taskId));
+  }
+  static async createChecklist(boardId, taskId, title) {
+    return this.post(this.checklistEndpoint(boardId, taskId), { title });
+  }
+  static async updateChecklist(boardId, taskId, checklistId, title) {
+    return this.request(this.checklistEndpoint(boardId, taskId, `/${checklistId}`), 'PATCH', { title });
+  }
+  static async deleteChecklist(boardId, taskId, checklistId) {
+    return this.delete(this.checklistEndpoint(boardId, taskId, `/${checklistId}`));
+  }
+  static async reorderChecklist(boardId, taskId, checklistId, positionOrder) {
+    return this.request(
+      this.checklistEndpoint(boardId, taskId, `/${checklistId}/reorder`),
+      'PATCH',
+      { position_order: positionOrder }
+    );
+  }
+  static async createChecklistItem(boardId, taskId, checklistId, item) {
+    return this.post(this.checklistEndpoint(boardId, taskId, `/${checklistId}/items`), item);
+  }
+  static async updateChecklistItem(boardId, taskId, checklistId, itemId, changes) {
+    return this.request(
+      this.checklistEndpoint(boardId, taskId, `/${checklistId}/items/${itemId}`),
+      'PATCH',
+      changes
+    );
+  }
+  static async deleteChecklistItem(boardId, taskId, checklistId, itemId) {
+    return this.delete(this.checklistEndpoint(boardId, taskId, `/${checklistId}/items/${itemId}`));
+  }
+  static async reorderChecklistItem(boardId, taskId, checklistId, itemId, positionOrder) {
+    return this.request(
+      this.checklistEndpoint(boardId, taskId, `/${checklistId}/items/${itemId}/reorder`),
+      'PATCH',
+      { position_order: positionOrder }
+    );
+  }
+  static async convertChecklistItem(boardId, taskId, checklistId, itemId, columnId) {
+    return this.post(
+      this.checklistEndpoint(boardId, taskId, `/${checklistId}/items/${itemId}/convert`),
+      columnId ? { column_id: columnId } : {}
+    );
+  }
 
   static async getColumns(boardId) { return this.get(this.boardEndpoint(boardId, '/columns')); }
   static async createColumn(boardId, data) { return this.post(this.boardEndpoint(boardId, '/columns'), data); }

@@ -22,6 +22,10 @@ test('board ownership migration preserves and scopes legacy resources', {
       p.board_id AS priority_board_id,
       t.board_id AS task_board_id,
       cm.user_id AS assigned_user_id,
+      checklist.board_id AS checklist_board_id,
+      checklist_item.title AS checklist_item_title,
+      checklist_item.is_completed AS checklist_item_completed,
+      checklist_item.position_order AS checklist_item_position,
       cr.board_id AS rule_board_id,
       us.board_id AS settings_board_id
     FROM users u
@@ -34,6 +38,9 @@ test('board ownership migration preserves and scopes legacy resources', {
     JOIN priorities p ON p.user_id = u.id AND p.board_id = b.id
     JOIN tasks t ON t.user_id = u.id AND t.board_id = b.id
     JOIN card_members cm ON cm.task_id = t.id AND cm.board_id = b.id
+    JOIN checklists checklist ON checklist.task_id = t.id AND checklist.board_id = b.id
+    JOIN checklist_items checklist_item
+      ON checklist_item.checklist_id = checklist.id AND checklist_item.board_id = b.id
     JOIN color_rules cr ON cr.user_id = u.id AND cr.board_id = b.id
     JOIN user_settings us ON us.user_id = u.id AND us.board_id = b.id
     WHERE u.email = 'legacy-migration@example.test'
@@ -48,6 +55,10 @@ test('board ownership migration preserves and scopes legacy resources', {
   assert.equal(row.priority_board_id, row.board_id);
   assert.equal(row.task_board_id, row.board_id);
   assert.equal(row.assigned_user_id, row.user_id);
+  assert.equal(row.checklist_board_id, row.board_id);
+  assert.equal(row.checklist_item_title, 'Paso legado');
+  assert.equal(row.checklist_item_completed, true);
+  assert.equal(row.checklist_item_position, 0);
   assert.equal(row.rule_board_id, row.board_id);
   assert.equal(row.settings_board_id, row.board_id);
 });
@@ -157,10 +168,18 @@ test('workspace owners can create boards while regular members cannot', {
       sourceRelations.rows[0].priority_id
     ]
   );
+  const sourceChecklist = await pool.query(
+    `INSERT INTO checklists (board_id, task_id, title, position_order, created_by)
+     VALUES ($1, $2, 'Lista de entrega', 0, $3)
+     RETURNING id`,
+    [board.id, sourceTask.rows[0].id, owner.user_id]
+  );
   await pool.query(
-    `INSERT INTO subtasks (task_id, title, is_completed, position_order)
-     VALUES ($1, 'Paso copiado', TRUE, 0)`,
-    [sourceTask.rows[0].id]
+    `INSERT INTO checklist_items (
+       checklist_id, board_id, title, is_completed, position_order, assignee_id, due_at, created_by
+     )
+     VALUES ($1, $2, 'Paso copiado', TRUE, 0, $3, '2026-10-01T18:00:00.000Z', $3)`,
+    [sourceChecklist.rows[0].id, board.id, owner.user_id]
   );
   const sourceLabel = await pool.query(
     `INSERT INTO labels (board_id, created_by, name, color)
@@ -185,10 +204,12 @@ test('workspace owners can create boards while regular members cannot', {
        (SELECT COUNT(*)::int FROM priorities WHERE board_id = $1) AS priority_count,
        (SELECT COUNT(*)::int FROM labels WHERE board_id = $1) AS label_count,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND deleted_at IS NULL) AS task_count,
+       (SELECT COUNT(*)::int FROM checklists WHERE board_id = $1) AS checklist_count,
+       (SELECT COUNT(*)::int FROM checklist_items WHERE board_id = $1) AS checklist_item_count,
        (SELECT COUNT(*)::int
-        FROM subtasks st
-        JOIN tasks t ON t.id = st.task_id
-        WHERE t.board_id = $1) AS subtask_count,
+        FROM checklist_items
+        WHERE board_id = $1 AND assignee_id = $2 AND due_at = '2026-10-01T18:00:00.000Z')
+        AS preserved_checklist_item_count,
        (SELECT COUNT(*)::int
         FROM card_labels cl
         JOIN tasks t ON t.id = cl.task_id
@@ -201,7 +222,7 @@ test('workspace owners can create boards while regular members cannot', {
         LEFT JOIN priorities p ON p.id = t.priority_id
         WHERE t.board_id = $1
           AND (c.board_id <> $1 OR s.board_id <> $1 OR p.board_id <> $1)) AS cross_board_relations`,
-    [duplicate.id]
+    [duplicate.id, owner.user_id]
   );
   assert.deepEqual(duplicateResult.rows[0], {
     column_count: 4,
@@ -209,7 +230,9 @@ test('workspace owners can create boards while regular members cannot', {
     priority_count: 4,
     label_count: 1,
     task_count: 1,
-    subtask_count: 1,
+    checklist_count: 1,
+    checklist_item_count: 1,
+    preserved_checklist_item_count: 1,
     card_label_count: 1,
     cross_board_relations: 0
   });

@@ -52,19 +52,37 @@ const labelJoin = `
   ) assigned_labels ON TRUE
 `;
 
+const checklistProgressSelection = `
+  COALESCE(checklist_progress.total, 0)::int AS checklist_total,
+  COALESCE(checklist_progress.completed, 0)::int AS checklist_completed
+`;
+
+const checklistProgressJoin = `
+  LEFT JOIN LATERAL (
+    SELECT
+      COUNT(item.id) AS total,
+      COUNT(item.id) FILTER (WHERE item.is_completed) AS completed
+    FROM checklists checklist
+    LEFT JOIN checklist_items item
+      ON item.checklist_id = checklist.id AND item.board_id = checklist.board_id
+    WHERE checklist.task_id = t.id AND checklist.board_id = t.board_id
+  ) checklist_progress ON TRUE
+`;
+
 async function findAllActive(userId, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   // Return all tasks that are not soft-deleted
   const result = await database.query(`
     SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color,
       p.name as priority_name, p.color as priority_color, p.icon as priority_icon,
-      ${memberSelection}, ${labelSelection}
+      ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}
     FROM tasks t
     LEFT JOIN columns c ON t.column_id = c.id
     LEFT JOIN subjects s ON t.subject_id = s.id
     LEFT JOIN priorities p ON t.priority_id = p.id
     ${memberJoin}
     ${labelJoin}
+    ${checklistProgressJoin}
     WHERE t.${scope.column} = $1 AND t.deleted_at IS NULL
     ORDER BY c.position_order ASC, c.id ASC, t.position_order ASC, t.created_at ASC, t.id ASC
   `, [scope.value]);
@@ -97,10 +115,11 @@ async function findArchived(userId, boardId, limit, offset, database = pool) {
 async function findById(userId, id, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   const result = await database.query(
-    `SELECT t.*, ${memberSelection}, ${labelSelection}
+    `SELECT t.*, ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}
      FROM tasks t
      ${memberJoin}
      ${labelJoin}
+     ${checklistProgressJoin}
      WHERE t.id = $1 AND t.${scope.column} = $2 AND t.deleted_at IS NULL`,
     [id, scope.value]
   );

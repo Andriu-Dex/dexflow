@@ -254,13 +254,22 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
         [sourceBoardId]
       );
       const taskIds = tasksResult.rows.map((task) => task.id);
-      const subtasksResult = taskIds.length === 0
+      const checklistsResult = taskIds.length === 0
         ? { rows: [] }
         : await client.query(
-          `SELECT * FROM subtasks
+          `SELECT * FROM checklists
            WHERE task_id = ANY($1::int[])
            ORDER BY task_id ASC, position_order ASC, id ASC`,
           [taskIds]
+        );
+      const checklistIds = checklistsResult.rows.map((checklist) => checklist.id);
+      const checklistItemsResult = checklistIds.length === 0
+        ? { rows: [] }
+        : await client.query(
+          `SELECT * FROM checklist_items
+           WHERE checklist_id = ANY($1::int[])
+           ORDER BY checklist_id ASC, position_order ASC, id ASC`,
+          [checklistIds]
         );
       const cardLabelsResult = taskIds.length === 0
         ? { rows: [] }
@@ -271,11 +280,17 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
            ORDER BY task_id, label_id`,
           [taskIds]
         );
-      const subtasksByTask = new Map();
-      for (const subtask of subtasksResult.rows) {
-        const subtasks = subtasksByTask.get(subtask.task_id) || [];
-        subtasks.push(subtask);
-        subtasksByTask.set(subtask.task_id, subtasks);
+      const checklistsByTask = new Map();
+      for (const checklist of checklistsResult.rows) {
+        const checklists = checklistsByTask.get(checklist.task_id) || [];
+        checklists.push(checklist);
+        checklistsByTask.set(checklist.task_id, checklists);
+      }
+      const itemsByChecklist = new Map();
+      for (const item of checklistItemsResult.rows) {
+        const items = itemsByChecklist.get(item.checklist_id) || [];
+        items.push(item);
+        itemsByChecklist.set(item.checklist_id, items);
       }
       const labelsByTask = new Map();
       for (const cardLabel of cardLabelsResult.rows) {
@@ -313,12 +328,34 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
           ]
         );
 
-        for (const subtask of subtasksByTask.get(task.id) || []) {
-          await client.query(
-            `INSERT INTO subtasks (task_id, title, is_completed, position_order)
-             VALUES ($1, $2, $3, $4)`,
-            [taskResult.rows[0].id, subtask.title, subtask.is_completed, subtask.position_order]
+        for (const checklist of checklistsByTask.get(task.id) || []) {
+          const checklistResult = await client.query(
+            `INSERT INTO checklists (
+               board_id, task_id, title, position_order, created_by
+             )
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING id`,
+            [board.id, taskResult.rows[0].id, checklist.title, checklist.position_order, userId]
           );
+          for (const item of itemsByChecklist.get(checklist.id) || []) {
+            await client.query(
+              `INSERT INTO checklist_items (
+                 checklist_id, board_id, title, is_completed, position_order,
+                 assignee_id, due_at, created_by
+               )
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+              [
+                checklistResult.rows[0].id,
+                board.id,
+                item.title,
+                item.is_completed,
+                item.position_order,
+                item.assignee_id === userId ? userId : null,
+                item.due_at,
+                userId
+              ]
+            );
+          }
         }
         const copiedLabelIds = (labelsByTask.get(task.id) || [])
           .map((labelId) => labelMap.get(labelId))

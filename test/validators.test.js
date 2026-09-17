@@ -233,3 +233,23 @@ test('archived task pagination is bounded', () => {
   assert.deepEqual(schema.parse({ query: {} }).query, { limit: 50, offset: 0 });
   assert.throws(() => schema.parse({ query: { limit: '101', offset: '0' } }));
 });
+
+test('checklist schemas validate nested ids, assignments and dates', () => {
+  const schemas = require('../src/validators/checklist.schemas');
+  const params = schemas.itemParamsSchema.parse({
+    params: { boardId: '2', taskId: '3', checklistId: '4', itemId: '5' }
+  });
+  assert.deepEqual(params.params, { boardId: 2, taskId: 3, checklistId: 4, itemId: 5 });
+  const item = schemas.createChecklistItemSchema.parse({
+    body: {
+      title: '  Confirmar entrega  ',
+      assignee_id: 7,
+      due_at: '2026-10-08T16:30:00.000Z'
+    }
+  });
+  assert.equal(item.body.title, 'Confirmar entrega');
+  assert.throws(() => schemas.updateChecklistItemSchema.parse({ body: {} }));
+  assert.throws(() => schemas.createChecklistItemSchema.parse({
+    body: { title: 'Fecha inválida', due_at: 'mañana' }
+  }));
+});

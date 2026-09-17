@@ -7,6 +7,7 @@ process.env.JWT_SECRET ||= 'test-secret-that-is-not-used-in-production';
 const pool = require('../src/config/database');
 const activitiesRepository = require('../src/repositories/activities.repository');
 const boardsRepository = require('../src/repositories/boards.repository');
+const checklistsRepository = require('../src/repositories/checklists.repository');
 const membersRepository = require('../src/repositories/members.repository');
 const membersService = require('../src/services/members.service');
 
@@ -166,12 +167,17 @@ test('non-owner can leave while the owner must transfer ownership first', async 
     role: 'member'
   }));
   let removed;
+  let clearedAssignments;
+  replaceMethod(context, checklistsRepository, 'clearMemberAssignments', async (...input) => {
+    clearedAssignments = input.slice(0, 2);
+  });
   replaceMethod(context, membersRepository, 'remove', async (...input) => {
     removed = input.slice(0, 2);
   });
 
   const result = await membersService.leaveBoard(7, 12);
   assert.deepEqual(removed, [12, 7]);
+  assert.deepEqual(clearedAssignments, [12, 7]);
   assert.match(result.message, /Abandonaste/);
   assert.deepEqual(activities, [{
     boardId: 12,

@@ -12,6 +12,7 @@ const authService = require('../src/services/auth.service');
 const boardsService = require('../src/services/boards.service');
 const columnsService = require('../src/services/columns.service');
 const tasksService = require('../src/services/tasks.service');
+const checklistsService = require('../src/services/checklists.service');
 const settingsService = require('../src/services/settings.service');
 const invitationsService = require('../src/services/invitations.service');
 const membersService = require('../src/services/members.service');
@@ -23,6 +24,7 @@ const originalListBoards = boardsService.listBoards;
 const originalUpdateBoard = boardsService.updateBoard;
 const originalGetAllColumns = columnsService.getAllColumns;
 const originalGetAllTasks = tasksService.getAllActive;
+const originalListChecklists = checklistsService.listChecklists;
 const originalGetSettings = settingsService.getSettings;
 const originalCreateInvitation = invitationsService.createInvitation;
 const originalAcceptInvitation = invitationsService.acceptInvitation;
@@ -57,6 +59,7 @@ test.after(async () => {
   boardsService.updateBoard = originalUpdateBoard;
   columnsService.getAllColumns = originalGetAllColumns;
   tasksService.getAllActive = originalGetAllTasks;
+  checklistsService.listChecklists = originalListChecklists;
   settingsService.getSettings = originalGetSettings;
   invitationsService.createInvitation = originalCreateInvitation;
   invitationsService.acceptInvitation = originalAcceptInvitation;
@@ -258,6 +261,27 @@ test('nested task routes pass the validated board context to the service', async
     assert.equal(response.status, 200);
     assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
     assert.equal(body.data[0].board_id, 12);
+  });
+});
+
+test('nested checklist routes validate and pass the full board and task context', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  checklistsService.listChecklists = async (userId, boardId, taskId) => {
+    serviceInput = { userId, boardId, taskId };
+    return [{ id: 5, task_id: taskId, title: 'Entrega', items: [] }];
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/tasks/9/checklists`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, { userId: 7, boardId: 12, taskId: 9 });
+    assert.equal(body.data[0].title, 'Entrega');
   });
 });
 
