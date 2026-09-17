@@ -1,0 +1,141 @@
+{
+  "format": "dexflow-board",
+  "formatVersion": "1.0",
+  "exportedAt": "2026-09-17T10:00:00.000Z",
+  "timezone": "UTC",
+  "application": {
+    "name": "DexFlow",
+    "version": "1.0.0"
+  },
+  "board": {
+    "externalId": "board_1",
+    "name": "Lanzamiento Ñandú",
+    "description": "Ejemplo portable generado por DexFlow.",
+    "sourceCreatedAt": "2026-09-01T12:00:00.000Z",
+    "settings": {
+      "sourceVisibility": "private",
+      "backgroundType": "color",
+      "backgroundValue": "#181b34",
+      "backgroundOpacity": 85,
+      "colorRulesEnabled": false,
+      "lastView": "kanban",
+      "colorRules": []
+    },
+    "members": [
+      {
+        "externalId": "member_1",
+        "displayName": "Ana Torres",
+        "email": "ana@example.test"
+      }
+    ],
+    "subjects": [
+      {
+        "externalId": "subject_1",
+        "name": "Producto",
+        "color": "#579bfc"
+      }
+    ],
+    "priorities": [
+      {
+        "externalId": "priority_1",
+        "name": "Alta",
+        "color": "#e2445c",
+        "icon": "!",
+        "level": 3
+      }
+    ],
+    "labels": [
+      {
+        "externalId": "label_1",
+        "name": "Cliente",
+        "color": "#00c875"
+      }
+    ],
+    "lists": [
+      {
+        "externalId": "list_1",
+        "name": "Pendiente",
+        "color": "#fdab3d",
+        "completed": false,
+        "position": 0,
+        "cards": [
+          {
+            "externalId": "card_1",
+            "name": "Preparar entrega",
+            "description": "Revisar el alcance con el equipo.",
+            "position": 0,
+            "subjectId": "subject_1",
+            "priorityId": "priority_1",
+            "labelIds": [
+              "label_1"
+            ],
+            "memberReferenceIds": [
+              "member_1"
+            ],
+            "legacyAssignee": "",
+            "startAt": "2026-09-18T13:00:00.000Z",
+            "dueAt": "2026-09-19T21:00:00.000Z",
+            "timezone": "America/Guayaquil",
+            "reminderMinutesBefore": 30,
+            "completedAt": null,
+            "archivedAt": null,
+            "coverColor": "#579bfc",
+            "location": {
+              "addressText": "Plaza Grande, Quito, Ecuador",
+              "name": "Plaza Grande",
+              "latitude": -0.220164,
+              "longitude": -78.512327
+            },
+            "checklists": [
+              {
+                "externalId": "checklist_1",
+                "name": "Validación",
+                "position": 0,
+                "items": [
+                  {
+                    "externalId": "checklist_item_1",
+                    "name": "Confirmar contenido",
+                    "position": 0,
+                    "completed": true,
+                    "dueAt": null,
+                    "assigneeReferenceId": "member_1"
+                  }
+                ]
+              }
+            ],
+            "attachments": [
+              {
+                "externalId": "attachment_1",
+                "kind": "externalLink",
+                "name": "Documento público",
+                "portable": true,
+                "isCover": false,
+                "url": "https://example.test/documento"
+              },
+              {
+                "externalId": "attachment_2",
+                "kind": "file",
+                "name": "contrato.pdf",
+                "portable": false,
+                "isCover": true,
+                "mimeType": "application/pdf",
+                "sizeBytes": 2048,
+                "url": null
+              }
+            ],
+            "comments": [
+              {
+                "externalId": "comment_1",
+                "content": "Contenido confirmado.",
+                "authorReferenceId": "member_1",
+                "mentionedMemberReferenceIds": [],
+                "createdAt": "2026-09-17T15:00:00.000Z",
+                "updatedAt": "2026-09-17T15:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

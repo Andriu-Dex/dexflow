@@ -11,6 +11,10 @@ const path = require('path');
 
 // Middlewares
 app.use(cors({ origin: config.cors.allowedOrigins }));
+app.use('/api/boards/import', express.text({
+  type: ['application/json', 'text/json'],
+  limit: '10mb'
+}));
 app.use(express.json());
 
 // Serve static files from the public directory

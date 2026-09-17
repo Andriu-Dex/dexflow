@@ -9,6 +9,9 @@ DexFlow es una aplicación moderna y dinámica para la gestión de tareas, dise�
     *   **Vista de Tabla:** Interfaz detallada y compacta con edición en línea para gestionar grandes volúmenes de tareas rápidamente.
 *   **Gestión de Tareas Avanzada:**
     *   Asignación de prioridades, fechas de vencimiento, materias/etiquetas y notas detalladas.
+*   **Colaboración y portabilidad:**
+    *   Tableros compartidos con roles, invitaciones, comentarios, checklists y adjuntos privados.
+    *   Exportación e importación JSON con previsualización, validación y creación atómica.
 *   **Diseño Premium y Personalizable:**
     *   Interfaz con modo oscuro por defecto, utilizando diseño "Glassmorphism" y micro-animaciones.
     *   Personalización de fondo: Elige entre una selección de colores sólidos, degradados modernos o sube tu propia imagen de fondo.
@@ -108,6 +111,11 @@ El procedimiento obligatorio de respaldo, despliegue, verificación y reversión
 
 El tratamiento de direcciones, coordenadas y solicitudes a proveedores externos está documentado
 en [`docs/location-privacy.md`](docs/location-privacy.md).
+
+La configuración completa de entorno está documentada en
+[`docs/environment-variables.md`](docs/environment-variables.md). El formato de intercambio de
+tableros y su flujo seguro están en
+[`docs/board-portability.md`](docs/board-portability.md).
 
 ## Arquitectura
 

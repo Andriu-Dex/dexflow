@@ -2,6 +2,15 @@ const { AppError } = require('../errors/AppError');
 const logger = require('../utils/logger');
 
 function errorHandler(err, req, res, next) {
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'El archivo supera el tamaño máximo permitido.'
+      }
+    });
+  }
+
   // If it's a known operational error
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({

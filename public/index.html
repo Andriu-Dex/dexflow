@@ -49,6 +49,8 @@
               <button id="board-menu-edit"><i class="fas fa-pen"></i> Editar tablero</button>
               <button id="board-menu-invite"><i class="fas fa-user-plus"></i> Invitar personas</button>
               <button id="board-menu-duplicate"><i class="fas fa-copy"></i> Duplicar tablero</button>
+              <button id="board-menu-export"><i class="fas fa-file-export"></i> Exportar JSON</button>
+              <button id="board-menu-import"><i class="fas fa-file-import"></i> Importar JSON</button>
               <button id="board-menu-archive"><i class="fas fa-box-archive"></i> Archivar tablero</button>
             </div>
           </div>
@@ -856,6 +858,43 @@
           </div>
           <div id="invitation-list" class="invitation-list" aria-live="polite"></div>
         </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-board-import" class="modal-overlay hidden">
+    <div class="modal board-import-modal">
+      <div class="modal-header">
+        <h2><i class="fas fa-file-import" aria-hidden="true"></i> Importar tablero</h2>
+        <button class="modal-close" id="modal-board-import-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="board-import-intro">Selecciona una exportación JSON de DexFlow. Primero revisaremos su contenido; el tablero no se creará hasta que confirmes.</p>
+        <label class="board-import-dropzone" id="board-import-dropzone" for="board-import-file">
+          <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
+          <strong>Seleccionar archivo JSON</strong>
+          <span>También puedes arrastrarlo aquí · máximo 10 MB</span>
+          <input id="board-import-file" type="file" accept=".json,application/json,text/json" hidden>
+        </label>
+        <div id="board-import-status" class="board-import-status" role="status" aria-live="polite"></div>
+        <section id="board-import-preview" class="board-import-preview hidden" aria-labelledby="board-import-preview-title">
+          <div class="board-import-preview-heading">
+            <div>
+              <span class="board-import-eyebrow">Previsualización</span>
+              <h3 id="board-import-preview-title"></h3>
+              <p id="board-import-file-info" class="board-import-file-info"></p>
+            </div>
+            <span id="board-import-version" class="board-import-version"></span>
+          </div>
+          <dl id="board-import-counts" class="board-import-counts"></dl>
+          <div id="board-import-warnings" class="board-import-warnings hidden"></div>
+          <p class="board-import-privacy"><i class="fas fa-lock" aria-hidden="true"></i> La importación siempre crea un tablero privado nuevo. No modifica el tablero actual.</p>
+        </section>
+        <section id="board-import-result" class="board-import-result hidden" aria-live="polite"></section>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-board-import-cancel" type="button">Cancelar</button>
+        <button class="btn btn-accent" id="modal-board-import-confirm" type="button" disabled><i class="fas fa-file-import"></i> Importar tablero</button>
       </div>
     </div>
   </div>

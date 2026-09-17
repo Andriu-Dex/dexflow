@@ -114,6 +114,59 @@ class ApiClient {
     return this.post(this.boardEndpoint(boardId, `/members/${memberId}/transfer-ownership`));
   }
 
+  static async downloadBoardExport(boardId) {
+    const response = await fetch(`${API_URL}${this.boardEndpoint(boardId, '/export')}`, {
+      headers: this.getHeaders()
+    });
+    if (response.status === 401) {
+      localStorage.removeItem('andriu-token');
+      window.location.href = 'login.html';
+      return null;
+    }
+    if (!response.ok) {
+      let payload = {};
+      try { payload = await response.json(); } catch { /* The API returned a non-JSON error. */ }
+      throw new Error(payload.error?.message || payload.error || 'No se pudo exportar el tablero.');
+    }
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const fileName = disposition.match(/filename="([^"]+)"/)?.[1] || 'tablero-dexflow.json';
+    return { blob: await response.blob(), fileName };
+  }
+
+  static async sendBoardImport(endpoint, workspaceId, rawDocument, file, previewToken = null) {
+    const token = localStorage.getItem('andriu-token');
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Import-Filename': encodeURIComponent(file.name),
+      ...(file.type ? { 'X-Import-Mime': file.type } : {}),
+      ...(previewToken ? { 'X-Import-Token': previewToken } : {}),
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    };
+    const response = await fetch(
+      `${API_URL}/boards/import${endpoint}?workspace_id=${Number(workspaceId)}`,
+      { method: 'POST', headers, body: rawDocument }
+    );
+    if (response.status === 401) {
+      localStorage.removeItem('andriu-token');
+      window.location.href = 'login.html';
+      return null;
+    }
+    let payload = {};
+    try { payload = await response.json(); } catch { /* The API returned a non-JSON error. */ }
+    if (!response.ok) {
+      throw new Error(payload.error?.message || payload.error || 'No se pudo procesar el archivo.');
+    }
+    return payload.data;
+  }
+
+  static async previewBoardImport(workspaceId, rawDocument, file) {
+    return this.sendBoardImport('/preview', workspaceId, rawDocument, file);
+  }
+
+  static async importBoard(workspaceId, rawDocument, file, previewToken) {
+    return this.sendBoardImport('', workspaceId, rawDocument, file, previewToken);
+  }
+
   static async getTasks(boardId) { return this.get(this.boardEndpoint(boardId, '/tasks')); }
   static async getArchivedTasks(boardId, limit = 50, offset = 0) {
     return this.get(this.boardEndpoint(boardId, `/tasks/archived?limit=${limit}&offset=${offset}`));

@@ -124,6 +124,8 @@ function applyBoardPermissions() {
   const inviteButton = document.getElementById('btn-invite');
   const menuInviteButton = document.getElementById('board-menu-invite');
   const menuDuplicateButton = document.getElementById('board-menu-duplicate');
+  const menuExportButton = document.getElementById('board-menu-export');
+  const menuImportButton = document.getElementById('board-menu-import');
   const menuArchiveButton = document.getElementById('board-menu-archive');
   if (editButton) editButton.disabled = !canAdminister || board.is_archived;
   if (duplicateButton) {
@@ -139,7 +141,7 @@ function applyBoardPermissions() {
       ? '<i class="fas fa-box-open"></i>'
       : '<i class="fas fa-box-archive"></i>';
   }
-  if (boardMenuButton) boardMenuButton.disabled = !canAdminister;
+  if (boardMenuButton) boardMenuButton.disabled = !board;
   if (menuEditButton) menuEditButton.disabled = !canAdminister || board.is_archived;
   if (inviteButton) {
     inviteButton.disabled = !board;
@@ -152,6 +154,13 @@ function applyBoardPermissions() {
     menuDuplicateButton.disabled = !canAdminister
       || board.is_archived
       || !['owner', 'admin'].includes(board.workspace_role);
+  }
+  if (menuExportButton) menuExportButton.disabled = !board;
+  if (menuImportButton) {
+    menuImportButton.disabled = !board || !['owner', 'admin'].includes(board.workspace_role);
+    menuImportButton.title = menuImportButton.disabled
+      ? 'Tu rol no permite crear tableros en este espacio'
+      : 'Importar un tablero JSON en este espacio';
   }
   if (menuArchiveButton) {
     menuArchiveButton.disabled = !canAdminister;
@@ -717,6 +726,194 @@ async function toggleBoardArchive() {
   } catch (error) {
     console.error('Error changing board archive state:', error);
     showToast(error.message || 'No se pudo actualizar el tablero', 'error');
+  }
+}
+
+const BOARD_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+let boardImportState = { file: null, rawDocument: '', previewToken: null };
+let boardImportPreviewSequence = 0;
+
+function resetBoardImport() {
+  boardImportPreviewSequence += 1;
+  boardImportState = { file: null, rawDocument: '', previewToken: null };
+  document.getElementById('board-import-file').value = '';
+  document.getElementById('board-import-status').textContent = '';
+  document.getElementById('board-import-preview').classList.add('hidden');
+  document.getElementById('board-import-result').classList.add('hidden');
+  document.getElementById('board-import-result').replaceChildren();
+  document.getElementById('modal-board-import-confirm').disabled = true;
+  document.getElementById('modal-board-import-confirm').classList.remove('hidden');
+  document.getElementById('modal-board-import-close').disabled = false;
+  document.getElementById('modal-board-import-cancel').disabled = false;
+  document.getElementById('modal-board-import-cancel').textContent = 'Cancelar';
+  document.getElementById('board-import-dropzone').classList.remove('hidden', 'is-dragging');
+}
+
+function openBoardImportModal() {
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  if (!board || !['owner', 'admin'].includes(board.workspace_role)) {
+    showToast('Tu rol no permite crear tableros en este espacio.', 'error');
+    return;
+  }
+  resetBoardImport();
+  document.getElementById('modal-board-import').classList.remove('hidden');
+  document.getElementById('board-import-file').focus();
+}
+
+function closeBoardImportModal() {
+  document.getElementById('modal-board-import').classList.add('hidden');
+  resetBoardImport();
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderBoardImportPreview(preview) {
+  const countLabels = [
+    ['Listas', preview.counts.lists],
+    ['Tarjetas', preview.counts.cards],
+    ['Etiquetas', preview.counts.labels],
+    ['Elementos de checklist', preview.counts.checklistItems],
+    ['Miembros vinculados', preview.counts.membersResolved],
+    ['Miembros no encontrados', preview.counts.membersUnresolved],
+    ['Checklists', preview.counts.checklists],
+    ['Comentarios', preview.counts.comments],
+    ['Adjuntos referenciados', preview.counts.attachmentsReferenced],
+    ['Dependencias', preview.counts.dependencies]
+  ];
+  document.getElementById('board-import-preview-title').textContent = preview.proposedName;
+  document.getElementById('board-import-file-info').textContent = `${preview.file.name} · ${formatFileSize(preview.file.sizeBytes)} · exportado ${formatTimelineDate(preview.exportedAt)}`;
+  document.getElementById('board-import-version').textContent = `Formato ${preview.formatVersion}`;
+  document.getElementById('board-import-counts').innerHTML = countLabels.map(([label, value]) => (
+    `<div><dt>${escapeHtml(label)}</dt><dd>${Number(value)}</dd></div>`
+  )).join('');
+  const warningContainer = document.getElementById('board-import-warnings');
+  warningContainer.classList.toggle('hidden', preview.warnings.length === 0);
+  warningContainer.innerHTML = preview.warnings.length
+    ? `<h4><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Revisa antes de importar</h4><ul>${preview.warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>`
+    : '';
+  document.getElementById('board-import-preview').classList.remove('hidden');
+}
+
+async function previewBoardImportFile(file) {
+  const previewSequence = ++boardImportPreviewSequence;
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  const status = document.getElementById('board-import-status');
+  const confirmButton = document.getElementById('modal-board-import-confirm');
+  boardImportState = { file: null, rawDocument: '', previewToken: null };
+  document.getElementById('board-import-preview').classList.add('hidden');
+  confirmButton.disabled = true;
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.json')) {
+    status.textContent = 'Selecciona un archivo con extensión .json.';
+    status.dataset.type = 'error';
+    return;
+  }
+  if (file.size > BOARD_IMPORT_MAX_BYTES) {
+    status.textContent = 'El archivo supera el límite de 10 MB.';
+    status.dataset.type = 'error';
+    return;
+  }
+  status.textContent = `Analizando ${file.name} (${formatFileSize(file.size)})…`;
+  status.dataset.type = 'loading';
+  try {
+    const rawDocument = await file.text();
+    const preview = await window.api.previewBoardImport(board.workspace_id, rawDocument, file);
+    if (!preview || previewSequence !== boardImportPreviewSequence) return;
+    boardImportState = { file, rawDocument, previewToken: preview.previewToken };
+    status.textContent = preview.warnings.length
+      ? 'Archivo válido con advertencias. Revisa el resumen antes de confirmar.'
+      : 'Archivo válido. Revisa el resumen antes de confirmar.';
+    status.dataset.type = preview.warnings.length ? 'warning' : 'success';
+    renderBoardImportPreview(preview);
+    confirmButton.disabled = !preview.canImport;
+  } catch (error) {
+    if (previewSequence !== boardImportPreviewSequence) return;
+    status.textContent = error.message || 'No se pudo analizar el archivo.';
+    status.dataset.type = 'error';
+  }
+}
+
+async function exportCurrentBoard() {
+  if (!state.currentBoardId) return;
+  document.getElementById('board-actions-dropdown').classList.remove('open');
+  showToast('Preparando exportación…', 'info');
+  try {
+    const result = await window.api.downloadBoardExport(state.currentBoardId);
+    if (!result) return;
+    const objectUrl = URL.createObjectURL(result.blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = result.fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+    showToast('Tablero exportado correctamente.', 'success');
+  } catch (error) {
+    showToast(error.message || 'No se pudo exportar el tablero.', 'error');
+  }
+}
+
+async function confirmBoardImport() {
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  const confirmButton = document.getElementById('modal-board-import-confirm');
+  const cancelButton = document.getElementById('modal-board-import-cancel');
+  const closeButton = document.getElementById('modal-board-import-close');
+  const status = document.getElementById('board-import-status');
+  if (!board || !boardImportState.previewToken) return;
+  confirmButton.disabled = true;
+  cancelButton.disabled = true;
+  closeButton.disabled = true;
+  status.textContent = 'Importando el tablero de forma segura…';
+  status.dataset.type = 'loading';
+  try {
+    const result = await window.api.importBoard(
+      board.workspace_id,
+      boardImportState.rawDocument,
+      boardImportState.file,
+      boardImportState.previewToken
+    );
+    if (!result) return;
+    localStorage.setItem(CURRENT_BOARD_KEY, String(result.board.id));
+    await loadBoards();
+    const resultContainer = document.getElementById('board-import-result');
+    const createdSummary = [
+      `${Number(result.counts.lists)} lista(s)`,
+      `${Number(result.counts.cards)} tarjeta(s)`,
+      `${Number(result.counts.labels)} etiqueta(s)`,
+      `${Number(result.counts.checklists)} checklist(s)`,
+      `${Number(result.counts.checklistItems)} elemento(s)`,
+      `${Number(result.counts.membersLinked)} miembro(s) vinculado(s)`,
+      `${Number(result.counts.membersSkipped)} miembro(s) omitido(s)`,
+      `${Number(result.counts.privateFilesSkipped)} archivo(s) privado(s) omitido(s)`
+    ];
+    resultContainer.innerHTML = `<i class="fas fa-circle-check" aria-hidden="true"></i><div><h3>Tablero importado</h3><p><strong>${escapeHtml(result.board.name)}</strong> se creó correctamente.</p><ul>${createdSummary.map((summary) => `<li>${escapeHtml(summary)}</li>`).join('')}</ul>${result.warnings.length ? `<div class="board-import-result-warnings"><strong>Advertencias</strong><ul>${result.warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join('')}</ul></div>` : ''}<button class="btn btn-accent btn-sm" id="board-import-open" type="button">Abrir tablero importado</button></div>`;
+    resultContainer.classList.remove('hidden');
+    document.getElementById('board-import-preview').classList.add('hidden');
+    document.getElementById('board-import-dropzone').classList.add('hidden');
+    confirmButton.classList.add('hidden');
+    cancelButton.disabled = false;
+    closeButton.disabled = false;
+    document.getElementById('modal-board-import-cancel').textContent = 'Cerrar';
+    status.textContent = '';
+    document.getElementById('board-import-open').addEventListener('click', async () => {
+      await loadState();
+      populateCatalogSelects();
+      applyBackground();
+      switchView(state.currentView, { persist: false });
+      closeBoardImportModal();
+      showToast('Tablero importado y abierto.', 'success');
+    });
+  } catch (error) {
+    status.textContent = error.message || 'No se pudo importar el tablero.';
+    status.dataset.type = 'error';
+    confirmButton.disabled = false;
+    cancelButton.disabled = false;
+    closeButton.disabled = false;
   }
 }
 
@@ -2850,6 +3047,11 @@ function renderTimelineEntry(entry) {
     && (canEdit || ['owner', 'admin'].includes(board?.role));
   const wasEdited = new Date(entry.updated_at).getTime() > new Date(entry.created_at).getTime() + 1000;
   const mentionedIds = (entry.mentions || []).map((mention) => mention.user_id);
+  const sourceAttribution = entry.source_author_name
+    ? `<p class="timeline-comment-source">Importado de <strong>${escapeHtml(entry.source_author_name)}</strong>${entry.source_created_at
+      ? ` · fecha original ${escapeHtml(formatTimelineDate(entry.source_created_at))}`
+      : ''}</p>`
+    : '';
   return `<article class="timeline-entry timeline-comment" data-comment-id="${entry.entry_id}">
     ${renderTimelineAvatar(entry)}
     <div class="timeline-entry-body">
@@ -2859,6 +3061,7 @@ function renderTimelineEntry(entry) {
       </div>
       <div class="timeline-comment-view">
         <p class="timeline-comment-content">${renderCommentContent(entry)}</p>
+        ${sourceAttribution}
         ${(canEdit || canDelete) ? `<div class="timeline-comment-actions">
           ${canEdit ? '<button type="button" data-comment-action="edit">Editar</button>' : ''}
           ${canDelete ? '<button type="button" data-comment-action="delete">Eliminar</button>' : ''}
@@ -4019,6 +4222,11 @@ function setupEventListeners() {
     document.getElementById('board-actions-dropdown').classList.remove('open');
     openBoardModal('duplicate');
   });
+  document.getElementById('board-menu-export').addEventListener('click', exportCurrentBoard);
+  document.getElementById('board-menu-import').addEventListener('click', () => {
+    document.getElementById('board-actions-dropdown').classList.remove('open');
+    openBoardImportModal();
+  });
   document.getElementById('board-menu-archive').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
     toggleBoardArchive();
@@ -4026,6 +4234,25 @@ function setupEventListeners() {
   document.getElementById('modal-board-close').addEventListener('click', closeBoardModal);
   document.getElementById('modal-board-cancel').addEventListener('click', closeBoardModal);
   document.getElementById('modal-board-save').addEventListener('click', saveBoard);
+  document.getElementById('modal-board-import-close').addEventListener('click', closeBoardImportModal);
+  document.getElementById('modal-board-import-cancel').addEventListener('click', closeBoardImportModal);
+  document.getElementById('modal-board-import-confirm').addEventListener('click', confirmBoardImport);
+  document.getElementById('board-import-file').addEventListener('change', (event) => {
+    previewBoardImportFile(event.target.files[0]);
+  });
+  const importDropzone = document.getElementById('board-import-dropzone');
+  ['dragenter', 'dragover'].forEach((eventName) => importDropzone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    importDropzone.classList.add('is-dragging');
+  }));
+  ['dragleave', 'drop'].forEach((eventName) => importDropzone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    importDropzone.classList.remove('is-dragging');
+  }));
+  importDropzone.addEventListener('drop', (event) => {
+    const file = event.dataTransfer.files[0];
+    previewBoardImportFile(file);
+  });
   document.getElementById('modal-invitations-close').addEventListener('click', closeInvitationsModal);
   document.getElementById('invitation-form').addEventListener('submit', submitEmailInvitation);
   document.getElementById('invitation-link-generate').addEventListener('click', generateInvitationLink);

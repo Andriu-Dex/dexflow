@@ -13,6 +13,9 @@ async function listTimeline(boardId, taskId, limit, offset, database = pool) {
          author.email AS actor_email,
          author.avatar_url AS actor_avatar_url,
          comment.content,
+         comment.source_author_name,
+         comment.source_author_email,
+         comment.source_created_at,
          NULL::varchar(64) AS action,
          '{}'::jsonb AS metadata,
          COALESCE(mentions.members, '[]'::jsonb) AS mentions
@@ -48,6 +51,9 @@ async function listTimeline(boardId, taskId, limit, offset, database = pool) {
          actor.email AS actor_email,
          actor.avatar_url AS actor_avatar_url,
          NULL::text AS content,
+         NULL::varchar(100) AS source_author_name,
+         NULL::varchar(255) AS source_author_email,
+         NULL::timestamptz AS source_created_at,
          activity.action,
          activity.metadata,
          '[]'::jsonb AS mentions

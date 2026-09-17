@@ -1,0 +1,271 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION_TESTS === 'true';
+
+test('board export/import round trip is complete, safe and atomic', {
+  skip: integrationEnabled ? false : 'Requires an isolated PostgreSQL test database.'
+}, async (context) => {
+  const { Pool } = require('pg');
+  const portabilityService = require('../src/services/board-portability.service');
+  const applicationPool = require('../src/config/database');
+  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  context.after(async () => {
+    await pool.query('DROP TRIGGER IF EXISTS test_reject_imported_comment ON comments');
+    await pool.query('DROP FUNCTION IF EXISTS test_reject_imported_comment()');
+    await pool.end();
+    await applicationPool.end();
+  });
+
+  const ownerResult = await pool.query(`
+    SELECT user_account.id, workspace.id AS workspace_id
+    FROM users AS user_account
+    JOIN workspaces AS workspace ON workspace.owner_id = user_account.id
+    WHERE user_account.email = 'legacy-migration@example.test'
+  `);
+  const owner = ownerResult.rows[0];
+  const memberResult = await pool.query(`
+    INSERT INTO users (email, name, password_hash)
+    VALUES ('portable-member@example.test', 'Miembro Portable', 'test-hash')
+    RETURNING id
+  `);
+  const memberId = memberResult.rows[0].id;
+  await pool.query(
+    `INSERT INTO workspace_members (workspace_id, user_id, role)
+     VALUES ($1, $2, 'member')`,
+    [owner.workspace_id, memberId]
+  );
+
+  const boardResult = await pool.query(
+    `INSERT INTO boards (workspace_id, owner_id, name, description, visibility)
+     VALUES ($1, $2, 'Portabilidad Ñ', 'Prueba de ida y vuelta', 'workspace')
+     RETURNING id`,
+    [owner.workspace_id, owner.id]
+  );
+  const sourceBoardId = boardResult.rows[0].id;
+  await pool.query(
+    `INSERT INTO board_members (board_id, user_id, role)
+     VALUES ($1, $2, 'owner'), ($1, $3, 'admin')`,
+    [sourceBoardId, owner.id, memberId]
+  );
+  const listResult = await pool.query(
+    `INSERT INTO columns (user_id, board_id, name, color, is_done, position_order)
+     VALUES ($1, $2, 'Pendiente', '#123456', FALSE, 0)
+     RETURNING id`,
+    [owner.id, sourceBoardId]
+  );
+  const subjectResult = await pool.query(
+    `INSERT INTO subjects (user_id, board_id, name, color)
+     VALUES ($1, $2, 'Producto', '#234567') RETURNING id`,
+    [owner.id, sourceBoardId]
+  );
+  const priorityResult = await pool.query(
+    `INSERT INTO priorities (user_id, board_id, name, color, icon, level)
+     VALUES ($1, $2, 'Alta', '#e2445c', '!', 3) RETURNING id`,
+    [owner.id, sourceBoardId]
+  );
+  const labelResult = await pool.query(
+    `INSERT INTO labels (board_id, created_by, name, color)
+     VALUES ($1, $2, 'Cliente', '#345678') RETURNING id`,
+    [sourceBoardId, owner.id]
+  );
+  await pool.query(
+    `INSERT INTO user_settings (
+       user_id, board_id, background_type, background_value, background_opacity,
+       color_rules_enabled, last_view
+     ) VALUES ($1, $2, 'gradient', 'linear-gradient(90deg, #123456 0%, #654321 100%)', 72, TRUE, 'map')`,
+    [owner.id, sourceBoardId]
+  );
+  await pool.query(
+    `INSERT INTO color_rules (user_id, board_id, target, column_name, value_text, color)
+     VALUES ($1, $2, 'subject', 'Materia', 'Producto', '#456789')`,
+    [owner.id, sourceBoardId]
+  );
+  const taskResult = await pool.query(
+    `INSERT INTO tasks (
+       user_id, board_id, name, notes, due_date, assignee, column_id, subject_id,
+       priority_id, position_order, description, start_at, due_at, timezone,
+       reminder_minutes_before, cover_color, address_text, location_name, latitude, longitude,
+       location_updated_at
+     ) VALUES (
+       $1, $2, 'Entrega portátil', 'Descripción', '2026-10-03', 'Legado', $3, $4,
+       $5, 0, 'Descripción', '2026-10-02T12:00:00Z', '2026-10-03T12:00:00Z',
+       'America/Guayaquil', 30, '#567890', 'Plaza Grande, Quito', 'Plaza Grande',
+       -0.220164, -78.512327, CURRENT_TIMESTAMP
+     ) RETURNING id`,
+    [owner.id, sourceBoardId, listResult.rows[0].id, subjectResult.rows[0].id, priorityResult.rows[0].id]
+  );
+  const taskId = taskResult.rows[0].id;
+  await pool.query(
+    `INSERT INTO tasks (
+       user_id, board_id, name, notes, assignee, column_id, position_order, description, deleted_at
+     ) VALUES ($1, $2, 'Tarjeta archivada', '', '', $3, 0, '', '2026-09-11T10:00:00Z')`,
+    [owner.id, sourceBoardId, listResult.rows[0].id]
+  );
+  await pool.query(
+    `INSERT INTO card_members (task_id, board_id, user_id, assigned_by)
+     VALUES ($1, $2, $3, $4)`,
+    [taskId, sourceBoardId, memberId, owner.id]
+  );
+  await pool.query(
+    `INSERT INTO card_labels (task_id, board_id, label_id, added_by)
+     VALUES ($1, $2, $3, $4)`,
+    [taskId, sourceBoardId, labelResult.rows[0].id, owner.id]
+  );
+  const checklistResult = await pool.query(
+    `INSERT INTO checklists (board_id, task_id, title, position_order, created_by)
+     VALUES ($1, $2, 'Revisión', 0, $3) RETURNING id`,
+    [sourceBoardId, taskId, owner.id]
+  );
+  await pool.query(
+    `INSERT INTO checklist_items (
+       checklist_id, board_id, title, is_completed, position_order, assignee_id, created_by
+     ) VALUES ($1, $2, 'Aprobar', TRUE, 0, $3, $4)`,
+    [checklistResult.rows[0].id, sourceBoardId, memberId, owner.id]
+  );
+  await pool.query(
+    `INSERT INTO attachments (
+       board_id, task_id, uploader_id, kind, status, display_name, external_url
+     ) VALUES ($1, $2, $3, 'external_link', 'ready', 'Especificación', 'https://example.test/spec')`,
+    [sourceBoardId, taskId, owner.id]
+  );
+  await pool.query(
+    `INSERT INTO attachments (
+       board_id, task_id, uploader_id, kind, status, display_name, original_name, mime_type,
+       extension, size_bytes, provider, provider_asset_id, provider_key, resource_type, delivery_type
+     ) VALUES (
+       $1, $2, $3, 'file', 'ready', 'Privado.pdf', 'Privado.pdf', 'application/pdf',
+       'pdf', 2048, 'cloudinary', 'portable-test-asset', 'private/provider/key', 'raw', 'authenticated'
+     )`,
+    [sourceBoardId, taskId, owner.id]
+  );
+  const commentResult = await pool.query(
+    `INSERT INTO comments (
+       board_id, task_id, author_id, content, source_author_name, source_author_email,
+       source_created_at, created_at, updated_at
+     ) VALUES (
+       $1, $2, $3, 'Comentario importable', 'Persona externa', 'external@example.test',
+       '2026-09-10T10:00:00Z', '2026-09-10T10:00:00Z', '2026-09-10T10:00:00Z'
+     ) RETURNING id`,
+    [sourceBoardId, taskId, owner.id]
+  );
+  await pool.query(
+    `INSERT INTO comment_mentions (comment_id, board_id, mentioned_user_id)
+     VALUES ($1, $2, $3)`,
+    [commentResult.rows[0].id, sourceBoardId, memberId]
+  );
+
+  const exported = await portabilityService.exportBoard(owner.id, sourceBoardId);
+  assert.equal(exported.document.board.lists[0].cards.length, 2);
+  assert.equal(exported.document.board.lists[0].cards[1].name, 'Tarjeta archivada');
+  assert.equal(exported.document.board.lists[0].cards[1].position, 1);
+  assert.equal(exported.contents.includes('private/provider/key'), false);
+  assert.equal(exported.document.board.lists[0].cards[0].attachments.length, 2);
+
+  const preview = await portabilityService.previewImport(
+    owner.id,
+    owner.workspace_id,
+    exported.contents,
+    { fileName: 'portabilidad.json', mimeType: 'application/json' }
+  );
+  assert.equal(preview.counts.cards, 2);
+  assert.equal(preview.counts.nonPortableFiles, 1);
+  assert.equal(preview.counts.membersUnresolved, 1);
+  assert.equal(preview.warnings.length >= 2, true);
+
+  const imported = await portabilityService.importBoard(
+    owner.id,
+    owner.workspace_id,
+    exported.contents,
+    preview.previewToken,
+    { fileName: 'portabilidad.json', mimeType: 'application/json' }
+  );
+  assert.notEqual(imported.board.id, sourceBoardId);
+  assert.equal(imported.board.visibility, 'private');
+  assert.equal(imported.counts.cards, 2);
+  assert.equal(imported.counts.externalLinks, 1);
+  assert.equal(imported.counts.privateFilesSkipped, 1);
+
+  const successAudit = await pool.query(
+    `SELECT COUNT(*)::int AS count FROM board_portability_events
+     WHERE actor_id = $1 AND result_board_id = $2 AND operation = 'import' AND status = 'succeeded'`,
+    [owner.id, imported.board.id]
+  );
+  assert.equal(successAudit.rows[0].count, 1);
+
+  const importedData = await pool.query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM attachments WHERE board_id = $1 AND kind = 'file') AS files,
+       (SELECT COUNT(*)::int FROM attachments WHERE board_id = $1 AND kind = 'external_link') AS links,
+       (SELECT COUNT(*)::int FROM comments WHERE board_id = $1 AND source_author_email = 'external@example.test') AS attributed_comments,
+       (SELECT COUNT(*)::int FROM board_members WHERE board_id = $1 AND role IN ('owner', 'member')) AS safe_members,
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND deleted_at IS NOT NULL) AS archived_cards`,
+    [imported.board.id]
+  );
+  assert.deepEqual(importedData.rows[0], {
+    files: 0,
+    links: 1,
+    attributed_comments: 1,
+    safe_members: 2,
+    archived_cards: 1
+  });
+
+  const secondExport = await portabilityService.exportBoard(owner.id, imported.board.id);
+  assert.equal(secondExport.document.board.settings.backgroundType, 'gradient');
+  assert.equal(secondExport.document.board.settings.lastView, 'map');
+  const roundTripCard = secondExport.document.board.lists[0].cards[0];
+  assert.equal(roundTripCard.name, 'Entrega portátil');
+  assert.equal(roundTripCard.location.addressText, 'Plaza Grande, Quito');
+  assert.equal(roundTripCard.checklists[0].items[0].completed, true);
+  assert.equal(roundTripCard.attachments[0].kind, 'externalLink');
+  assert.equal(roundTripCard.comments[0].createdAt, '2026-09-10T10:00:00.000Z');
+
+  await pool.query(`
+    CREATE FUNCTION test_reject_imported_comment() RETURNS trigger AS $$
+    BEGIN
+      IF NEW.source_author_email = 'external@example.test' THEN
+        RAISE EXCEPTION 'forced import failure';
+      END IF;
+      RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql
+  `);
+  await pool.query(`
+    CREATE TRIGGER test_reject_imported_comment
+    BEFORE INSERT ON comments
+    FOR EACH ROW EXECUTE FUNCTION test_reject_imported_comment()
+  `);
+  const boardCountBefore = await pool.query(
+    `SELECT COUNT(*)::int AS count FROM boards
+     WHERE workspace_id = $1 AND description = 'Prueba de ida y vuelta'`,
+    [owner.workspace_id]
+  );
+  const rollbackPreview = await portabilityService.previewImport(
+    owner.id,
+    owner.workspace_id,
+    exported.contents,
+    { fileName: 'rollback.json', mimeType: 'application/json' }
+  );
+  await assert.rejects(
+    portabilityService.importBoard(
+      owner.id,
+      owner.workspace_id,
+      exported.contents,
+      rollbackPreview.previewToken,
+      { fileName: 'rollback.json', mimeType: 'application/json' }
+    ),
+    /forced import failure/
+  );
+  const boardCountAfter = await pool.query(
+    `SELECT COUNT(*)::int AS count FROM boards
+     WHERE workspace_id = $1 AND description = 'Prueba de ida y vuelta'`,
+    [owner.workspace_id]
+  );
+  assert.equal(boardCountAfter.rows[0].count, boardCountBefore.rows[0].count);
+  const failedAudit = await pool.query(
+    `SELECT COUNT(*)::int AS count FROM board_portability_events
+     WHERE actor_id = $1 AND operation = 'import' AND status = 'failed' AND file_name = 'rollback.json'`,
+    [owner.id]
+  );
+  assert.equal(failedAudit.rows[0].count, 1);
+});

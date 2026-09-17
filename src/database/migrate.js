@@ -80,6 +80,10 @@ const migrations = [
   {
     name: '019_add_map_view_preference',
     path: path.join(__dirname, 'migrations', '019_add_map_view_preference.sql')
+  },
+  {
+    name: '020_add_board_portability_audit',
+    path: path.join(__dirname, 'migrations', '020_add_board_portability_audit.sql')
   }
 ];
 

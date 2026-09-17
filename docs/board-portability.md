@@ -1,0 +1,88 @@
+# Portabilidad de tableros JSON
+
+DexFlow puede descargar un tablero como un documento JSON portable e importarlo como un tablero
+nuevo. El formato no es un volcado de PostgreSQL: utiliza identificadores externos y un contrato
+versionado para que no exponga IDs internos ni dependa del esquema físico.
+
+## Flujo de usuario
+
+En **Acciones del tablero** se encuentran **Exportar JSON** e **Importar JSON**.
+
+La importación exige este flujo:
+
+1. Seleccionar o arrastrar un archivo `.json` de hasta 10 MB.
+2. Validar el formato y ver una previsualización con cantidades y advertencias.
+3. Confirmar la importación dentro de los siguientes 15 minutos.
+4. Crear un tablero privado nuevo mediante una única transacción.
+
+El tablero activo nunca se sobrescribe. Si ya existe el nombre, DexFlow añade `(importado)` o un
+sufijo numérico. Solo propietarios y administradores del espacio pueden importar; cualquier miembro
+del tablero, incluido un observador, puede exportar los datos que ya puede leer.
+
+## Contrato `dexflow-board` 1.0
+
+El documento declara `format: "dexflow-board"` y `formatVersion: "1.0"`. Los objetos usan IDs como
+`board_1`, `list_1` y `card_1`. Las colecciones se generan en orden determinista.
+
+Se incluyen:
+
+- nombre, descripción, visibilidad original y preferencias portables del tablero;
+- miembros como nombre y correo normalizado;
+- listas, tarjetas activas y archivadas, materias, prioridades y etiquetas;
+- responsables, fechas, finalización, recordatorios, color y ubicación de tarjetas;
+- checklists y sus elementos;
+- comentarios, menciones y atribución de autor original;
+- enlaces externos y metadatos no sensibles de archivos privados, incluido si actuaban como portada.
+
+No se incluyen secretos, IDs de base de datos, claves del proveedor, tokens, firmas, URL privada del
+archivo ni imágenes privadas de fondo. Los campos personalizados, dependencias, hitos, recursos y
+entregables todavía no existen en el modelo de DexFlow y por eso no forman parte de la versión 1.0.
+
+Cuando el dominio incorpore recursos, deberán modelarse como definiciones independientes del
+tablero (`human`, `hardware`, `software`, `service` o `economic`) y referenciarse desde las tarjetas
+mediante IDs portables. Un recurso humano no será automáticamente un miembro autenticado. De igual
+forma, los campos personalizados tendrán definiciones y valores tipados separados, y las
+dependencias usarán referencias entre tarjetas portables con validación de duplicados y ciclos.
+Estos cambios exigirán una versión posterior o una migración explícita del formato; no se agregarán
+claves opcionales ambiguas a 1.0.
+
+El archivo de ejemplo validado está en
+[`docs/examples/dexflow-board-v1.example.json`](examples/dexflow-board-v1.example.json).
+
+## Miembros, comentarios y adjuntos
+
+Durante la importación, un miembro solo se vincula cuando su correo ya corresponde a un usuario del
+espacio de destino. Los ausentes se muestran como advertencia, no se crean cuentas y nunca se
+conceden roles de propietario o administrador. Los usuarios vinculados ingresan como `member`; la
+persona que importa es la propietaria del tablero nuevo.
+
+Los comentarios se guardan bajo la identidad de quien ejecuta la importación para no suplantar
+usuarios. La interfaz muestra por separado el nombre y la fecha del autor original cuando existe.
+
+Los enlaces HTTP/HTTPS se recrean. Para un archivo privado solo se exportan nombre, MIME y tamaño;
+el binario no se incluye y no se recrea. Si era la portada, esa relación queda documentada en el
+JSON pero no puede reactivarse sin el binario. Esta omisión aparece en la previsualización y el resultado.
+
+## Validación y seguridad
+
+La API valida extensión, MIME, tamaño, JSON, versión, propiedades permitidas, tipos, fechas, zonas
+horarias, límites, duplicados y todas las referencias. Un token HMAC temporal liga la confirmación al
+contenido exacto, usuario y espacio previsualizados. Cambiar un byte obliga a analizar de nuevo.
+
+La creación usa una transacción y un bloqueo por espacio para resolver nombres concurrentes. Ante
+cualquier error se revierte el tablero completo. Exportaciones e importaciones correctas o fallidas
+se registran en `board_portability_events` sin guardar el contenido del archivo.
+
+## API
+
+- `GET /api/boards/:boardId/export`
+- `POST /api/boards/import/preview?workspace_id=:workspaceId`
+- `POST /api/boards/import?workspace_id=:workspaceId`
+
+Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
+`X-Import-Filename` y `X-Import-Mime`. La confirmación añade `X-Import-Token`.
+
+Para una futura versión del formato, se debe añadir un parser nuevo al registro de versiones y
+mantener el parser 1.0. Nunca se cambia retrospectivamente el significado de un documento 1.0.
+El esquema Zod de `src/validators/board-portability.schemas.js` es la fuente formal de verdad para
+validación; no se mantiene un JSON Schema manual que pueda divergir.
