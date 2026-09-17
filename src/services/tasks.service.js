@@ -6,6 +6,7 @@ const columnsRepository = require('../repositories/columns.repository');
 const catalogsRepository = require('../repositories/catalogs.repository');
 const membersRepository = require('../repositories/members.repository');
 const boardAccessService = require('./board-access.service');
+const cloudinaryAdapter = require('../integrations/cloudinary.adapter');
 const { ConflictError, NotFoundError, ValidationError } = require('../errors/AppError');
 
 async function authorizeIfBoardScoped(userId, boardId, operation) {
@@ -153,7 +154,27 @@ async function validateRelationships(userId, data, boardId) {
 
 async function getAllActive(userId, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
-  return await tasksRepository.findAllActive(userId, boardId);
+  const tasks = await tasksRepository.findAllActive(userId, boardId);
+  return tasks.map((task) => {
+    const {
+      cover_provider_key,
+      cover_extension,
+      cover_resource_type,
+      cover_delivery_type,
+      ...publicTask
+    } = task;
+    return {
+      ...publicTask,
+      cover_url: cover_provider_key
+        ? cloudinaryAdapter.generatePrivateDownloadUrl({
+          provider_key: cover_provider_key,
+          extension: cover_extension,
+          resource_type: cover_resource_type,
+          delivery_type: cover_delivery_type
+        }, { download: false, expiresInSeconds: 300 })
+        : null
+    };
+  });
 }
 
 async function getArchivedTasks(userId, boardId, limit, offset) {

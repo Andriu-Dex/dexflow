@@ -46,14 +46,21 @@ const renameAttachmentSchema = z.object({
   })
 });
 
+const coverAttachmentSchema = z.object({
+  params: z.object(taskParams),
+  body: z.object({ attachment_id: z.number().int().positive().nullable() })
+});
+
 const externalLinkSchema = z.object({
   params: z.object(taskParams),
   body: z.object({
     display_name: z.string().trim().min(1, 'El enlace necesita un nombre').max(255),
     url: z.string().url('Ingresa una URL válida').max(2048).refine((value) => {
       try {
-        const protocol = new URL(value).protocol;
-        return protocol === 'http:' || protocol === 'https:';
+        const parsedUrl = new URL(value);
+        return ['http:', 'https:'].includes(parsedUrl.protocol)
+          && !parsedUrl.username
+          && !parsedUrl.password;
       } catch {
         return false;
       }
@@ -68,5 +75,6 @@ module.exports = {
   createUploadSchema,
   confirmUploadSchema,
   renameAttachmentSchema,
+  coverAttachmentSchema,
   externalLinkSchema
 };

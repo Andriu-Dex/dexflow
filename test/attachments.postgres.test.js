@@ -129,6 +129,58 @@ test('attachments enforce board scope, write roles and one-use upload authorizat
     signature: responseSignature
   });
   assert.equal(confirmed.status, 'ready');
+  const cover = await attachmentsService.setTaskCover(owner.id, boardId, task.id, pending.id);
+  assert.equal(Number(cover.cover_attachment_id), Number(pending.id));
+  assert.match(cover.cover_url, /^https:\/\/api\.cloudinary\.com\//);
+  const taskWithCover = (await tasksService.getAllActive(viewerId, boardId))
+    .find((candidate) => candidate.id === task.id);
+  assert.equal(Number(taskWithCover.cover_attachment_id), Number(pending.id));
+  assert.match(taskWithCover.cover_url, /^https:\/\/api\.cloudinary\.com\//);
+  assert.equal('cover_provider_key' in taskWithCover, false);
+  const viewerAccess = await attachmentsService.getAttachmentAccess(
+    viewerId,
+    boardId,
+    task.id,
+    pending.id,
+    true
+  );
+  assert.match(viewerAccess.url, /^https:\/\/api\.cloudinary\.com\//);
+  await assert.rejects(
+    attachmentsService.getAttachmentAccess(outsiderId, boardId, task.id, pending.id, true),
+    (error) => error.statusCode === 404
+  );
+  await assert.rejects(
+    attachmentsService.setTaskCover(viewerId, boardId, task.id, null),
+    (error) => error.statusCode === 403
+  );
+
+  const unusualName = 'captura final (revisión) ñ.png';
+  const unusualIntent = await attachmentsService.createUpload(owner.id, boardId, task.id, {
+    original_name: unusualName,
+    mime_type: 'image/png',
+    size_bytes: 64
+  });
+  const unusualRow = await pool.query(
+    'SELECT original_name, display_name FROM attachments WHERE id = $1',
+    [unusualIntent.attachment.id]
+  );
+  assert.equal(unusualRow.rows[0].original_name, unusualName);
+  assert.equal(unusualRow.rows[0].display_name, unusualName);
+
+  const quotaAttempts = await Promise.allSettled(Array.from({ length: 26 }, (_, index) => (
+    attachmentsService.createUpload(owner.id, boardId, task.id, {
+      original_name: `quota-${index}.png`,
+      mime_type: 'image/png',
+      size_bytes: 10 * 1024 * 1024
+    })
+  )));
+  assert.equal(quotaAttempts.filter((result) => result.status === 'fulfilled').length, 24);
+  assert.equal(quotaAttempts.filter((result) => result.status === 'rejected').length, 2);
+  assert.equal(
+    quotaAttempts.filter((result) => result.status === 'rejected')
+      .every((result) => result.reason.statusCode === 409),
+    true
+  );
   await assert.rejects(
     attachmentsService.confirmUpload(owner.id, boardId, task.id, pending.id, {
       upload_token: intent.upload.token,
@@ -153,4 +205,15 @@ test('attachments enforce board scope, write roles and one-use upload authorizat
     'attachment.link_created',
     'attachment.created'
   ]);
+
+  await assert.rejects(
+    attachmentsService.deleteAttachment(outsiderId, boardId, task.id, link.id),
+    (error) => error.statusCode === 404
+  );
+  await attachmentsService.deleteAttachment(owner.id, boardId, task.id, link.id);
+  assert.equal(
+    (await attachmentsService.listAttachments(viewerId, boardId, task.id))
+      .some((attachment) => attachment.id === link.id),
+    false
+  );
 });

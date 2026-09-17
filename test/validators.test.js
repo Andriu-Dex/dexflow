@@ -322,3 +322,22 @@ test('comment schemas bound content, mentions and timeline pagination', () => {
     query: { limit: 25, offset: 0 }
   });
 });
+
+test('attachment schemas accept web links without embedded credentials', () => {
+  const schemas = require('../src/validators/attachment.schemas');
+  assert.deepEqual(schemas.externalLinkSchema.parse({
+    params: { boardId: '2', taskId: '3' },
+    body: { display_name: '  Diseño  ', url: 'https://example.test/design' }
+  }).body, {
+    display_name: 'Diseño',
+    url: 'https://example.test/design'
+  });
+  assert.throws(() => schemas.externalLinkSchema.parse({
+    params: { boardId: '2', taskId: '3' },
+    body: { display_name: 'Credenciales', url: 'https://user:secret@example.test/file' }
+  }));
+  assert.throws(() => schemas.externalLinkSchema.parse({
+    params: { boardId: '2', taskId: '3' },
+    body: { display_name: 'Script', url: 'javascript:alert(1)' }
+  }));
+});

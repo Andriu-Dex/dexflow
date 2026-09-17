@@ -83,13 +83,31 @@ const commentCountJoin = `
   ) comment_summary ON TRUE
 `;
 
+const coverSelection = `
+  cover_attachment.provider_key AS cover_provider_key,
+  cover_attachment.extension AS cover_extension,
+  cover_attachment.resource_type AS cover_resource_type,
+  cover_attachment.delivery_type AS cover_delivery_type
+`;
+
+const coverJoin = `
+  LEFT JOIN attachments AS cover_attachment
+    ON cover_attachment.id = t.cover_attachment_id
+    AND cover_attachment.task_id = t.id
+    AND cover_attachment.board_id = t.board_id
+    AND cover_attachment.kind = 'file'
+    AND cover_attachment.status = 'ready'
+    AND cover_attachment.mime_type LIKE 'image/%'
+`;
+
 async function findAllActive(userId, boardId, database = pool) {
   const scope = getScope(userId, boardId);
   // Return all tasks that are not soft-deleted
   const result = await database.query(`
     SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color,
       p.name as priority_name, p.color as priority_color, p.icon as priority_icon,
-      ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}, ${commentCountSelection}
+      ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}, ${commentCountSelection},
+      ${coverSelection}
     FROM tasks t
     LEFT JOIN columns c ON t.column_id = c.id
     LEFT JOIN subjects s ON t.subject_id = s.id
@@ -98,6 +116,7 @@ async function findAllActive(userId, boardId, database = pool) {
     ${labelJoin}
     ${checklistProgressJoin}
     ${commentCountJoin}
+    ${coverJoin}
     WHERE t.${scope.column} = $1 AND t.deleted_at IS NULL
     ORDER BY c.position_order ASC, c.id ASC, t.position_order ASC, t.created_at ASC, t.id ASC
   `, [scope.value]);
@@ -316,6 +335,10 @@ async function update(
          ELSE completed_at
        END,
        cover_color = CASE WHEN $19 THEN $20 ELSE cover_color END,
+       cover_attachment_id = CASE
+         WHEN $19 AND $20 IS NOT NULL THEN NULL
+         ELSE cover_attachment_id
+       END,
        updated_at = CURRENT_TIMESTAMP
      WHERE id = $6 AND ${scope.column} = $7 AND deleted_at IS NULL RETURNING *`,
     [

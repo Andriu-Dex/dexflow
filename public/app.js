@@ -794,6 +794,8 @@ async function loadState() {
       isCompleted: Boolean(t.completed_at),
       completedAt: t.completed_at || null,
       coverColor: safeColor(t.cover_color, null),
+      coverAttachmentId: t.cover_attachment_id ? Number(t.cover_attachment_id) : null,
+      coverUrl: t.cover_url || null,
       labels: Array.isArray(t.labels) ? t.labels : [],
       members: Array.isArray(t.members) ? t.members : [],
       checklistTotal: Number(t.checklist_total) || 0,
@@ -1116,7 +1118,9 @@ function renderTable() {
         <td class="cell-checkbox"><input type="checkbox" data-id="${task.id}"></td>
         <td class="cell-name">
           <i class="fas ${task.isCompleted ? 'fa-check-circle task-completed-icon' : 'fa-file-alt'} task-icon"></i>
-          ${task.coverColor ? `<span class="table-cover-color" style="background:${task.coverColor};" title="Portada de color"></span>` : ''}
+          ${task.coverUrl
+            ? `<img class="table-cover-image" src="${escapeAttribute(task.coverUrl)}" alt="" title="Portada de imagen">`
+            : task.coverColor ? `<span class="table-cover-color" style="background:${task.coverColor};" title="Portada de color"></span>` : ''}
           <span class="task-name-content">
             <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
             ${renderTaskLabels(task, 3)}
@@ -1174,7 +1178,9 @@ function renderKanban() {
 
       return `
         <div class="kanban-card ${doneClass}" draggable="${canWrite}" data-id="${task.id}" style="${cardStyle}">
-          ${task.coverColor ? `<div class="kanban-card-cover" style="background:${task.coverColor};" aria-label="Portada de color"></div>` : ''}
+          ${task.coverUrl
+            ? `<img class="kanban-card-cover kanban-card-cover-image" src="${escapeAttribute(task.coverUrl)}" alt="Portada de la tarjeta">`
+            : task.coverColor ? `<div class="kanban-card-cover" style="background:${task.coverColor};" aria-label="Portada de color"></div>` : ''}
           <div class="card-title">${escapeHtml(task.name)}</div>
           ${renderTaskLabels(task, 3)}
           ${task.fecha ? `<div class="card-date"><i class="far fa-calendar"></i> ${formatDate(task.fecha)}</div>` : ''}
@@ -1821,7 +1827,9 @@ function openTaskDetailModal(taskId) {
 
   const body = document.getElementById('detail-body');
   body.innerHTML = `
-    ${task.coverColor ? `<div class="detail-cover" style="background:${task.coverColor};" aria-label="Portada de color"></div>` : ''}
+    ${task.coverUrl
+      ? `<img class="detail-cover detail-cover-image" src="${escapeAttribute(task.coverUrl)}" alt="Portada de la tarjeta">`
+      : task.coverColor ? `<div class="detail-cover" style="background:${task.coverColor};" aria-label="Portada de color"></div>` : ''}
     <div class="detail-title">${escapeHtml(task.name)}</div>
     <div class="detail-grid">
       <div class="detail-row">
@@ -1980,6 +1988,7 @@ function renderDetailAttachments(taskId, attachments) {
         <span class="attachment-metadata">${escapeHtml(metadata)}</span>
       </div>
       <div class="attachment-actions">
+        ${canWrite && attachment.mime_type?.startsWith('image/') ? `<button type="button" data-action="cover" title="${state.tasks.find((task) => task.id === taskId)?.coverAttachmentId === attachment.id ? 'Quitar portada' : 'Usar como portada'}" aria-label="${state.tasks.find((task) => task.id === taskId)?.coverAttachmentId === attachment.id ? 'Quitar imagen de portada' : 'Usar imagen como portada'}"><i class="fas ${state.tasks.find((task) => task.id === taskId)?.coverAttachmentId === attachment.id ? 'fa-times-circle' : 'fa-image'}"></i></button>` : ''}
         <button type="button" data-action="open" title="${attachment.kind === 'file' ? 'Descargar' : 'Abrir enlace'}" aria-label="${attachment.kind === 'file' ? 'Descargar' : 'Abrir enlace'}"><i class="fas ${attachment.kind === 'file' ? 'fa-download' : 'fa-external-link-alt'}"></i></button>
         ${canWrite ? `<button type="button" data-action="rename" title="Renombrar" aria-label="Renombrar adjunto"><i class="fas fa-pen"></i></button>
           <button type="button" data-action="delete" title="Eliminar" aria-label="Eliminar adjunto"><i class="fas fa-trash-alt"></i></button>` : ''}
@@ -2052,6 +2061,28 @@ function bindAttachmentRows(taskId, attachments) {
         showToast('Adjunto renombrado', 'success');
       } catch (error) {
         showToast(error.message || 'No se pudo renombrar el adjunto', 'error');
+      }
+      return;
+    }
+    if (button.dataset.action === 'cover') {
+      const task = state.tasks.find((candidate) => candidate.id === taskId);
+      const nextAttachmentId = task?.coverAttachmentId === attachment.id ? null : attachment.id;
+      try {
+        const cover = await window.api.setAttachmentCover(
+          state.currentBoardId,
+          taskId,
+          nextAttachmentId
+        );
+        if (task) {
+          task.coverAttachmentId = cover.cover_attachment_id ? Number(cover.cover_attachment_id) : null;
+          task.coverUrl = cover.cover_url || null;
+          task.coverColor = safeColor(cover.cover_color, null);
+        }
+        refreshCurrentView();
+        openTaskDetailModal(taskId);
+        showToast(nextAttachmentId ? 'Portada actualizada' : 'Portada eliminada', 'success');
+      } catch (error) {
+        showToast(error.message || 'No se pudo actualizar la portada', 'error');
       }
       return;
     }
@@ -2477,6 +2508,8 @@ function activityMessage(action) {
     'card.moved': 'movió la tarjeta a otra lista',
     'card.moved_in': 'movió la tarjeta a este tablero',
     'card.moved_out': 'movió la tarjeta fuera de este tablero',
+    'card.cover_changed': 'actualizó la portada de la tarjeta',
+    'card.cover_removed': 'quitó la portada de la tarjeta',
     'checklist.created': 'agregó un checklist',
     'checklist.updated': 'actualizó un checklist',
     'checklist.deleted': 'eliminó un checklist',

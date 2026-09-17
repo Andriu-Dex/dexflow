@@ -228,6 +228,57 @@ async function renameAttachment(userId, boardId, taskId, attachmentId, displayNa
   return attachment;
 }
 
+async function setTaskCover(userId, boardId, taskId, attachmentId) {
+  await boardAccessService.authorizeBoard(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  return runInTransaction(async (client) => {
+    let attachment = null;
+    if (attachmentId !== null) {
+      attachment = await attachmentsRepository.findById(
+        boardId,
+        taskId,
+        attachmentId,
+        client,
+        true
+      );
+      if (
+        !attachment
+        || attachment.status !== 'ready'
+        || attachment.kind !== 'file'
+        || !attachment.mime_type.startsWith('image/')
+      ) {
+        throw attachmentNotFound();
+      }
+    }
+    const task = await attachmentsRepository.setTaskCover(
+      boardId,
+      taskId,
+      attachmentId,
+      client
+    );
+    if (!task) throw attachmentNotFound();
+    await activitiesRepository.create({
+      boardId,
+      actorId: userId,
+      taskId,
+      action: attachmentId === null ? 'card.cover_removed' : 'card.cover_changed',
+      metadata: {
+        task_id: taskId,
+        ...(attachmentId === null ? {} : { attachment_id: attachmentId })
+      }
+    }, client);
+    return {
+      cover_attachment_id: task.cover_attachment_id,
+      cover_color: task.cover_color,
+      cover_url: attachment
+        ? cloudinaryAdapter.generatePrivateDownloadUrl(attachment, {
+          download: false,
+          expiresInSeconds: 300
+        })
+        : null
+    };
+  });
+}
+
 async function getAttachmentAccess(userId, boardId, taskId, attachmentId, preview) {
   await boardAccessService.authorizeBoard(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
   const attachment = await attachmentsRepository.findById(boardId, taskId, attachmentId);
@@ -323,6 +374,7 @@ module.exports = {
   confirmUpload,
   createExternalLink,
   renameAttachment,
+  setTaskCover,
   getAttachmentAccess,
   deleteAttachment,
   cleanupOrphans,

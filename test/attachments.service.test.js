@@ -51,6 +51,14 @@ test('file validation checks extension, MIME and maximum size together', () => {
     () => attachmentsService.getFileDescriptor('informe.pdf', 'application/pdf', 11 * 1024 * 1024),
     (error) => error.statusCode === 400
   );
+  assert.deepEqual(
+    attachmentsService.getFileDescriptor(
+      'planificación final.docx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      2048
+    ),
+    { extension: 'docx', resourceType: 'raw' }
+  );
 });
 
 test('attachment reads hide cards outside the authorized board', async (context) => {
@@ -131,4 +139,26 @@ test('provider deletion failures keep metadata for a cleanup retry', async (cont
   assert.equal(await attachmentsService.deleteAttachment(7, 2, 3, 5), true);
   assert.deepEqual(retry, { id: 5, message: 'provider unavailable' });
   assert.deepEqual(statements, ['BEGIN', 'COMMIT', 'RELEASE']);
+});
+
+test('only a ready image from the same card can become its cover', async (context) => {
+  replaceMethod(context, boardAccessService, 'authorizeBoard', async () => ({}));
+  replaceMethod(context, attachmentsRepository, 'findById', async () => ({
+    id: 5,
+    kind: 'file',
+    status: 'ready',
+    mime_type: 'application/pdf'
+  }));
+  let updateCalled = false;
+  replaceMethod(context, attachmentsRepository, 'setTaskCover', async () => {
+    updateCalled = true;
+  });
+  const { statements } = createTransaction(context);
+
+  await assert.rejects(
+    attachmentsService.setTaskCover(7, 2, 3, 5),
+    (error) => error.statusCode === 404
+  );
+  assert.equal(updateCalled, false);
+  assert.deepEqual(statements, ['BEGIN', 'ROLLBACK', 'RELEASE']);
 });

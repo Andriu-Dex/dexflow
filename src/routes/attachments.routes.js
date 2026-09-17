@@ -28,6 +28,11 @@ router.post(
   attachmentsController.createExternalLink
 );
 router.patch(
+  '/cover',
+  validate(schemas.coverAttachmentSchema),
+  attachmentsController.setTaskCover
+);
+router.patch(
   '/:attachmentId',
   validate(schemas.renameAttachmentSchema),
   attachmentsController.renameAttachment

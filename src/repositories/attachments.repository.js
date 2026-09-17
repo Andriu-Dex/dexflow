@@ -151,6 +151,37 @@ async function rename(boardId, taskId, attachmentId, displayName, database = poo
   return result.rows[0] || null;
 }
 
+async function setTaskCover(boardId, taskId, attachmentId, database = pool) {
+  const result = attachmentId === null
+    ? await database.query(
+      `UPDATE tasks
+       SET cover_attachment_id = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND board_id = $2 AND deleted_at IS NULL
+       RETURNING id, cover_attachment_id, cover_color`,
+      [taskId, boardId]
+    )
+    : await database.query(
+      `UPDATE tasks AS task
+       SET cover_attachment_id = $3, cover_color = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE task.id = $1
+         AND task.board_id = $2
+         AND task.deleted_at IS NULL
+         AND EXISTS (
+           SELECT 1
+           FROM attachments AS attachment
+           WHERE attachment.id = $3
+             AND attachment.task_id = task.id
+             AND attachment.board_id = task.board_id
+             AND attachment.kind = 'file'
+             AND attachment.status = 'ready'
+             AND attachment.mime_type LIKE 'image/%'
+         )
+       RETURNING task.id, task.cover_attachment_id, task.cover_color`,
+      [taskId, boardId, attachmentId]
+    );
+  return result.rows[0] || null;
+}
+
 async function markDeleting(boardId, taskId, attachmentId, database = pool) {
   const result = await database.query(
     `UPDATE attachments
@@ -209,6 +240,7 @@ module.exports = {
   confirmFile,
   createExternalLink,
   rename,
+  setTaskCover,
   markDeleting,
   remove,
   recordCleanupFailure,

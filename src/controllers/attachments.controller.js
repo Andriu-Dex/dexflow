@@ -57,6 +57,18 @@ async function renameAttachment(req, res, next) {
   }
 }
 
+async function setTaskCover(req, res, next) {
+  try {
+    const cover = await attachmentsService.setTaskCover(
+      ...context(req),
+      req.body.attachment_id
+    );
+    res.status(200).json({ data: cover });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function getAttachmentAccess(req, res, next) {
   try {
     const access = await attachmentsService.getAttachmentAccess(
@@ -88,6 +100,7 @@ module.exports = {
   confirmUpload,
   createExternalLink,
   renameAttachment,
+  setTaskCover,
   getAttachmentAccess,
   deleteAttachment
 };

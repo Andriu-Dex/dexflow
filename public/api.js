@@ -223,6 +223,13 @@ class ApiClient {
       { display_name: displayName }
     );
   }
+  static async setAttachmentCover(boardId, taskId, attachmentId) {
+    return this.request(
+      this.attachmentEndpoint(boardId, taskId, '/cover'),
+      'PATCH',
+      { attachment_id: attachmentId }
+    );
+  }
   static async deleteAttachment(boardId, taskId, attachmentId) {
     return this.delete(this.attachmentEndpoint(boardId, taskId, `/${attachmentId}`));
   }
