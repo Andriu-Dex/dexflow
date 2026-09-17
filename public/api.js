@@ -126,6 +126,12 @@ class ApiClient {
       position_order: positionOrder
     });
   }
+  static async copyTask(boardId, id, destination) {
+    return this.post(this.boardEndpoint(boardId, `/tasks/${id}/copy`), destination);
+  }
+  static async moveTask(boardId, id, destination) {
+    return this.post(this.boardEndpoint(boardId, `/tasks/${id}/move`), destination);
+  }
   static async deleteTask(boardId, id) { return this.delete(this.boardEndpoint(boardId, `/tasks/${id}`)); }
   static async restoreTask(boardId, id) {
     return this.post(this.boardEndpoint(boardId, `/tasks/${id}/restore`));

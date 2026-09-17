@@ -106,6 +106,16 @@ function applyBoardPermissions() {
     const control = document.getElementById(id);
     if (control) control.disabled = !canWrite;
   });
+  const transferButton = document.getElementById('detail-btn-transfer');
+  if (transferButton) {
+    const hasWritableDestination = state.boards.some((candidate) => (
+      !candidate.is_archived && ['owner', 'admin', 'member'].includes(candidate.role)
+    ));
+    transferButton.disabled = !board || !hasWritableDestination;
+    transferButton.title = transferButton.disabled
+      ? 'Necesitas acceso de edición a un tablero de destino'
+      : 'Copiar o mover esta tarjeta';
+  }
   const editButton = document.getElementById('btn-edit-board');
   const duplicateButton = document.getElementById('btn-duplicate-board');
   const archiveButton = document.getElementById('btn-toggle-board-archive');
@@ -1481,6 +1491,151 @@ async function copyCurrentTaskLink() {
   }
 }
 
+let transferColumnsRequest = 0;
+
+function writableDestinationBoards() {
+  return state.boards.filter((board) => (
+    !board.is_archived && ['owner', 'admin', 'member'].includes(board.role)
+  ));
+}
+
+function updateTaskTransferForm() {
+  const operation = document.getElementById('transfer-operation').value;
+  const destinationBoardId = Number(document.getElementById('transfer-board').value);
+  const isCrossBoard = destinationBoardId !== state.currentBoardId;
+  const nameGroup = document.getElementById('transfer-name-group');
+  const nameInput = document.getElementById('transfer-name');
+  const saveButton = document.getElementById('modal-transfer-save');
+  nameGroup.classList.toggle('hidden', operation !== 'copy');
+  nameInput.required = operation === 'copy';
+  saveButton.innerHTML = operation === 'copy'
+    ? '<i class="far fa-copy"></i> Copiar tarjeta'
+    : '<i class="fas fa-arrow-right"></i> Mover tarjeta';
+
+  let message = 'La tarjeta conservará sus datos, responsables, etiquetas y checklists.';
+  if (operation === 'copy') {
+    message += ' Los comentarios, la actividad y los archivos no se copian.';
+  } else if (isCrossBoard) {
+    message = 'Se creará la tarjeta en el tablero de destino y el original quedará archivado con su conversación e historial. Solo se conservarán responsables, etiquetas, materia y prioridad que también existan en el destino.';
+  } else {
+    message = 'La tarjeta conservará su conversación, actividad y enlace dentro de este tablero.';
+  }
+  document.getElementById('transfer-notice').textContent = message;
+}
+
+async function loadTaskTransferColumns(boardId, preferredColumnId = null) {
+  const requestId = ++transferColumnsRequest;
+  const select = document.getElementById('transfer-column');
+  const help = document.getElementById('transfer-column-help');
+  const saveButton = document.getElementById('modal-transfer-save');
+  select.disabled = true;
+  saveButton.disabled = true;
+  select.replaceChildren(new Option('Cargando listas…', ''));
+  help.textContent = '';
+
+  try {
+    const columns = boardId === state.currentBoardId
+      ? state.columns.map((column) => ({ id: column.id, name: column.label }))
+      : await window.api.getColumns(boardId);
+    if (requestId !== transferColumnsRequest) return;
+    if (columns.length === 0) {
+      select.replaceChildren(new Option('Este tablero no tiene listas', ''));
+      help.textContent = 'Crea una lista en el tablero de destino antes de continuar.';
+      return;
+    }
+    select.replaceChildren(...columns.map((column) => new Option(column.name, column.id)));
+    if (preferredColumnId && columns.some((column) => column.id === preferredColumnId)) {
+      select.value = String(preferredColumnId);
+    }
+    select.disabled = false;
+    saveButton.disabled = false;
+  } catch (error) {
+    if (requestId !== transferColumnsRequest) return;
+    console.error(error);
+    select.replaceChildren(new Option('No se pudieron cargar las listas', ''));
+    help.textContent = error.message || 'Intenta nuevamente.';
+  }
+}
+
+async function openTaskTransferModal() {
+  const task = state.tasks.find((candidate) => candidate.id === currentDetailTaskId);
+  if (!task) return;
+  const destinationBoards = writableDestinationBoards();
+  if (destinationBoards.length === 0) {
+    showToast('No tienes un tablero de destino con permiso de edición', 'error');
+    return;
+  }
+
+  const operation = document.getElementById('transfer-operation');
+  operation.value = 'copy';
+  const moveOption = operation.querySelector('option[value="move"]');
+  moveOption.disabled = !canWriteCurrentBoard();
+  const name = `${task.name.slice(0, 247)} (copia)`;
+  document.getElementById('transfer-name').value = name;
+  const boardSelect = document.getElementById('transfer-board');
+  boardSelect.replaceChildren(...destinationBoards.map((board) => new Option(board.name, board.id)));
+  const currentIsWritable = destinationBoards.some((board) => board.id === state.currentBoardId);
+  boardSelect.value = String(currentIsWritable ? state.currentBoardId : destinationBoards[0].id);
+  document.getElementById('modal-task-transfer').classList.remove('hidden');
+  updateTaskTransferForm();
+  await loadTaskTransferColumns(Number(boardSelect.value), task.columnId);
+}
+
+function closeTaskTransferModal() {
+  transferColumnsRequest += 1;
+  document.getElementById('modal-task-transfer').classList.add('hidden');
+}
+
+async function submitTaskTransfer(event) {
+  event.preventDefault();
+  const taskId = currentDetailTaskId;
+  const sourceBoardId = state.currentBoardId;
+  if (!taskId || !sourceBoardId) return;
+  const operation = document.getElementById('transfer-operation').value;
+  const destinationBoardId = Number(document.getElementById('transfer-board').value);
+  const destinationColumnId = Number(document.getElementById('transfer-column').value);
+  if (!destinationBoardId || !destinationColumnId) {
+    showToast('Selecciona un tablero y una lista de destino', 'error');
+    return;
+  }
+  if (operation === 'move' && destinationBoardId !== sourceBoardId) {
+    const confirmed = await showConfirmModal(
+      'Al mover entre tableros, el original quedará archivado con sus comentarios y actividad. ¿Deseas continuar?'
+    );
+    if (!confirmed) return;
+  }
+
+  const saveButton = document.getElementById('modal-transfer-save');
+  saveButton.disabled = true;
+  try {
+    const payload = {
+      destination_board_id: destinationBoardId,
+      destination_column_id: destinationColumnId,
+      ...(operation === 'copy' ? { name: document.getElementById('transfer-name').value.trim() } : {})
+    };
+    const result = operation === 'copy'
+      ? await window.api.copyTask(sourceBoardId, taskId, payload)
+      : await window.api.moveTask(sourceBoardId, taskId, payload);
+
+    closeTaskTransferModal();
+    closeTaskDetailModal();
+    state.currentBoardId = result.destination_board_id;
+    localStorage.setItem(CURRENT_BOARD_KEY, String(state.currentBoardId));
+    await loadState();
+    populateCatalogSelects();
+    applyBackground();
+    switchView(state.currentView, { persist: false });
+    renderBoardSelector();
+    openTaskDetailModal(result.task.id);
+    showToast(operation === 'copy' ? 'Tarjeta copiada' : 'Tarjeta movida', 'success');
+  } catch (error) {
+    console.error(error);
+    showToast(error.message || 'No se pudo completar la acción', 'error');
+  } finally {
+    saveButton.disabled = false;
+  }
+}
+
 function getTaskLinkContext() {
   const parameters = new URLSearchParams(window.location.hash.slice(1));
   const boardId = Number(parameters.get('board'));
@@ -2049,6 +2204,10 @@ function activityMessage(action) {
     'card.labels_changed': 'actualizó las etiquetas',
     'card.archived': 'archivó la tarjeta',
     'card.restored': 'restauró la tarjeta',
+    'card.copied': 'copió la tarjeta',
+    'card.moved': 'movió la tarjeta a otra lista',
+    'card.moved_in': 'movió la tarjeta a este tablero',
+    'card.moved_out': 'movió la tarjeta fuera de este tablero',
     'checklist.created': 'agregó un checklist',
     'checklist.updated': 'actualizó un checklist',
     'checklist.deleted': 'eliminó un checklist',
@@ -3621,11 +3780,21 @@ function setupEventListeners() {
     if (currentDetailTaskId) openEditTaskModal(currentDetailTaskId);
   });
   document.getElementById('detail-btn-copy-link').addEventListener('click', copyCurrentTaskLink);
+  document.getElementById('detail-btn-transfer').addEventListener('click', openTaskTransferModal);
   document.getElementById('detail-btn-delete').addEventListener('click', () => {
     if (currentDetailTaskId) {
       deleteTask(currentDetailTaskId);
       closeTaskDetailModal();
     }
+  });
+
+  document.getElementById('modal-transfer-close').addEventListener('click', closeTaskTransferModal);
+  document.getElementById('modal-transfer-cancel').addEventListener('click', closeTaskTransferModal);
+  document.getElementById('task-transfer-form').addEventListener('submit', submitTaskTransfer);
+  document.getElementById('transfer-operation').addEventListener('change', updateTaskTransferForm);
+  document.getElementById('transfer-board').addEventListener('change', async (event) => {
+    updateTaskTransferForm();
+    await loadTaskTransferColumns(Number(event.target.value));
   });
 
   // Edit task modal buttons

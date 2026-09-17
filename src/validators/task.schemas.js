@@ -68,6 +68,14 @@ const reorderTaskSchema = z.object({
   })
 });
 
+const transferTaskSchema = z.object({
+  body: z.object({
+    destination_board_id: z.number().int().positive('El tablero de destino no es válido'),
+    destination_column_id: z.number().int().positive('La lista de destino no es válida'),
+    name: z.string().trim().min(1, 'El nombre no puede estar vacío').max(255).optional()
+  })
+});
+
 const archivedTasksSchema = z.object({
   query: z.object({
     limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -86,6 +94,7 @@ const subtaskSchema = z.object({
 module.exports = {
   taskSchema,
   reorderTaskSchema,
+  transferTaskSchema,
   archivedTasksSchema,
   subtaskSchema
 };

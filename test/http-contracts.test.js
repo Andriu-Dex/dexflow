@@ -25,6 +25,7 @@ const originalListBoards = boardsService.listBoards;
 const originalUpdateBoard = boardsService.updateBoard;
 const originalGetAllColumns = columnsService.getAllColumns;
 const originalGetAllTasks = tasksService.getAllActive;
+const originalCopyTask = tasksService.copyTask;
 const originalListChecklists = checklistsService.listChecklists;
 const originalListTimeline = commentsService.listTimeline;
 const originalGetSettings = settingsService.getSettings;
@@ -61,6 +62,7 @@ test.after(async () => {
   boardsService.updateBoard = originalUpdateBoard;
   columnsService.getAllColumns = originalGetAllColumns;
   tasksService.getAllActive = originalGetAllTasks;
+  tasksService.copyTask = originalCopyTask;
   checklistsService.listChecklists = originalListChecklists;
   commentsService.listTimeline = originalListTimeline;
   settingsService.getSettings = originalGetSettings;
@@ -264,6 +266,50 @@ test('nested task routes pass the validated board context to the service', async
     assert.equal(response.status, 200);
     assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
     assert.equal(body.data[0].board_id, 12);
+  });
+});
+
+test('card copy routes validate destinations and pass the authenticated context', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  tasksService.copyTask = async (userId, taskId, input, boardId) => {
+    serviceInput = { userId, taskId, input, boardId };
+    return {
+      task: { id: 18, board_id: input.destination_board_id, name: input.name },
+      destination_board_id: input.destination_board_id,
+      source_archived: false,
+      copied_discussion: false
+    };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/tasks/9/copy`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        destination_board_id: 20,
+        destination_column_id: 4,
+        name: 'Copia segura'
+      })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.deepEqual(serviceInput, {
+      userId: 7,
+      taskId: 9,
+      boardId: 12,
+      input: {
+        destination_board_id: 20,
+        destination_column_id: 4,
+        name: 'Copia segura'
+      }
+    });
+    assert.equal(body.data.task.id, 18);
   });
 });
 

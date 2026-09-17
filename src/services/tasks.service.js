@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const activitiesRepository = require('../repositories/activities.repository');
+const cardTransfersRepository = require('../repositories/card-transfers.repository');
 const tasksRepository = require('../repositories/tasks.repository');
 const columnsRepository = require('../repositories/columns.repository');
 const catalogsRepository = require('../repositories/catalogs.repository');
@@ -282,6 +283,119 @@ async function reorderTask(userId, id, columnId, positionOrder, boardId) {
   return updated;
 }
 
+async function copyTask(userId, id, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
+  await boardAccessService.authorizeBoard(
+    userId,
+    data.destination_board_id,
+    boardAccessService.BOARD_OPERATIONS.WRITE
+  );
+
+  return runCardTransaction(async (client) => {
+    const task = await cardTransfersRepository.copyCard({
+      actorId: userId,
+      sourceBoardId: boardId,
+      taskId: id,
+      destinationBoardId: data.destination_board_id,
+      destinationColumnId: data.destination_column_id,
+      name: data.name,
+      appendCopySuffix: true
+    }, client);
+    if (!task) {
+      throw new NotFoundError('Tarjeta o lista de destino no encontrada o no tienes acceso.');
+    }
+    await activitiesRepository.create({
+      boardId: data.destination_board_id,
+      actorId: userId,
+      taskId: task.id,
+      action: 'card.copied',
+      metadata: { task_id: task.id }
+    }, client);
+    return {
+      task,
+      destination_board_id: data.destination_board_id,
+      source_archived: false,
+      copied_discussion: false
+    };
+  });
+}
+
+async function moveTask(userId, id, data, boardId) {
+  await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  await boardAccessService.authorizeBoard(
+    userId,
+    data.destination_board_id,
+    boardAccessService.BOARD_OPERATIONS.WRITE
+  );
+
+  return runCardTransaction(async (client) => {
+    if (boardId === data.destination_board_id) {
+      const task = await cardTransfersRepository.moveWithinBoard(
+        userId,
+        boardId,
+        id,
+        data.destination_column_id,
+        client
+      );
+      if (!task) {
+        throw new NotFoundError('Tarjeta o lista de destino no encontrada o no tienes acceso.');
+      }
+      await activitiesRepository.create({
+        boardId,
+        actorId: userId,
+        taskId: task.id,
+        action: 'card.moved',
+        metadata: {
+          task_id: task.id,
+          destination_column_id: data.destination_column_id
+        }
+      }, client);
+      return {
+        task,
+        destination_board_id: boardId,
+        source_archived: false,
+        copied_discussion: true
+      };
+    }
+
+    const task = await cardTransfersRepository.copyCard({
+      actorId: userId,
+      sourceBoardId: boardId,
+      taskId: id,
+      destinationBoardId: data.destination_board_id,
+      destinationColumnId: data.destination_column_id,
+      appendCopySuffix: false
+    }, client);
+    if (!task) {
+      throw new NotFoundError('Tarjeta o lista de destino no encontrada o no tienes acceso.');
+    }
+    const archived = await cardTransfersRepository.archiveSource(boardId, id, client);
+    if (!archived) {
+      throw new NotFoundError('Tarjeta no encontrada o no tienes acceso.');
+    }
+    await activitiesRepository.create({
+      boardId,
+      actorId: userId,
+      taskId: Number(id),
+      action: 'card.moved_out',
+      metadata: { task_id: Number(id) }
+    }, client);
+    await activitiesRepository.create({
+      boardId: data.destination_board_id,
+      actorId: userId,
+      taskId: task.id,
+      action: 'card.moved_in',
+      metadata: { task_id: task.id }
+    }, client);
+    return {
+      task,
+      destination_board_id: data.destination_board_id,
+      source_archived: true,
+      copied_discussion: false
+    };
+  });
+}
+
 async function softDeleteTask(userId, id, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
   if (boardId === undefined) {
@@ -330,6 +444,8 @@ module.exports = {
   createTask,
   updateTask,
   reorderTask,
+  copyTask,
+  moveTask,
   softDeleteTask,
   restoreTask,
   hardDeleteTask

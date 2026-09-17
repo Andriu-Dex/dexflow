@@ -2103,6 +2103,18 @@ tr.row-highlight td::before {
 
 .task-detail-modal { max-width: 760px; }
 
+.card-transfer-modal { max-width: 500px; }
+
+.transfer-notice {
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .detail-checklists-section {
   display: grid;
   gap: 12px;
@@ -2746,6 +2758,14 @@ tr.row-highlight td::before {
     padding: 12px 16px 14px;
   }
   .task-detail-modal .modal-footer .btn { width: 100%; min-width: 0; }
+  .task-detail-modal .modal-footer .btn:last-child { grid-column: 1 / -1; }
+  .card-transfer-modal { width: calc(100% - 16px); }
+  .card-transfer-modal .modal-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 16px 14px;
+  }
+  .card-transfer-modal .modal-footer .btn { width: 100%; min-width: 0; }
   .detail-row { align-items: flex-start; }
   .detail-label { min-width: 82px; }
   .checklist-card { padding: 10px 8px; }

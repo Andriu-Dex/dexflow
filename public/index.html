@@ -470,10 +470,50 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" id="detail-btn-copy-link"><i class="fas fa-link"></i> Copiar enlace</button>
+        <button class="btn btn-ghost" id="detail-btn-transfer"><i class="far fa-clone"></i> Copiar / mover</button>
         <button class="btn btn-ghost" id="detail-btn-edit"><i class="fas fa-edit"></i> Editar</button>
         <button class="btn btn-danger btn-sm" id="detail-btn-delete"><i class="fas fa-archive"></i> Archivar</button>
         <button class="btn btn-accent" id="detail-btn-close">Cerrar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: COPIAR O MOVER TARJETA ===== -->
+  <div id="modal-task-transfer" class="modal-overlay hidden">
+    <div class="modal card-transfer-modal">
+      <div class="modal-header">
+        <h2><i class="far fa-clone" style="color:var(--accent);margin-right:8px;"></i>Copiar o mover tarjeta</h2>
+        <button class="modal-close" id="modal-transfer-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <form id="task-transfer-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="transfer-operation">Acción</label>
+            <select class="form-select" id="transfer-operation">
+              <option value="copy">Copiar tarjeta</option>
+              <option value="move">Mover tarjeta</option>
+            </select>
+          </div>
+          <div class="form-group" id="transfer-name-group">
+            <label for="transfer-name">Nombre de la copia</label>
+            <input class="form-input" id="transfer-name" maxlength="255" required>
+          </div>
+          <div class="form-group">
+            <label for="transfer-board">Tablero de destino</label>
+            <select class="form-select" id="transfer-board" required></select>
+          </div>
+          <div class="form-group">
+            <label for="transfer-column">Lista de destino</label>
+            <select class="form-select" id="transfer-column" required></select>
+            <small class="form-help" id="transfer-column-help"></small>
+          </div>
+          <div class="transfer-notice" id="transfer-notice" role="status"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="modal-transfer-cancel" type="button">Cancelar</button>
+          <button class="btn btn-accent" id="modal-transfer-save" type="submit"><i class="far fa-copy"></i> Copiar tarjeta</button>
+        </div>
+      </form>
     </div>
   </div>
 

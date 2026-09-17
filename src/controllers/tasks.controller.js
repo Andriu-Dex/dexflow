@@ -66,6 +66,34 @@ async function softDeleteTask(req, res, next) {
   }
 }
 
+async function copyTask(req, res, next) {
+  try {
+    const result = await tasksService.copyTask(
+      req.user.id,
+      req.params.id,
+      req.body,
+      req.boardId
+    );
+    res.status(201).json({ data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function moveTask(req, res, next) {
+  try {
+    const result = await tasksService.moveTask(
+      req.user.id,
+      req.params.id,
+      req.body,
+      req.boardId
+    );
+    res.status(200).json({ data: result });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function restoreTask(req, res, next) {
   try {
     const task = await tasksService.restoreTask(req.user.id, req.params.id, req.boardId);
@@ -90,6 +118,8 @@ module.exports = {
   createTask,
   updateTask,
   reorderTask,
+  copyTask,
+  moveTask,
   softDeleteTask,
   restoreTask,
   hardDeleteTask

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { idParamSchema, columnSchema } = require('../src/validators/catalog.schemas');
-const { reorderTaskSchema } = require('../src/validators/task.schemas');
+const { reorderTaskSchema, transferTaskSchema } = require('../src/validators/task.schemas');
 const boardSchemas = require('../src/validators/board.schemas');
 const settingsSchemas = require('../src/validators/settings.schemas');
 const invitationSchemas = require('../src/validators/invitation.schemas');
@@ -15,6 +15,23 @@ test('idParamSchema converts route ids to positive integers', () => {
 test('reorderTaskSchema rejects negative positions', () => {
   assert.throws(() => reorderTaskSchema.parse({
     body: { column_id: 1, position_order: -1 }
+  }));
+});
+
+test('transferTaskSchema requires valid destination ids and bounds optional names', () => {
+  assert.deepEqual(transferTaskSchema.parse({
+    body: {
+      destination_board_id: 8,
+      destination_column_id: 3,
+      name: 'Copia'
+    }
+  }).body, {
+    destination_board_id: 8,
+    destination_column_id: 3,
+    name: 'Copia'
+  });
+  assert.throws(() => transferTaskSchema.parse({
+    body: { destination_board_id: 8, destination_column_id: 0 }
   }));
 });
 
