@@ -6,7 +6,7 @@ const columnsRepository = require('../repositories/columns.repository');
 const catalogsRepository = require('../repositories/catalogs.repository');
 const membersRepository = require('../repositories/members.repository');
 const boardAccessService = require('./board-access.service');
-const { NotFoundError, ValidationError } = require('../errors/AppError');
+const { ConflictError, NotFoundError, ValidationError } = require('../errors/AppError');
 
 async function authorizeIfBoardScoped(userId, boardId, operation) {
   if (boardId !== undefined) {
@@ -434,7 +434,15 @@ async function restoreTask(userId, id, boardId) {
 
 async function hardDeleteTask(userId, id, boardId) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
-  const deleted = await tasksRepository.hardDelete(userId, id, boardId);
+  let deleted;
+  try {
+    deleted = await tasksRepository.hardDelete(userId, id, boardId);
+  } catch (error) {
+    if (error.code === '23503' && error.constraint === 'fk_attachments_task_board') {
+      throw new ConflictError('Elimina los adjuntos de la tarjeta antes de borrarla definitivamente.');
+    }
+    throw error;
+  }
   if (!deleted) throw new NotFoundError('Tarjeta archivada no encontrada o no tienes permisos.');
   return true;
 }

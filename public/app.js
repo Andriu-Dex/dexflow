@@ -1807,6 +1807,7 @@ async function createLabelFromModal() {
 // ---- TASK DETAIL MODAL ----
 let currentDetailTaskId = null;
 let currentTimeline = { taskId: null, items: [], pagination: null };
+const activeAttachmentUploads = new Map();
 
 function openTaskDetailModal(taskId) {
   const task = state.tasks.find(t => t.id === taskId);
@@ -1866,6 +1867,29 @@ function openTaskDetailModal(taskId) {
       <div class="detail-notes-header"><i class="far fa-file-alt"></i> Descripción</div>
       ${task.description && task.description.trim() ? `<div class="detail-notes-content">${escapeHtml(task.description)}</div>` : '<p class="detail-notes-empty">No hay una descripción todavía.</p>'}
     </div>
+    <section class="detail-attachments-section" aria-labelledby="detail-attachments-title">
+      <div class="detail-attachments-header">
+        <h3 id="detail-attachments-title"><i class="fas fa-paperclip"></i> Adjuntos</h3>
+      </div>
+      ${canWriteCurrentBoard() ? `
+        <div id="attachment-dropzone" class="attachment-dropzone" tabindex="0" role="button" aria-label="Seleccionar o soltar archivos">
+          <i class="fas fa-cloud-upload-alt"></i>
+          <span>Arrastra archivos aquí o <strong>selecciónalos</strong></span>
+          <small>Imágenes, PDF y Office · máximo 10 MB por archivo</small>
+          <input id="attachment-file-input" type="file" multiple hidden accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
+        </div>
+        <div id="attachment-upload-list" class="attachment-upload-list" aria-live="polite"></div>
+        <form id="attachment-link-form" class="attachment-link-form">
+          <label class="sr-only" for="attachment-link-name">Nombre del enlace</label>
+          <input id="attachment-link-name" class="form-input" maxlength="255" placeholder="Nombre del enlace" required>
+          <label class="sr-only" for="attachment-link-url">URL del enlace</label>
+          <input id="attachment-link-url" class="form-input" type="url" maxlength="2048" placeholder="https://…" required>
+          <button class="btn btn-ghost btn-sm" type="submit"><i class="fas fa-link"></i> Agregar enlace</button>
+        </form>` : ''}
+      <div id="detail-attachments-list" class="detail-attachments-list" aria-live="polite">
+        <p class="detail-notes-empty">Cargando adjuntos…</p>
+      </div>
+    </section>
     <section class="detail-checklists-section" aria-labelledby="detail-checklists-title">
       <div class="detail-checklists-header">
         <h3 id="detail-checklists-title"><i class="fas fa-check-square"></i> Checklists</h3>
@@ -1901,14 +1925,252 @@ function openTaskDetailModal(taskId) {
     </section>`;
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
+  loadDetailAttachments(taskId);
   loadDetailChecklists(taskId);
   loadCardTimeline(taskId);
 }
 
 function closeTaskDetailModal() {
+  activeAttachmentUploads.forEach((controller) => controller.abort());
+  activeAttachmentUploads.clear();
   document.getElementById('modal-task-detail').classList.add('hidden');
   currentDetailTaskId = null;
   currentTimeline = { taskId: null, items: [], pagination: null };
+}
+
+function formatAttachmentSize(sizeBytes) {
+  const size = Number(sizeBytes);
+  if (!Number.isFinite(size) || size <= 0) return '';
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function attachmentIcon(attachment) {
+  if (attachment.kind === 'external_link') return 'fa-link';
+  if (attachment.mime_type?.startsWith('image/')) return 'fa-file-image';
+  if (attachment.mime_type === 'application/pdf') return 'fa-file-pdf';
+  if (attachment.extension?.startsWith('xls')) return 'fa-file-excel';
+  if (attachment.extension?.startsWith('doc')) return 'fa-file-word';
+  if (attachment.extension?.startsWith('ppt')) return 'fa-file-powerpoint';
+  return 'fa-file-alt';
+}
+
+function renderDetailAttachments(taskId, attachments) {
+  const container = document.getElementById('detail-attachments-list');
+  if (!container || currentDetailTaskId !== taskId) return;
+  if (attachments.length === 0) {
+    container.innerHTML = '<p class="detail-notes-empty">No hay adjuntos todavía.</p>';
+    return;
+  }
+  const canWrite = canWriteCurrentBoard();
+  container.innerHTML = attachments.map((attachment) => {
+    const metadata = [
+      attachment.kind === 'file' ? formatAttachmentSize(attachment.size_bytes) : 'Enlace externo',
+      attachment.uploader_name ? `por ${attachment.uploader_name}` : '',
+      formatDate(attachment.created_at)
+    ].filter(Boolean).join(' · ');
+    const imagePreview = attachment.mime_type?.startsWith('image/')
+      ? `<button class="attachment-preview is-loading" type="button" data-action="open" aria-label="Abrir ${escapeAttribute(attachment.display_name)}"><i class="fas fa-spinner fa-spin"></i></button>`
+      : `<button class="attachment-preview attachment-file-icon" type="button" data-action="open" aria-label="Abrir ${escapeAttribute(attachment.display_name)}"><i class="fas ${attachmentIcon(attachment)}"></i></button>`;
+    return `<article class="attachment-row" data-attachment-id="${attachment.id}" data-kind="${attachment.kind}">
+      ${imagePreview}
+      <div class="attachment-main">
+        <button class="attachment-name" type="button" data-action="open">${escapeHtml(attachment.display_name)}</button>
+        <span class="attachment-metadata">${escapeHtml(metadata)}</span>
+      </div>
+      <div class="attachment-actions">
+        <button type="button" data-action="open" title="${attachment.kind === 'file' ? 'Descargar' : 'Abrir enlace'}" aria-label="${attachment.kind === 'file' ? 'Descargar' : 'Abrir enlace'}"><i class="fas ${attachment.kind === 'file' ? 'fa-download' : 'fa-external-link-alt'}"></i></button>
+        ${canWrite ? `<button type="button" data-action="rename" title="Renombrar" aria-label="Renombrar adjunto"><i class="fas fa-pen"></i></button>
+          <button type="button" data-action="delete" title="Eliminar" aria-label="Eliminar adjunto"><i class="fas fa-trash-alt"></i></button>` : ''}
+      </div>
+    </article>`;
+  }).join('');
+  bindAttachmentRows(taskId, attachments);
+  hydrateAttachmentPreviews(taskId, attachments);
+}
+
+async function hydrateAttachmentPreviews(taskId, attachments) {
+  const images = attachments.filter((attachment) => attachment.mime_type?.startsWith('image/'));
+  await Promise.all(images.map(async (attachment) => {
+    try {
+      const access = await window.api.getAttachmentAccess(state.currentBoardId, taskId, attachment.id, true);
+      if (currentDetailTaskId !== taskId) return;
+      const preview = document.querySelector(`.attachment-row[data-attachment-id="${attachment.id}"] .attachment-preview`);
+      if (!preview) return;
+      const image = document.createElement('img');
+      image.src = access.url;
+      image.alt = '';
+      preview.replaceChildren(image);
+      preview.classList.remove('is-loading');
+    } catch {
+      const preview = document.querySelector(`.attachment-row[data-attachment-id="${attachment.id}"] .attachment-preview`);
+      if (preview) preview.innerHTML = '<i class="fas fa-file-image"></i>';
+    }
+  }));
+}
+
+async function openAttachment(taskId, attachment, preview = false) {
+  try {
+    const access = await window.api.getAttachmentAccess(
+      state.currentBoardId,
+      taskId,
+      attachment.id,
+      preview
+    );
+    const anchor = document.createElement('a');
+    anchor.href = access.url;
+    anchor.target = attachment.kind === 'external_link' || preview ? '_blank' : '_self';
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } catch (error) {
+    showToast(error.message || 'No se pudo abrir el adjunto', 'error');
+  }
+}
+
+function bindAttachmentRows(taskId, attachments) {
+  const container = document.getElementById('detail-attachments-list');
+  if (!container) return;
+  container.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-action]');
+    const row = button?.closest('.attachment-row');
+    if (!button || !row) return;
+    const attachment = attachments.find((candidate) => candidate.id === Number(row.dataset.attachmentId));
+    if (!attachment) return;
+    if (button.dataset.action === 'open') {
+      await openAttachment(taskId, attachment, attachment.kind === 'external_link' || attachment.mime_type?.startsWith('image/') || attachment.mime_type === 'application/pdf');
+      return;
+    }
+    if (button.dataset.action === 'rename') {
+      const displayName = window.prompt('Nuevo nombre del adjunto:', attachment.display_name)?.trim();
+      if (!displayName || displayName === attachment.display_name) return;
+      try {
+        await window.api.renameAttachment(state.currentBoardId, taskId, attachment.id, displayName);
+        await loadDetailAttachments(taskId);
+        showToast('Adjunto renombrado', 'success');
+      } catch (error) {
+        showToast(error.message || 'No se pudo renombrar el adjunto', 'error');
+      }
+      return;
+    }
+    if (button.dataset.action === 'delete') {
+      if (!await showConfirmModal('¿Eliminar este adjunto?')) return;
+      try {
+        await window.api.deleteAttachment(state.currentBoardId, taskId, attachment.id);
+        await loadDetailAttachments(taskId);
+        showToast('Adjunto eliminado', 'success');
+      } catch (error) {
+        showToast(error.message || 'No se pudo eliminar el adjunto', 'error');
+      }
+    }
+  });
+}
+
+function renderAttachmentUpload(uploadId, file) {
+  const container = document.getElementById('attachment-upload-list');
+  if (!container) return null;
+  const row = document.createElement('div');
+  row.className = 'attachment-upload-row';
+  row.dataset.uploadId = uploadId;
+  row.innerHTML = `<div><strong>${escapeHtml(file.name)}</strong><span>Preparando carga…</span></div>
+    <progress max="100" value="0" aria-label="Progreso de ${escapeAttribute(file.name)}"></progress>
+    <button type="button" title="Cancelar" aria-label="Cancelar carga"><i class="fas fa-times"></i></button>`;
+  container.appendChild(row);
+  return row;
+}
+
+async function uploadAttachmentFiles(taskId, files) {
+  for (const file of files) {
+    const uploadId = crypto.randomUUID();
+    const controller = new AbortController();
+    activeAttachmentUploads.set(uploadId, controller);
+    const row = renderAttachmentUpload(uploadId, file);
+    row?.querySelector('button').addEventListener('click', () => controller.abort());
+    try {
+      await window.api.uploadAttachment(state.currentBoardId, taskId, file, {
+        signal: controller.signal,
+        onProgress: (progress) => {
+          const currentRow = document.querySelector(`[data-upload-id="${uploadId}"]`);
+          if (!currentRow) return;
+          currentRow.querySelector('progress').value = progress;
+          currentRow.querySelector('span').textContent = `Subiendo… ${progress}%`;
+        }
+      });
+      row?.remove();
+      await loadDetailAttachments(taskId);
+      showToast(`${file.name} se adjuntó correctamente`, 'success');
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        row?.remove();
+        showToast('Carga cancelada', 'warning');
+      } else if (row) {
+        row.classList.add('has-error');
+        row.querySelector('span').textContent = error.message || 'No se pudo subir';
+        row.querySelector('button').remove();
+      }
+    } finally {
+      activeAttachmentUploads.delete(uploadId);
+    }
+  }
+}
+
+function bindAttachmentInputs(taskId) {
+  const dropzone = document.getElementById('attachment-dropzone');
+  const input = document.getElementById('attachment-file-input');
+  const linkForm = document.getElementById('attachment-link-form');
+  if (dropzone && input) {
+    const selectFiles = () => input.click();
+    dropzone.addEventListener('click', selectFiles);
+    dropzone.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectFiles();
+      }
+    });
+    input.addEventListener('change', () => {
+      uploadAttachmentFiles(taskId, [...input.files]);
+      input.value = '';
+    });
+    ['dragenter', 'dragover'].forEach((type) => dropzone.addEventListener(type, (event) => {
+      event.preventDefault();
+      dropzone.classList.add('is-dragging');
+    }));
+    ['dragleave', 'drop'].forEach((type) => dropzone.addEventListener(type, (event) => {
+      event.preventDefault();
+      dropzone.classList.remove('is-dragging');
+    }));
+    dropzone.addEventListener('drop', (event) => uploadAttachmentFiles(taskId, [...event.dataTransfer.files]));
+  }
+  linkForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const displayName = document.getElementById('attachment-link-name').value.trim();
+    const url = document.getElementById('attachment-link-url').value.trim();
+    try {
+      await window.api.createAttachmentLink(state.currentBoardId, taskId, { display_name: displayName, url });
+      linkForm.reset();
+      await loadDetailAttachments(taskId);
+      showToast('Enlace adjuntado', 'success');
+    } catch (error) {
+      showToast(error.message || 'No se pudo adjuntar el enlace', 'error');
+    }
+  });
+}
+
+async function loadDetailAttachments(taskId) {
+  const container = document.getElementById('detail-attachments-list');
+  bindAttachmentInputs(taskId);
+  try {
+    const attachments = await window.api.getAttachments(state.currentBoardId, taskId);
+    if (currentDetailTaskId !== taskId) return;
+    renderDetailAttachments(taskId, attachments);
+  } catch (error) {
+    if (container && currentDetailTaskId === taskId) {
+      container.innerHTML = '<p class="checklist-error">No se pudieron cargar los adjuntos.</p>';
+    }
+    console.error(error);
+  }
 }
 
 function updateTaskChecklistProgress(taskId, checklists) {
@@ -2226,6 +2488,9 @@ function activityMessage(action) {
     'checklist.item_deleted': 'eliminó un elemento de checklist',
     'checklist.item_reordered': 'reordenó un elemento de checklist',
     'checklist.item_converted': 'convirtió un elemento en tarjeta',
+    'attachment.created': 'adjuntó un archivo',
+    'attachment.link_created': 'adjuntó un enlace',
+    'attachment.deleted': 'eliminó un adjunto',
     'comment.deleted': 'eliminó un comentario'
   };
   return messages[action] || 'realizó una actualización';

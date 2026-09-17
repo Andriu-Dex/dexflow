@@ -207,6 +207,93 @@ class ApiClient {
     return this.delete(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/comments/${commentId}`));
   }
 
+  static attachmentEndpoint(boardId, taskId, resource = '') {
+    return this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/attachments${resource}`);
+  }
+  static async getAttachments(boardId, taskId) {
+    return this.get(this.attachmentEndpoint(boardId, taskId));
+  }
+  static async createAttachmentLink(boardId, taskId, link) {
+    return this.post(this.attachmentEndpoint(boardId, taskId, '/links'), link);
+  }
+  static async renameAttachment(boardId, taskId, attachmentId, displayName) {
+    return this.request(
+      this.attachmentEndpoint(boardId, taskId, `/${attachmentId}`),
+      'PATCH',
+      { display_name: displayName }
+    );
+  }
+  static async deleteAttachment(boardId, taskId, attachmentId) {
+    return this.delete(this.attachmentEndpoint(boardId, taskId, `/${attachmentId}`));
+  }
+  static async getAttachmentAccess(boardId, taskId, attachmentId, preview = false) {
+    return this.get(this.attachmentEndpoint(
+      boardId,
+      taskId,
+      `/${attachmentId}/access?preview=${preview}`
+    ));
+  }
+  static async uploadAttachment(boardId, taskId, file, { onProgress, signal } = {}) {
+    const intent = await this.post(this.attachmentEndpoint(boardId, taskId, '/uploads'), {
+      original_name: file.name,
+      mime_type: file.type || 'application/octet-stream',
+      size_bytes: file.size
+    });
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('api_key', intent.upload.apiKey);
+    formData.append('signature', intent.upload.signature);
+    Object.entries(intent.upload.params).forEach(([key, value]) => formData.append(key, value));
+
+    const cloudData = await new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      const abort = () => request.abort();
+      request.open('POST', intent.upload.endpoint);
+      request.upload.addEventListener('progress', (event) => {
+        if (event.lengthComputable && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      });
+      request.addEventListener('load', () => {
+        signal?.removeEventListener('abort', abort);
+        let response;
+        try {
+          response = JSON.parse(request.responseText);
+        } catch {
+          reject(new Error('El proveedor devolvió una respuesta inválida.'));
+          return;
+        }
+        if (request.status < 200 || request.status >= 300) {
+          reject(new Error(response.error?.message || 'No se pudo subir el archivo.'));
+          return;
+        }
+        resolve(response);
+      });
+      request.addEventListener('error', () => reject(new Error('No se pudo conectar con el almacenamiento.')));
+      request.addEventListener('abort', () => reject(new DOMException('Carga cancelada', 'AbortError')));
+      if (signal?.aborted) {
+        reject(new DOMException('Carga cancelada', 'AbortError'));
+        return;
+      }
+      signal?.addEventListener('abort', abort, { once: true });
+      request.send(formData);
+    });
+
+    return this.post(
+      this.attachmentEndpoint(boardId, taskId, `/${intent.attachment.id}/confirm`),
+      {
+        upload_token: intent.upload.token,
+        asset_id: cloudData.asset_id,
+        public_id: cloudData.public_id,
+        resource_type: cloudData.resource_type,
+        format: cloudData.format,
+        bytes: cloudData.bytes,
+        version: cloudData.version,
+        signature: cloudData.signature
+      }
+    );
+  }
+
   static async getColumns(boardId) { return this.get(this.boardEndpoint(boardId, '/columns')); }
   static async createColumn(boardId, data) { return this.post(this.boardEndpoint(boardId, '/columns'), data); }
   static async updateColumn(boardId, id, data) { return this.put(this.boardEndpoint(boardId, `/columns/${id}`), data); }

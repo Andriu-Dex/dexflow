@@ -14,6 +14,7 @@ const columnsService = require('../src/services/columns.service');
 const tasksService = require('../src/services/tasks.service');
 const checklistsService = require('../src/services/checklists.service');
 const commentsService = require('../src/services/comments.service');
+const attachmentsService = require('../src/services/attachments.service');
 const settingsService = require('../src/services/settings.service');
 const invitationsService = require('../src/services/invitations.service');
 const membersService = require('../src/services/members.service');
@@ -28,6 +29,7 @@ const originalGetAllTasks = tasksService.getAllActive;
 const originalCopyTask = tasksService.copyTask;
 const originalListChecklists = checklistsService.listChecklists;
 const originalListTimeline = commentsService.listTimeline;
+const originalListAttachments = attachmentsService.listAttachments;
 const originalGetSettings = settingsService.getSettings;
 const originalCreateInvitation = invitationsService.createInvitation;
 const originalAcceptInvitation = invitationsService.acceptInvitation;
@@ -65,6 +67,7 @@ test.after(async () => {
   tasksService.copyTask = originalCopyTask;
   checklistsService.listChecklists = originalListChecklists;
   commentsService.listTimeline = originalListTimeline;
+  attachmentsService.listAttachments = originalListAttachments;
   settingsService.getSettings = originalGetSettings;
   invitationsService.createInvitation = originalCreateInvitation;
   invitationsService.acceptInvitation = originalAcceptInvitation;
@@ -357,6 +360,27 @@ test('card timeline routes validate pagination and pass authenticated context', 
       query: { limit: 10, offset: 5 }
     });
     assert.deepEqual(body.data.items, []);
+  });
+});
+
+test('nested attachment routes pass the full authorized card context', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  attachmentsService.listAttachments = async (userId, boardId, taskId) => {
+    serviceInput = { userId, boardId, taskId };
+    return [{ id: 4, task_id: taskId, display_name: 'Informe.pdf' }];
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/tasks/9/attachments`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, { userId: 7, boardId: 12, taskId: 9 });
+    assert.equal(body.data[0].display_name, 'Informe.pdf');
   });
 });
 

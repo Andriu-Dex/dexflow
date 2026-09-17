@@ -74,3 +74,17 @@ test('createTask persists a task when all relationships belong to the user', asy
 
   assert.deepEqual(await tasksService.createTask(1, validTask()), expected);
 });
+
+test('permanent deletion explains when attachments must be removed first', async (context) => {
+  const databaseError = new Error('foreign key violation');
+  databaseError.code = '23503';
+  databaseError.constraint = 'fk_attachments_task_board';
+  replaceMethod(context, tasksRepository, 'hardDelete', async () => {
+    throw databaseError;
+  });
+
+  await assert.rejects(
+    tasksService.hardDeleteTask(1, 99),
+    (error) => error.statusCode === 409 && /adjuntos/.test(error.message)
+  );
+});

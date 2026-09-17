@@ -1,4 +1,5 @@
 const userRepository = require('../repositories/users.repository');
+const attachmentsService = require('../services/attachments.service');
 const config = require('../config/env');
 const { UnauthorizedError } = require('../errors/AppError');
 
@@ -10,12 +11,16 @@ async function cleanup(req, res, next) {
       throw new UnauthorizedError('Unauthorized cron request');
     }
 
-    const deletedCount = await userRepository.cleanUpRevokedTokens();
+    const [deletedTokens, deletedAttachments] = await Promise.all([
+      userRepository.cleanUpRevokedTokens(),
+      attachmentsService.cleanupOrphans()
+    ]);
     
     return res.status(200).json({ 
       data: { 
-        message: 'Cleanup successful', 
-        deletedCount 
+        message: 'Cleanup successful',
+        deletedTokens,
+        deletedAttachments
       } 
     });
   } catch (error) {
