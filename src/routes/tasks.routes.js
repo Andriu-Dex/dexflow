@@ -8,6 +8,8 @@ const { idParamSchema, boardContextSchema } = require('../validators/catalog.sch
 const captureBoardContext = require('../middlewares/board-context.middleware');
 const locationsController = require('../controllers/locations.controller');
 const locationSchemas = require('../validators/location.schemas');
+const customFieldsController = require('../controllers/custom-fields.controller');
+const customFieldSchemas = require('../validators/custom-field.schemas');
 
 const router = Router({ mergeParams: true });
 
@@ -17,6 +19,18 @@ router.use(captureBoardContext);
 
 router.get('/', tasksController.getAllActive);
 router.get('/archived', validate(schemas.archivedTasksSchema), tasksController.getArchivedTasks);
+
+router.get(
+  '/:id/custom-fields',
+  validate(customFieldSchemas.listCardValuesSchema),
+  customFieldsController.listCardValues
+);
+
+router.put(
+  '/:id/custom-fields',
+  validate(customFieldSchemas.updateCardValuesSchema),
+  customFieldsController.updateCardValues
+);
 
 router.get(
   '/:id/location-suggestions',

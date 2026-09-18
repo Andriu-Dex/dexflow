@@ -1765,6 +1765,31 @@ button:disabled:hover {
 .project-participant-details strong { color: var(--text-primary); font-size: 12px; }
 .project-participant-details span { margin-top: 2px; color: var(--text-secondary); font-size: 11px; }
 .project-participant-details small { display: block; margin-top: 5px; color: var(--text-muted); font-size: 10px; }
+.custom-fields-modal { max-width: 720px; }
+.custom-fields-list { display: grid; gap: 8px; margin: 10px 0 18px; }
+.custom-field-definition { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--bg-elevated); }
+.custom-field-definition > div:first-child { display: grid; min-width: 0; gap: 2px; }
+.custom-field-definition strong { color: var(--text-primary); font-size: 13px; }
+.custom-field-definition span,
+.custom-field-definition small { overflow: hidden; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.custom-field-definition-actions { display: inline-flex; gap: 4px; }
+.custom-field-definition-actions button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.custom-field-definition-actions button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.custom-field-form { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); }
+.custom-field-form h3 { margin: 0; font-size: 15px; }
+.custom-field-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.custom-field-form > .project-form-grid { gap: 10px; }
+.detail-custom-fields-section { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-light); }
+.detail-custom-fields-header h3 { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); font-size: 14px; }
+.custom-field-values-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.custom-field-value-row { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.custom-field-value-row > label { color: var(--text-secondary); font-size: 11px; font-weight: 600; }
+.custom-field-values-form > button { grid-column: 1 / -1; justify-self: end; }
+.custom-field-currency { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.custom-field-currency .form-input { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.custom-field-currency span { align-self: stretch; display: grid; padding: 0 10px; place-items: center; border: 1px solid var(--border-color); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--bg-elevated); color: var(--text-muted); font-size: 11px; }
+.custom-field-checkboxes { display: flex; flex-wrap: wrap; gap: 6px; min-height: 36px; padding: 7px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); }
+.custom-field-checkboxes label { display: flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 11px; }
 .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
 .btn-danger { background: var(--danger); color: white; }
@@ -3148,6 +3173,10 @@ tr.row-highlight td::before {
   .project-participant-list { grid-template-columns: 1fr; }
   .project-field-wide { grid-column: auto; }
   .project-modal .modal-footer .btn { flex: 1; }
+  .custom-field-values-form { grid-template-columns: 1fr; }
+  .custom-field-values-form > button { grid-column: auto; width: 100%; }
+  .custom-field-form-actions { align-items: stretch; flex-direction: column; }
+  .custom-field-form-actions .btn { width: 100%; }
   #app-header {
     position: relative;
     display: block;

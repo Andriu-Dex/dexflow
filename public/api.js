@@ -122,6 +122,24 @@ class ApiClient {
   static async getProjectParticipants(boardId, limit = 50, offset = 0) {
     return this.get(this.boardEndpoint(boardId, `/project/participants?limit=${limit}&offset=${offset}`));
   }
+  static async getCustomFields(boardId) {
+    return this.get(this.boardEndpoint(boardId, '/custom-fields'));
+  }
+  static async createCustomField(boardId, definition) {
+    return this.post(this.boardEndpoint(boardId, '/custom-fields'), definition);
+  }
+  static async updateCustomField(boardId, fieldId, definition) {
+    return this.put(this.boardEndpoint(boardId, `/custom-fields/${Number(fieldId)}`), definition);
+  }
+  static async deleteCustomField(boardId, fieldId) {
+    return this.delete(this.boardEndpoint(boardId, `/custom-fields/${Number(fieldId)}`));
+  }
+  static async getCardCustomFields(boardId, taskId) {
+    return this.get(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/custom-fields`));
+  }
+  static async updateCardCustomFields(boardId, taskId, values) {
+    return this.put(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/custom-fields`), { values });
+  }
 
   static async downloadBoardExport(boardId) {
     const response = await fetch(`${API_URL}${this.boardEndpoint(boardId, '/export')}`, {

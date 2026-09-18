@@ -257,7 +257,7 @@ const externalProjectV1Schema = z.object({
   }).strict(),
   members: z.array(memberSchema).max(BOARD_IMPORT_LIMITS.members),
   labels: z.array(labelSchema).max(BOARD_IMPORT_LIMITS.labels),
-  custom_fields: z.array(customFieldSchema).max(500),
+  custom_fields: z.array(customFieldSchema).max(100),
   checklist_templates: z.array(checklistTemplateSchema).max(500),
   acceptance_policy: z.object({
     team_completion_is_not_teacher_acceptance: z.boolean(),

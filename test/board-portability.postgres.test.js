@@ -10,6 +10,7 @@ test('board export/import round trip is complete, safe and atomic', {
 }, async (context) => {
   const { Pool } = require('pg');
   const portabilityService = require('../src/services/board-portability.service');
+  const customFieldsService = require('../src/services/custom-fields.service');
   const applicationPool = require('../src/config/database');
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
   context.after(async () => {
@@ -251,6 +252,8 @@ test('board export/import round trip is complete, safe and atomic', {
        (SELECT COUNT(*)::int FROM project_participants WHERE board_id = $1) AS participants,
        (SELECT COUNT(*)::int FROM project_participants WHERE board_id = $1 AND linked_user_id IS NOT NULL) AS linked_participants,
        (SELECT COUNT(*)::int FROM card_project_participants WHERE board_id = $1) AS assignments,
+       (SELECT COUNT(*)::int FROM custom_field_definitions WHERE board_id = $1) AS custom_fields,
+       (SELECT COUNT(*)::int FROM custom_field_values WHERE board_id = $1) AS custom_field_values,
        (SELECT COUNT(*)::int FROM board_members WHERE board_id = $1) AS members,
        (SELECT COUNT(*)::int FROM board_portability_events
          WHERE result_board_id = $1 AND format_name = 'kanban_import_v1') AS audited_imports`,
@@ -262,6 +265,8 @@ test('board export/import round trip is complete, safe and atomic', {
     participants: 5,
     linked_participants: 0,
     assignments: 200,
+    custom_fields: 16,
+    custom_field_values: 617,
     members: 1,
     audited_imports: 1
   });
@@ -291,6 +296,58 @@ test('board export/import round trip is complete, safe and atomic', {
     manager_external_id: 'member_steven',
     reviewer_external_id: 'reviewer_paulo'
   });
+  const importedCustomFields = await pool.query(
+    `SELECT
+       (SELECT COUNT(*)::int
+        FROM custom_field_values AS value
+        JOIN custom_field_definitions AS field ON field.id = value.field_id
+        WHERE value.board_id = $1 AND field.source_external_id = 'cf_wbs') AS wbs_values,
+       (SELECT COUNT(*)::int
+        FROM custom_field_options AS option
+        JOIN custom_field_definitions AS field ON field.id = option.field_id
+        WHERE option.board_id = $1 AND field.source_external_id = 'cf_sprint') AS sprint_options,
+       (SELECT value.value #>> '{}'
+        FROM custom_field_values AS value
+        JOIN custom_field_definitions AS field ON field.id = value.field_id
+        JOIN tasks AS task ON task.id = value.task_id
+        WHERE value.board_id = $1
+          AND field.source_external_id = 'cf_wbs'
+          AND task.name = 'Referencia de inicio — Caso de Negocio y Acta de Constitución') AS first_wbs,
+       (SELECT field.default_value #>> '{}'
+        FROM custom_field_definitions AS field
+        WHERE field.board_id = $1 AND field.source_external_id = 'cf_acceptance') AS acceptance_default`,
+    [externalImport.board.id]
+  );
+  assert.deepEqual(importedCustomFields.rows[0], {
+    wbs_values: 53,
+    sprint_options: 5,
+    first_wbs: '1.1',
+    acceptance_default: 'pending_review'
+  });
+  const customFieldTarget = await pool.query(
+    `SELECT task.id AS task_id, field.id AS field_id
+     FROM tasks AS task
+     JOIN custom_field_definitions AS field ON field.board_id = task.board_id
+     WHERE task.board_id = $1
+       AND task.name = 'Referencia de inicio — Caso de Negocio y Acta de Constitución'
+       AND field.source_external_id = 'cf_progress'`,
+    [externalImport.board.id]
+  );
+  await customFieldsService.updateCardValues(
+    owner.id,
+    externalImport.board.id,
+    customFieldTarget.rows[0].task_id,
+    [{ field_id: Number(customFieldTarget.rows[0].field_id), value: 42 }]
+  );
+  const updatedCustomFields = await customFieldsService.listCardValues(
+    owner.id,
+    externalImport.board.id,
+    customFieldTarget.rows[0].task_id
+  );
+  assert.equal(
+    updatedCustomFields.fields.find((field) => field.source_external_id === 'cf_progress').value,
+    42
+  );
 
   await pool.query(`
     CREATE FUNCTION test_reject_imported_comment() RETURNS trigger AS $$

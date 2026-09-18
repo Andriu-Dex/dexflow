@@ -14,7 +14,7 @@ con parsers separados y contratos versionados.
 - [x] Fase 1: detección y orientación de formatos.
 - [x] Fase 2: validación, normalización y previsualización externa sin escritura.
 - [x] Fase 3: importación base con pérdida controlada.
-- [ ] Fase 4: modelo de proyecto en DexFlow (4.1 completada; 4.2 y 4.3 pendientes).
+- [ ] Fase 4: modelo de proyecto en DexFlow (4.1 y 4.2 completadas; 4.3 pendiente).
 - [ ] Fase 5: dependencias, recursos y costos.
 - [ ] Fase 6: vistas, políticas y automatizaciones.
 
@@ -151,8 +151,8 @@ Decisiones aplicadas:
 - todos los participantes, incluso quienes no tienen cuenta, se conservan como referencias de
   proyecto con sus responsabilidades, sin conceder acceso;
 - las plantillas asignadas se convierten en checklists concretos;
-- dependencias, campos personalizados, sprints, recursos, costos, políticas y automatizaciones se
-  informan como omisiones hasta sus fases respectivas.
+- las funciones aún no modeladas se informan como omisiones hasta sus fases respectivas; los campos
+  personalizados dejaron de omitirse al completarse la fase 4.2.
 
 ### Alcance
 
@@ -167,10 +167,9 @@ Decisiones aplicadas:
 ### Datos que se omiten temporalmente
 
 - permisos externos;
-- usuarios sin correo o no presentes en el espacio;
 - dependencias;
-- campos personalizados y sus valores;
-- recursos, costos, aceptación, control de cambios y automatizaciones;
+- sprints como entidades, recursos, resumen financiero por sprint y pagos;
+- entregables y aceptación como entidades, control de cambios, políticas y automatizaciones;
 - archivos binarios privados.
 
 ### Criterios de aceptación
@@ -199,10 +198,17 @@ proyecto son informativos y nunca elevan el acceso de una cuenta.
 
 ### 4.2 Campos personalizados
 
+**Estado: completada.**
+
 - Crear definición de campo, opciones y valor por tarjeta.
 - Soportar inicialmente `text`, `number`, `date`, `select`, `multi_select`, `currency`, `member` y
   `members` solo cuando exista una validación y representación clara para cada tipo.
 - Validar valores, límites numéricos, opciones y referencias a miembros.
+
+Las definiciones se administran desde **Acciones del tablero → Campos personalizados** y sus
+valores se consultan o editan en el detalle de cada tarjeta. Los participantes usados por los tipos
+`member` y `members` son referencias de proyecto y no conceden acceso al tablero. La importación
+externa materializa los campos conocidos del formato 1.1 y conserva sus valores tipados.
 
 ### 4.3 Sprints, tipos y entregables
 

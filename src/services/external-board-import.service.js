@@ -221,9 +221,6 @@ function buildExternalImportWarnings(document) {
   ];
   const dependencyCount = document.cards.reduce((total, card) => total + card.dependencies.length, 0);
   const resourceAssignmentCount = document.cards.reduce((total, card) => total + card.resources.length, 0);
-  if (document.custom_fields.length > 0) {
-    warnings.push(`${document.custom_fields.length} campo(s) personalizado(s) se omitirán hasta la fase del modelo de proyecto.`);
-  }
   if (dependencyCount > 0) {
     warnings.push(`${dependencyCount} dependencia(s) se omitirán hasta que DexFlow incorpore relaciones entre tarjetas.`);
   }
@@ -234,7 +231,7 @@ function buildExternalImportWarnings(document) {
     warnings.push(`${document.sprints.length} sprint(s) se omitirán hasta que exista su modelo interno.`);
   }
   if (document.financial_tracking.enabled) {
-    warnings.push('Los costos y pagos no se importarán en esta fase.');
+    warnings.push('El resumen financiero por sprint y los pagos se omitirán; los costos de cada tarjeta se conservarán como campos personalizados.');
   }
   if (document.automation_rules_recommended.length > 0) {
     warnings.push(`${document.automation_rules_recommended.length} automatización(es) recomendada(s) no se activarán ni importarán.`);
@@ -288,6 +285,37 @@ function buildNativeImportDocument(document) {
   let commentSequence = 0;
   let nonPortableFiles = 0;
   const cardAssignments = [];
+  const cardCustomFieldValues = [];
+  const customFieldIds = new Set(document.custom_fields.map((field) => field.id));
+
+  function addCustomFieldValue(cardExternalId, fieldExternalId, value) {
+    if (!customFieldIds.has(fieldExternalId) || value === null || value === undefined) return;
+    cardCustomFieldValues.push({ cardExternalId, fieldExternalId, value });
+  }
+
+  function collectCustomFieldValues(card, cardExternalId, isControlCard) {
+    const sprintIds = isControlCard ? [card.sprint_id] : card.sprint_ids;
+    addCustomFieldValue(cardExternalId, 'cf_sprint', sprintIds);
+    addCustomFieldValue(cardExternalId, 'cf_planned_start', isControlCard ? card.start_date : card.start_date_planned);
+    addCustomFieldValue(cardExternalId, 'cf_planned_due', isControlCard ? card.end_date : card.due_date_planned);
+    addCustomFieldValue(cardExternalId, 'cf_owner', card.owner_member_id);
+    addCustomFieldValue(cardExternalId, 'cf_support', card.support_member_ids);
+    addCustomFieldValue(cardExternalId, 'cf_deliverable', card.deliverable?.name ?? card.deliverable);
+    addCustomFieldValue(cardExternalId, 'cf_acceptance', card.deliverable?.acceptance_status ?? card.acceptance_status);
+    if (isControlCard) return;
+    addCustomFieldValue(cardExternalId, 'cf_wbs', card.wbs);
+    addCustomFieldValue(cardExternalId, 'cf_duration', card.duration_workdays);
+    addCustomFieldValue(cardExternalId, 'cf_execution', card.execution_mode);
+    addCustomFieldValue(cardExternalId, 'cf_progress', card.progress_percent);
+    addCustomFieldValue(cardExternalId, 'cf_planned_cost', card.financial.planned_cost_usd === null
+      ? null
+      : { amount: card.financial.planned_cost_usd, currency: document.board.currency.toUpperCase() });
+    addCustomFieldValue(cardExternalId, 'cf_actual_cost', card.financial.actual_cost_usd === null
+      ? null
+      : { amount: card.financial.actual_cost_usd, currency: document.board.currency.toUpperCase() });
+    addCustomFieldValue(cardExternalId, 'cf_actual_start', card.actual_start_date);
+    addCustomFieldValue(cardExternalId, 'cf_actual_finish', card.actual_finish_date);
+  }
 
   function createChecklists(card) {
     const sourceChecklists = [];
@@ -405,6 +433,7 @@ function buildNativeImportDocument(document) {
         responsibility
       }));
     });
+    collectCustomFieldValues(card, externalId, isControlCard);
     return {
       externalId,
       name: truncate(card.title, 255),
@@ -488,6 +517,23 @@ function buildNativeImportDocument(document) {
       projectRole: member.role
     })),
     cardAssignments,
+    customFields: document.custom_fields.map((field, position) => ({
+      externalId: field.id,
+      name: field.name,
+      fieldType: field.type,
+      required: Boolean(field.required),
+      defaultValue: field.default ?? null,
+      minValue: field.min ?? null,
+      maxValue: field.max ?? null,
+      position,
+      options: (field.options || (field.id === 'cf_sprint'
+        ? document.sprints.map((sprint) => sprint.id)
+        : [])).map((value) => ({
+        value,
+        label: document.sprints.find((sprint) => sprint.id === value)?.name || value
+      }))
+    })),
+    cardCustomFieldValues,
     settings: {
       projectName: document.board.project_name,
       organization: document.board.organization || null,

@@ -34,10 +34,22 @@ test('external project conversion creates phase lists, status labels and concret
   assert.equal(converted.document.board.members.length, 4);
   assert.equal(converted.projectReferences.participants.length, 5);
   assert.equal(converted.projectReferences.cardAssignments.length, 200);
+  assert.equal(converted.projectReferences.customFields.length, 16);
+  assert.equal(converted.projectReferences.cardCustomFieldValues.length, 617);
+  const sprintField = converted.projectReferences.customFields.find((field) => field.externalId === 'cf_sprint');
+  assert.equal(sprintField.options.length, 5);
+  assert.equal(sprintField.options[0].label, 'Sprint 1 – Informe de Avance');
+  const acceptanceField = converted.projectReferences.customFields.find((field) => field.externalId === 'cf_acceptance');
+  assert.equal(acceptanceField.defaultValue, 'pending_review');
+  const firstWbs = converted.projectReferences.cardCustomFieldValues.find(
+    (entry) => entry.fieldExternalId === 'cf_wbs'
+  );
+  assert.equal(firstWbs.value, '1.1');
   assert.ok(completedLabel);
   assert.ok(completedCard.labelIds.includes(completedLabel.externalId));
   assert.equal(cards.reduce((total, card) => total + card.checklists.length, 0), 109);
   assert.match(converted.warnings.join(' '), /63 dependencia/);
+  assert.doesNotMatch(converted.warnings.join(' '), /campo\(s\) personalizado/);
 });
 
 test('semantic and hexadecimal colors have deterministic portable values', () => {

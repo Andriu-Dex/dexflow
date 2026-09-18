@@ -820,6 +820,127 @@ async function saveProject() {
   }
 }
 
+const customFieldTypeLabels = {
+  text: 'Texto',
+  number: 'Número',
+  date: 'Fecha',
+  select: 'Selección única',
+  multi_select: 'Selección múltiple',
+  currency: 'Moneda',
+  member: 'Participante',
+  members: 'Participantes'
+};
+let currentCustomFieldDefinitions = [];
+let editingCustomFieldId = null;
+
+function closeCustomFieldsModal() {
+  document.getElementById('modal-custom-fields').classList.add('hidden');
+  editingCustomFieldId = null;
+}
+
+function updateCustomFieldFormVisibility() {
+  const type = document.getElementById('custom-field-type').value;
+  document.getElementById('custom-field-options-group').classList.toggle(
+    'hidden',
+    !['select', 'multi_select'].includes(type)
+  );
+  document.querySelectorAll('.custom-field-limit').forEach((element) => {
+    element.classList.toggle('hidden', !['number', 'currency'].includes(type));
+  });
+}
+
+function resetCustomFieldForm(definition = null) {
+  editingCustomFieldId = definition?.id || null;
+  const form = document.getElementById('custom-field-form');
+  form.reset();
+  form.classList.remove('hidden');
+  document.getElementById('custom-field-form-title').textContent = definition ? 'Editar campo' : 'Nuevo campo';
+  document.getElementById('custom-field-name').value = definition?.name || '';
+  document.getElementById('custom-field-type').value = definition?.field_type || 'text';
+  document.getElementById('custom-field-type').disabled = Boolean(definition);
+  document.getElementById('custom-field-required').checked = Boolean(definition?.is_required);
+  document.getElementById('custom-field-options').value = (definition?.options || [])
+    .map((option) => option.option_value).join('\n');
+  document.getElementById('custom-field-min').value = definition?.min_value ?? '';
+  document.getElementById('custom-field-max').value = definition?.max_value ?? '';
+  updateCustomFieldFormVisibility();
+  document.getElementById('custom-field-name').focus();
+}
+
+function renderCustomFieldDefinitions(canManage) {
+  const list = document.getElementById('custom-fields-list');
+  document.getElementById('custom-field-add').classList.toggle('hidden', !canManage);
+  if (currentCustomFieldDefinitions.length === 0) {
+    list.innerHTML = '<p class="empty-state">Todavía no hay campos personalizados.</p>';
+    return;
+  }
+  list.innerHTML = currentCustomFieldDefinitions.map((definition) => {
+    const optionSummary = definition.options.length
+      ? `<small>${escapeHtml(definition.options.map((option) => option.label).join(' · '))}</small>`
+      : '';
+    return `<article class="custom-field-definition" data-field-id="${definition.id}">
+      <div><strong>${escapeHtml(definition.name)}</strong><span>${escapeHtml(customFieldTypeLabels[definition.field_type] || definition.field_type)}${definition.is_required ? ' · Obligatorio' : ''}</span>${optionSummary}</div>
+      ${canManage ? `<div class="custom-field-definition-actions">
+        <button type="button" data-action="edit" aria-label="Editar ${escapeAttribute(definition.name)}"><i class="fas fa-pen"></i></button>
+        <button type="button" data-action="delete" aria-label="Eliminar ${escapeAttribute(definition.name)}"><i class="fas fa-trash-alt"></i></button>
+      </div>` : ''}
+    </article>`;
+  }).join('');
+}
+
+async function openCustomFieldsModal() {
+  document.getElementById('board-actions-dropdown').classList.remove('open');
+  const modal = document.getElementById('modal-custom-fields');
+  const status = document.getElementById('custom-fields-status');
+  document.getElementById('custom-field-form').classList.add('hidden');
+  status.textContent = 'Cargando campos…';
+  status.dataset.type = 'loading';
+  modal.classList.remove('hidden');
+  try {
+    const result = await window.api.getCustomFields(state.currentBoardId);
+    currentCustomFieldDefinitions = result.items;
+    renderCustomFieldDefinitions(result.can_manage);
+    status.textContent = result.can_manage
+      ? 'Puedes crear hasta 100 campos por tablero.'
+      : 'Configuración de solo lectura.';
+    status.dataset.type = 'success';
+  } catch (error) {
+    status.textContent = error.message || 'No se pudieron cargar los campos personalizados.';
+    status.dataset.type = 'error';
+  }
+}
+
+async function saveCustomFieldDefinition(event) {
+  event.preventDefault();
+  const type = document.getElementById('custom-field-type').value;
+  const numberOrNull = (elementId) => {
+    const value = document.getElementById(elementId).value;
+    return value === '' ? null : Number(value);
+  };
+  const payload = {
+    name: document.getElementById('custom-field-name').value.trim(),
+    field_type: type,
+    is_required: document.getElementById('custom-field-required').checked,
+    options: ['select', 'multi_select'].includes(type)
+      ? document.getElementById('custom-field-options').value.split('\n').map((value) => value.trim()).filter(Boolean)
+      : [],
+    min_value: ['number', 'currency'].includes(type) ? numberOrNull('custom-field-min') : null,
+    max_value: ['number', 'currency'].includes(type) ? numberOrNull('custom-field-max') : null
+  };
+  try {
+    if (editingCustomFieldId) {
+      await window.api.updateCustomField(state.currentBoardId, editingCustomFieldId, payload);
+      showToast('Campo personalizado actualizado.', 'success');
+    } else {
+      await window.api.createCustomField(state.currentBoardId, payload);
+      showToast('Campo personalizado creado.', 'success');
+    }
+    await openCustomFieldsModal();
+  } catch (error) {
+    showToast(error.message || 'No se pudo guardar el campo personalizado.', 'error');
+  }
+}
+
 async function saveBoard() {
   const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
   const nameInput = document.getElementById('board-name');
@@ -2321,6 +2442,128 @@ let currentDetailTaskId = null;
 let currentTimeline = { taskId: null, items: [], pagination: null };
 const activeAttachmentUploads = new Map();
 
+function customFieldOptions(definition, selectedValue) {
+  return [
+    '<option value="">Sin valor</option>',
+    ...definition.options.map((option) => `<option value="${escapeAttribute(option.option_value)}" ${option.option_value === selectedValue ? 'selected' : ''}>${escapeHtml(option.label)}</option>`)
+  ].join('');
+}
+
+function customFieldParticipantOptions(participants, selectedValue) {
+  return [
+    '<option value="">Sin valor</option>',
+    ...participants.map((participant) => `<option value="${participant.id}" ${Number(participant.id) === Number(selectedValue) ? 'selected' : ''}>${escapeHtml(participant.display_name)}</option>`)
+  ].join('');
+}
+
+function renderCustomFieldControl(definition, participants, currency, disabled) {
+  const value = definition.value;
+  const disabledAttribute = disabled ? 'disabled' : '';
+  if (definition.field_type === 'text') {
+    return `<input class="form-input" data-custom-field-control value="${escapeAttribute(value || '')}" maxlength="2000" ${disabledAttribute}>`;
+  }
+  if (definition.field_type === 'number') {
+    return `<input class="form-input" data-custom-field-control type="number" step="any" value="${value ?? ''}" ${definition.min_value === null ? '' : `min="${definition.min_value}"`} ${definition.max_value === null ? '' : `max="${definition.max_value}"`} ${disabledAttribute}>`;
+  }
+  if (definition.field_type === 'currency') {
+    return `<div class="custom-field-currency"><input class="form-input" data-custom-field-control type="number" step="0.01" value="${value?.amount ?? ''}" data-currency="${escapeAttribute(value?.currency || currency)}" ${definition.min_value === null ? '' : `min="${definition.min_value}"`} ${definition.max_value === null ? '' : `max="${definition.max_value}"`} ${disabledAttribute}><span>${escapeHtml(value?.currency || currency)}</span></div>`;
+  }
+  if (definition.field_type === 'date') {
+    return `<input class="form-input" data-custom-field-control type="date" value="${escapeAttribute(value || '')}" ${disabledAttribute}>`;
+  }
+  if (definition.field_type === 'select') {
+    return `<select class="form-select" data-custom-field-control ${disabledAttribute}>${customFieldOptions(definition, value)}</select>`;
+  }
+  if (definition.field_type === 'member') {
+    return `<select class="form-select" data-custom-field-control ${disabledAttribute}>${customFieldParticipantOptions(participants, value)}</select>`;
+  }
+  const selected = new Set((value || []).map(String));
+  const choices = definition.field_type === 'multi_select'
+    ? definition.options.map((option) => ({ value: option.option_value, label: option.label }))
+    : participants.map((participant) => ({ value: String(participant.id), label: participant.display_name }));
+  return `<div class="custom-field-checkboxes" data-custom-field-control>${choices.map((choice) => `<label><input type="checkbox" value="${escapeAttribute(choice.value)}" ${selected.has(String(choice.value)) ? 'checked' : ''} ${disabledAttribute}> ${escapeHtml(choice.label)}</label>`).join('') || '<span class="form-help">No hay opciones disponibles.</span>'}</div>`;
+}
+
+function readCustomFieldValue(row) {
+  const type = row.dataset.fieldType;
+  const control = row.querySelector('[data-custom-field-control]');
+  if (['multi_select', 'members'].includes(type)) {
+    const values = [...control.querySelectorAll('input:checked')].map((input) => input.value);
+    return type === 'members' ? values.map(Number) : values;
+  }
+  const raw = control.value;
+  if (raw === '') return null;
+  if (type === 'number') return Number(raw);
+  if (type === 'currency') return { amount: Number(raw), currency: control.dataset.currency };
+  if (type === 'member') return Number(raw);
+  return raw;
+}
+
+async function saveCardCustomFields(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const dirtyRows = [...form.querySelectorAll('.custom-field-value-row[data-dirty="true"]')];
+  if (dirtyRows.length === 0) return;
+  const values = dirtyRows.map((row) => ({
+    field_id: Number(row.dataset.fieldId),
+    value: readCustomFieldValue(row)
+  }));
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await window.api.updateCardCustomFields(state.currentBoardId, currentDetailTaskId, values);
+    showToast('Campos personalizados guardados.', 'success');
+    await loadCardCustomFields(currentDetailTaskId);
+  } catch (error) {
+    showToast(error.message || 'No se pudieron guardar los campos personalizados.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadCardCustomFields(taskId) {
+  const container = document.getElementById('detail-custom-fields-content');
+  if (!container) return;
+  try {
+    const result = await window.api.getCardCustomFields(state.currentBoardId, taskId);
+    if (currentDetailTaskId !== taskId) return;
+    if (result.fields.length === 0) {
+      container.innerHTML = '<p class="detail-notes-empty">No hay campos personalizados en este tablero.</p>';
+      return;
+    }
+    const needsParticipants = result.fields.some((field) => ['member', 'members'].includes(field.field_type));
+    const [participants, project] = await Promise.all([
+      needsParticipants ? loadAllProjectParticipants(state.currentBoardId) : Promise.resolve([]),
+      result.fields.some((field) => field.field_type === 'currency')
+        ? window.api.getBoardProject(state.currentBoardId)
+        : Promise.resolve({ settings: null })
+    ]);
+    if (currentDetailTaskId !== taskId) return;
+    const currency = project.settings?.currency || 'USD';
+    container.innerHTML = `<form id="detail-custom-fields-form" class="custom-field-values-form">
+      ${result.fields.map((definition) => `<div class="custom-field-value-row" data-field-id="${definition.id}" data-field-type="${definition.field_type}" data-dirty="false">
+        <label>${escapeHtml(definition.name)}${definition.is_required ? ' <span class="required">*</span>' : ''}</label>
+        ${renderCustomFieldControl(definition, participants, currency, !result.can_edit)}
+      </div>`).join('')}
+      ${result.can_edit ? '<button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-save"></i> Guardar campos</button>' : ''}
+    </form>`;
+    const form = document.getElementById('detail-custom-fields-form');
+    if (result.can_edit) {
+      form.addEventListener('input', (event) => {
+        event.target.closest('.custom-field-value-row')?.setAttribute('data-dirty', 'true');
+      });
+      form.addEventListener('change', (event) => {
+        event.target.closest('.custom-field-value-row')?.setAttribute('data-dirty', 'true');
+      });
+      form.addEventListener('submit', saveCardCustomFields);
+    }
+  } catch (error) {
+    if (currentDetailTaskId === taskId) {
+      container.innerHTML = '<p class="checklist-error">No se pudieron cargar los campos personalizados.</p>';
+    }
+  }
+}
+
 function openTaskDetailModal(taskId) {
   const task = state.tasks.find(t => t.id === taskId);
   if (!task) return;
@@ -2377,6 +2620,12 @@ function openTaskDetailModal(taskId) {
         <span class="detail-value detail-members">${renderTaskMemberAvatars(task, 8)}</span>
       </div>
     </div>
+    <section class="detail-custom-fields-section" aria-labelledby="detail-custom-fields-title">
+      <div class="detail-custom-fields-header">
+        <h3 id="detail-custom-fields-title"><i class="fas fa-table-list"></i> Campos personalizados</h3>
+      </div>
+      <div id="detail-custom-fields-content" aria-live="polite"><p class="detail-notes-empty">Cargando campos…</p></div>
+    </section>
     <div class="detail-notes-section">
       <div class="detail-notes-header"><i class="far fa-file-alt"></i> Descripción</div>
       ${task.description && task.description.trim() ? `<div class="detail-notes-content">${escapeHtml(task.description)}</div>` : '<p class="detail-notes-empty">No hay una descripción todavía.</p>'}
@@ -2445,6 +2694,7 @@ function openTaskDetailModal(taskId) {
     </section>`;
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
+  loadCardCustomFields(taskId);
   renderTaskLocation(taskId);
   loadDetailAttachments(taskId);
   loadDetailChecklists(taskId);
@@ -3203,6 +3453,7 @@ function activityMessage(action) {
     'card.cover_removed': 'quitó la portada de la tarjeta',
     'card.location_changed': 'actualizó la ubicación de la tarjeta',
     'card.location_removed': 'quitó la ubicación de la tarjeta',
+    'card.custom_fields_updated': 'actualizó los campos personalizados',
     'checklist.created': 'agregó un checklist',
     'checklist.updated': 'actualizó un checklist',
     'checklist.deleted': 'eliminó un checklist',
@@ -4413,6 +4664,7 @@ function setupEventListeners() {
     openInvitationsModal();
   });
   document.getElementById('board-menu-project').addEventListener('click', openProjectModal);
+  document.getElementById('board-menu-custom-fields').addEventListener('click', openCustomFieldsModal);
   document.getElementById('board-menu-duplicate').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
     openBoardModal('duplicate');
@@ -4435,6 +4687,35 @@ function setupEventListeners() {
   document.getElementById('modal-project-close').addEventListener('click', closeProjectModal);
   document.getElementById('modal-project-cancel').addEventListener('click', closeProjectModal);
   document.getElementById('modal-project-save').addEventListener('click', saveProject);
+  document.getElementById('modal-custom-fields-close').addEventListener('click', closeCustomFieldsModal);
+  document.getElementById('modal-custom-fields-cancel').addEventListener('click', closeCustomFieldsModal);
+  document.getElementById('custom-field-add').addEventListener('click', () => resetCustomFieldForm());
+  document.getElementById('custom-field-form-cancel').addEventListener('click', () => {
+    document.getElementById('custom-field-form').classList.add('hidden');
+    editingCustomFieldId = null;
+  });
+  document.getElementById('custom-field-type').addEventListener('change', updateCustomFieldFormVisibility);
+  document.getElementById('custom-field-form').addEventListener('submit', saveCustomFieldDefinition);
+  document.getElementById('custom-fields-list').addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-action]');
+    const row = button?.closest('[data-field-id]');
+    if (!button || !row) return;
+    const fieldId = Number(row.dataset.fieldId);
+    const definition = currentCustomFieldDefinitions.find((field) => Number(field.id) === fieldId);
+    if (!definition) return;
+    if (button.dataset.action === 'edit') {
+      resetCustomFieldForm(definition);
+      return;
+    }
+    if (!await showConfirmModal(`¿Eliminar el campo “${definition.name}” y sus valores en todas las tarjetas?`)) return;
+    try {
+      await window.api.deleteCustomField(state.currentBoardId, fieldId);
+      showToast('Campo personalizado eliminado.', 'success');
+      await openCustomFieldsModal();
+    } catch (error) {
+      showToast(error.message || 'No se pudo eliminar el campo personalizado.', 'error');
+    }
+  });
   document.getElementById('board-import-file').addEventListener('change', (event) => {
     previewBoardImportFile(event.target.files[0]);
   });

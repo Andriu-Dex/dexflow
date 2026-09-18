@@ -241,6 +241,8 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
     }
 
     const projectParticipantIdMap = new Map();
+    const customFieldIdMap = new Map();
+    const customFieldTypeMap = new Map();
     const projectReferences = auditMetadata.projectReferences || null;
     if (projectReferences) {
       for (const participant of projectReferences.participants) {
@@ -301,6 +303,38 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
             userId
           ]
         );
+      }
+      for (const field of projectReferences.customFields || []) {
+        const fieldResult = await client.query(
+          `INSERT INTO custom_field_definitions (
+             board_id, source_external_id, name, field_type, is_required,
+             default_value, min_value, max_value, position_order, created_by
+           ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10)
+           RETURNING id`,
+          [
+            board.id,
+            field.externalId,
+            field.name,
+            field.fieldType,
+            field.required,
+            field.defaultValue === null ? null : JSON.stringify(field.defaultValue),
+            field.minValue,
+            field.maxValue,
+            field.position,
+            userId
+          ]
+        );
+        const fieldId = fieldResult.rows[0].id;
+        customFieldIdMap.set(field.externalId, fieldId);
+        customFieldTypeMap.set(field.externalId, field.fieldType);
+        for (const [position, option] of field.options.entries()) {
+          await client.query(
+            `INSERT INTO custom_field_options (
+               board_id, field_id, option_value, label, position_order
+             ) VALUES ($1, $2, $3, $4, $5)`,
+            [board.id, fieldId, option.value, option.label, position]
+          );
+        }
       }
     }
 
@@ -385,6 +419,12 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
       assignments.push(assignment);
       projectAssignmentsByCard.set(assignment.cardExternalId, assignments);
     }
+    const customFieldValuesByCard = new Map();
+    for (const entry of projectReferences?.cardCustomFieldValues || []) {
+      const values = customFieldValuesByCard.get(entry.cardExternalId) || [];
+      values.push(entry);
+      customFieldValuesByCard.set(entry.cardExternalId, values);
+    }
 
     for (const list of [...document.board.lists].sort((left, right) => left.position - right.position)) {
       for (const card of [...list.cards].sort((left, right) => left.position - right.position)) {
@@ -428,6 +468,25 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         );
         const taskId = result.rows[0].id;
         taskIdMap.set(card.externalId, taskId);
+
+        for (const entry of customFieldValuesByCard.get(card.externalId) || []) {
+          const fieldId = customFieldIdMap.get(entry.fieldExternalId);
+          if (!fieldId) continue;
+          const fieldType = customFieldTypeMap.get(entry.fieldExternalId);
+          let value = entry.value;
+          if (fieldType === 'member') {
+            value = projectParticipantIdMap.get(value) || null;
+          } else if (fieldType === 'members') {
+            value = value.map((externalId) => projectParticipantIdMap.get(externalId)).filter(Boolean);
+          }
+          if (value === null) continue;
+          await client.query(
+            `INSERT INTO custom_field_values (
+               board_id, task_id, field_id, value, updated_by
+             ) VALUES ($1, $2, $3, $4::jsonb, $5)`,
+            [board.id, taskId, fieldId, JSON.stringify(value), userId]
+          );
+        }
 
         for (const assignment of projectAssignmentsByCard.get(card.externalId) || []) {
           const participantId = projectParticipantIdMap.get(assignment.participantExternalId);
@@ -567,7 +626,9 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         comments: commentCount,
         projectParticipants: projectParticipantIdMap.size,
         projectAssignments: projectAssignmentCount,
-        projectSettings: projectReferences?.settings ? 1 : 0
+        projectSettings: projectReferences?.settings ? 1 : 0,
+        customFieldDefinitions: customFieldIdMap.size,
+        customFieldValues: projectReferences?.cardCustomFieldValues?.length || 0
       }
     };
   } catch (error) {

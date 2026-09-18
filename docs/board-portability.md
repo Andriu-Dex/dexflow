@@ -35,8 +35,9 @@ Se incluyen:
 - enlaces externos y metadatos no sensibles de archivos privados, incluido si actuaban como portada.
 
 No se incluyen secretos, IDs de base de datos, claves del proveedor, tokens, firmas, URL privada del
-archivo ni imágenes privadas de fondo. Los campos personalizados, dependencias, hitos, recursos y
-entregables todavía no existen en el modelo de DexFlow y por eso no forman parte de la versión 1.0.
+archivo ni imágenes privadas de fondo. Aunque DexFlow ya admite campos personalizados, estos no se
+añaden retrospectivamente al contrato nativo 1.0. Las dependencias, hitos, recursos y entregables
+todavía no existen en el modelo y tampoco forman parte de esa versión.
 
 Cuando el dominio incorpore recursos, deberán modelarse como definiciones independientes del
 tablero (`human`, `hardware`, `software`, `service` o `economic`) y referenciarse desde las tarjetas
@@ -69,9 +70,12 @@ propietarios y administradores pueden editarlos; el resto de integrantes tiene a
 lectura. El listado diferencia participantes externos de cuentas vinculadas y muestra sus cantidades
 de asignaciones sin convertir un rol de proyecto en un permiso del tablero.
 
-La previsualización informa de forma exacta los datos que todavía se omitirán: campos personalizados,
-dependencias, sprints, recursos, costos, políticas y automatizaciones. La importación usa el mismo
-token temporal y la misma transacción atómica que el formato nativo.
+Las 16 definiciones del documento de referencia y sus valores por tarjeta se importan con tipo,
+obligatoriedad, límites y opciones. Los campos de participantes se enlazan a las referencias del
+proyecto; los costos por tarjeta conservan importe y moneda. La previsualización informa de forma
+exacta los datos que todavía se omitirán: dependencias, sprints como entidades, recursos, resumen
+financiero por sprint, pagos, políticas y automatizaciones. La importación usa el mismo token
+temporal y la misma transacción atómica que el formato nativo.
 
 ## Miembros, comentarios y adjuntos
 
@@ -105,6 +109,9 @@ se registran en `board_portability_events` sin guardar el contenido del archivo.
 - `GET /api/boards/:boardId/project`
 - `PATCH /api/boards/:boardId/project`
 - `GET /api/boards/:boardId/project/participants`
+- `GET|POST /api/boards/:boardId/custom-fields`
+- `PUT|DELETE /api/boards/:boardId/custom-fields/:fieldId`
+- `GET|PUT /api/boards/:boardId/tasks/:taskId/custom-fields`
 
 Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
 `X-Import-Filename` y `X-Import-Mime`. La confirmación añade `X-Import-Token`.

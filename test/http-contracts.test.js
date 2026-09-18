@@ -20,6 +20,7 @@ const settingsService = require('../src/services/settings.service');
 const invitationsService = require('../src/services/invitations.service');
 const membersService = require('../src/services/members.service');
 const projectsService = require('../src/services/projects.service');
+const customFieldsService = require('../src/services/custom-fields.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
@@ -42,6 +43,10 @@ const originalUpdateMemberRole = membersService.updateMemberRole;
 const originalGetProject = projectsService.getProject;
 const originalListProjectParticipants = projectsService.listParticipants;
 const originalUpdateProject = projectsService.updateProject;
+const originalListCustomFields = customFieldsService.listDefinitions;
+const originalCreateCustomField = customFieldsService.createDefinition;
+const originalListCardCustomFields = customFieldsService.listCardValues;
+const originalUpdateCardCustomFields = customFieldsService.updateCardValues;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -85,6 +90,10 @@ test.after(async () => {
   projectsService.getProject = originalGetProject;
   projectsService.listParticipants = originalListProjectParticipants;
   projectsService.updateProject = originalUpdateProject;
+  customFieldsService.listDefinitions = originalListCustomFields;
+  customFieldsService.createDefinition = originalCreateCustomField;
+  customFieldsService.listCardValues = originalListCardCustomFields;
+  customFieldsService.updateCardValues = originalUpdateCardCustomFields;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -694,5 +703,78 @@ test('project update validates and normalizes settings before the service', asyn
     assert.equal(serviceInput.settings.hours_per_workday, 8);
     assert.equal(serviceInput.settings.project_manager_participant_id, 21);
     assert.equal(body.data.project_name, 'Proyecto académico');
+  });
+});
+
+test('custom field creation validates definitions and normalizes options', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  customFieldsService.createDefinition = async (userId, boardId, definition) => {
+    serviceInput = { userId, boardId, definition };
+    return { id: 31, ...definition };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/custom-fields`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        name: 'Estado externo',
+        field_type: 'select',
+        is_required: true,
+        options: ['Pendiente', 'Finalizado'],
+        min_value: null,
+        max_value: null
+      })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.equal(serviceInput.userId, 7);
+    assert.equal(serviceInput.boardId, 12);
+    assert.deepEqual(serviceInput.definition.options, [
+      { value: 'Pendiente', label: 'Pendiente' },
+      { value: 'Finalizado', label: 'Finalizado' }
+    ]);
+    assert.equal(body.data.id, 31);
+  });
+});
+
+test('card custom field routes preserve typed values and board context', async () => {
+  let updateInput;
+  userRepository.isTokenRevoked = async () => false;
+  customFieldsService.listCardValues = async (userId, boardId, taskId) => ({
+    fields: [{ id: 31, field_type: 'number', value: 25 }],
+    can_edit: true,
+    context: { userId, boardId, taskId }
+  });
+  customFieldsService.updateCardValues = async (...input) => {
+    updateInput = input;
+    return [{ id: 31, value: 50 }];
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const readResponse = await fetch(`${baseUrl}/api/boards/12/tasks/8/custom-fields`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const readBody = await readResponse.json();
+    assert.equal(readResponse.status, 200);
+    assert.deepEqual(readBody.data.context, { userId: 7, boardId: 12, taskId: 8 });
+
+    const updateResponse = await fetch(`${baseUrl}/api/boards/12/tasks/8/custom-fields`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ values: [{ field_id: '31', value: 50 }] })
+    });
+    assert.equal(updateResponse.status, 200);
+    assert.deepEqual(updateInput, [7, 12, 8, [{ field_id: 31, value: 50 }]]);
   });
 });

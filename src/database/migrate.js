@@ -92,6 +92,10 @@ const migrations = [
   {
     name: '022_add_board_project_settings',
     path: path.join(__dirname, 'migrations', '022_add_board_project_settings.sql')
+  },
+  {
+    name: '023_add_custom_fields',
+    path: path.join(__dirname, 'migrations', '023_add_custom_fields.sql')
   }
 ];
 

@@ -49,6 +49,7 @@
               <button id="board-menu-edit"><i class="fas fa-pen"></i> Editar tablero</button>
               <button id="board-menu-invite"><i class="fas fa-user-plus"></i> Invitar personas</button>
               <button id="board-menu-project"><i class="fas fa-diagram-project"></i> Información del proyecto</button>
+              <button id="board-menu-custom-fields"><i class="fas fa-table-list"></i> Campos personalizados</button>
               <button id="board-menu-duplicate"><i class="fas fa-copy"></i> Duplicar tablero</button>
               <button id="board-menu-export"><i class="fas fa-file-export"></i> Exportar JSON</button>
               <button id="board-menu-import"><i class="fas fa-file-import"></i> Importar JSON</button>
@@ -754,6 +755,63 @@
           <button class="btn btn-ghost" id="modal-col-cancel">Cancelar</button>
           <button class="btn btn-accent" id="modal-col-save"><i class="fas fa-save"></i> Guardar Columna</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-custom-fields" class="modal-overlay hidden">
+    <div class="modal custom-fields-modal">
+      <div class="modal-header">
+        <h2><i class="fas fa-table-list" aria-hidden="true"></i> Campos personalizados</h2>
+        <button class="modal-close" id="modal-custom-fields-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="form-help">Define información adicional para todas las tarjetas del tablero.</p>
+        <div id="custom-fields-status" class="project-status" role="status" aria-live="polite"></div>
+        <div id="custom-fields-list" class="custom-fields-list"></div>
+        <form id="custom-field-form" class="custom-field-form hidden">
+          <h3 id="custom-field-form-title">Nuevo campo</h3>
+          <div class="project-form-grid">
+            <div class="form-group">
+              <label for="custom-field-name">Nombre <span class="required">*</span></label>
+              <input class="form-input" id="custom-field-name" maxlength="255" required>
+            </div>
+            <div class="form-group">
+              <label for="custom-field-type">Tipo</label>
+              <select class="form-select" id="custom-field-type">
+                <option value="text">Texto</option>
+                <option value="number">Número</option>
+                <option value="date">Fecha</option>
+                <option value="select">Selección única</option>
+                <option value="multi_select">Selección múltiple</option>
+                <option value="currency">Moneda</option>
+                <option value="member">Participante</option>
+                <option value="members">Participantes</option>
+              </select>
+            </div>
+            <div class="form-group project-field-wide hidden" id="custom-field-options-group">
+              <label for="custom-field-options">Opciones</label>
+              <textarea class="form-textarea" id="custom-field-options" rows="3" placeholder="Una opción por línea"></textarea>
+            </div>
+            <div class="form-group custom-field-limit hidden">
+              <label for="custom-field-min">Valor mínimo</label>
+              <input class="form-input" id="custom-field-min" type="number" step="any">
+            </div>
+            <div class="form-group custom-field-limit hidden">
+              <label for="custom-field-max">Valor máximo</label>
+              <input class="form-input" id="custom-field-max" type="number" step="any">
+            </div>
+            <label class="project-checkbox-field project-field-wide"><input id="custom-field-required" type="checkbox"> No permitir un valor vacío al guardarlo</label>
+          </div>
+          <div class="custom-field-form-actions">
+            <button class="btn btn-ghost" id="custom-field-form-cancel" type="button">Cancelar</button>
+            <button class="btn btn-accent" type="submit"><i class="fas fa-save"></i> Guardar campo</button>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-custom-fields-cancel" type="button">Cerrar</button>
+        <button class="btn btn-accent" id="custom-field-add" type="button"><i class="fas fa-plus"></i> Nuevo campo</button>
       </div>
     </div>
   </div>
