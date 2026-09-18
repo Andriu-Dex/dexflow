@@ -12,6 +12,7 @@ test('board export/import round trip is complete, safe and atomic', {
   const portabilityService = require('../src/services/board-portability.service');
   const customFieldsService = require('../src/services/custom-fields.service');
   const planningService = require('../src/services/project-planning.service');
+  const dependenciesService = require('../src/services/card-dependencies.service');
   const applicationPool = require('../src/config/database');
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
   context.after(async () => {
@@ -258,6 +259,7 @@ test('board export/import round trip is complete, safe and atomic', {
        (SELECT COUNT(*)::int FROM project_sprints WHERE board_id = $1) AS sprints,
        (SELECT COUNT(*)::int FROM card_sprints WHERE board_id = $1) AS sprint_links,
        (SELECT COUNT(*)::int FROM card_deliverables WHERE board_id = $1) AS deliverables,
+       (SELECT COUNT(*)::int FROM card_dependencies WHERE board_id = $1) AS dependencies,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'sprint_control') AS sprint_controls,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'governance_reference') AS governance_references,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'milestone') AS milestones,
@@ -283,6 +285,7 @@ test('board export/import round trip is complete, safe and atomic', {
     sprints: 5,
     sprint_links: 63,
     deliverables: 58,
+    dependencies: 63,
     sprint_controls: 5,
     governance_references: 1,
     milestones: 6,
@@ -291,6 +294,34 @@ test('board export/import round trip is complete, safe and atomic', {
     members: 1,
     audited_imports: 1
   });
+  const dependencyPair = await pool.query(
+    `SELECT predecessor_task_id, successor_task_id
+     FROM card_dependencies
+     WHERE board_id = $1
+     ORDER BY predecessor_task_id, successor_task_id
+     LIMIT 1`,
+    [externalImport.board.id]
+  );
+  const importedDependencies = await dependenciesService.listDependencies(
+    owner.id,
+    externalImport.board.id,
+    dependencyPair.rows[0].successor_task_id
+  );
+  assert.equal(importedDependencies.predecessors.some((dependency) => (
+    Number(dependency.predecessor_task_id) === Number(dependencyPair.rows[0].predecessor_task_id)
+  )), true);
+  await assert.rejects(
+    dependenciesService.updateDependencies(
+      owner.id,
+      externalImport.board.id,
+      Number(dependencyPair.rows[0].predecessor_task_id),
+      [{
+        predecessor_task_id: Number(dependencyPair.rows[0].successor_task_id),
+        dependency_type: 'finish_to_start'
+      }]
+    ),
+    /crearían un ciclo/
+  );
   const importedProject = await pool.query(
     `SELECT settings.project_name, settings.organization, settings.currency,
        settings.timezone, settings.work_days, settings.hours_per_workday::float,

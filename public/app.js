@@ -2797,6 +2797,68 @@ async function saveCardProjectPlanning(event) {
   }
 }
 
+function renderCardDependencies(dependencies, taskId) {
+  const container = document.getElementById('detail-dependencies-content');
+  const selectedIds = new Set(
+    dependencies.predecessors.map((dependency) => Number(dependency.predecessor_task_id))
+  );
+  const candidates = state.tasks
+    .filter((task) => Number(task.id) !== Number(taskId))
+    .sort((left, right) => left.name.localeCompare(right.name, 'es'));
+  const disabled = dependencies.can_edit ? '' : 'disabled';
+  container.innerHTML = `<form id="detail-dependencies-form" class="card-dependencies-form">
+    <p class="form-help">La tarjeta comenzará después de que terminen sus predecesoras.</p>
+    <fieldset class="planning-sprints dependency-options">
+      <legend>Depende de</legend>
+      ${candidates.length ? candidates.map((task) => `<label><input type="checkbox" name="dependency-predecessor" value="${task.id}" ${selectedIds.has(Number(task.id)) ? 'checked' : ''} ${disabled}> ${escapeHtml(task.name)}</label>`).join('') : '<span class="form-help">No hay otras tarjetas disponibles.</span>'}
+    </fieldset>
+    <div class="dependency-successors">
+      <strong>Bloquea a</strong>
+      ${dependencies.successors.length
+        ? `<ul>${dependencies.successors.map((dependency) => `<li>${escapeHtml(dependency.successor_name)}</li>`).join('')}</ul>`
+        : '<span class="form-help">No bloquea otras tarjetas.</span>'}
+    </div>
+    ${dependencies.can_edit ? '<button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-save"></i> Guardar dependencias</button>' : ''}
+  </form>`;
+  if (dependencies.can_edit) {
+    document.getElementById('detail-dependencies-form').addEventListener('submit', saveCardDependencies);
+  }
+}
+
+async function loadCardDependencies(taskId) {
+  const container = document.getElementById('detail-dependencies-content');
+  if (!container) return;
+  try {
+    const dependencies = await window.api.getCardDependencies(state.currentBoardId, taskId);
+    if (currentDetailTaskId !== taskId) return;
+    renderCardDependencies(dependencies, taskId);
+  } catch (error) {
+    if (currentDetailTaskId === taskId) {
+      container.innerHTML = '<p class="checklist-error">No se pudieron cargar las dependencias.</p>';
+    }
+  }
+}
+
+async function saveCardDependencies(event) {
+  event.preventDefault();
+  const dependencies = [...document.querySelectorAll('[name="dependency-predecessor"]:checked')]
+    .map((input) => ({
+      predecessor_task_id: Number(input.value),
+      dependency_type: 'finish_to_start'
+    }));
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await window.api.updateCardDependencies(state.currentBoardId, currentDetailTaskId, dependencies);
+    showToast('Dependencias guardadas.', 'success');
+    await loadCardDependencies(currentDetailTaskId);
+  } catch (error) {
+    showToast(error.message || 'No se pudieron guardar las dependencias.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function openTaskDetailModal(taskId) {
   const task = state.tasks.find(t => t.id === taskId);
   if (!task) return;
@@ -2858,6 +2920,12 @@ function openTaskDetailModal(taskId) {
         <h3 id="detail-project-planning-title"><i class="fas fa-flag-checkered"></i> Planificación y entregable</h3>
       </div>
       <div id="detail-project-planning-content" aria-live="polite"><p class="detail-notes-empty">Cargando planificación…</p></div>
+    </section>
+    <section class="detail-project-planning-section" aria-labelledby="detail-dependencies-title">
+      <div class="detail-custom-fields-header">
+        <h3 id="detail-dependencies-title"><i class="fas fa-link"></i> Dependencias</h3>
+      </div>
+      <div id="detail-dependencies-content" aria-live="polite"><p class="detail-notes-empty">Cargando dependencias…</p></div>
     </section>
     <section class="detail-custom-fields-section" aria-labelledby="detail-custom-fields-title">
       <div class="detail-custom-fields-header">
@@ -2934,6 +3002,7 @@ function openTaskDetailModal(taskId) {
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
   loadCardProjectPlanning(taskId);
+  loadCardDependencies(taskId);
   loadCardCustomFields(taskId);
   renderTaskLocation(taskId);
   loadDetailAttachments(taskId);
@@ -3695,6 +3764,7 @@ function activityMessage(action) {
     'card.location_removed': 'quitó la ubicación de la tarjeta',
     'card.custom_fields_updated': 'actualizó los campos personalizados',
     'card.project_planning_updated': 'actualizó la planificación y el entregable',
+    'card.dependencies_updated': 'actualizó las dependencias de la tarjeta',
     'checklist.created': 'agregó un checklist',
     'checklist.updated': 'actualizó un checklist',
     'checklist.deleted': 'eliminó un checklist',

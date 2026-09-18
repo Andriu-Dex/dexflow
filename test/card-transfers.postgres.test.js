@@ -204,6 +204,16 @@ test('card copy and move preserve safe data across authorized boards', {
        '["captura"]'::jsonb, 'pending_review', $3, $4)`,
     [sourceBoardId, sourceTask.id, participantId, owner.id]
   );
+  const predecessorTask = await tasksService.createTask(owner.id, {
+    name: 'Preparar insumos',
+    column_id: sourceColumnId
+  }, sourceBoardId);
+  await pool.query(
+    `INSERT INTO card_dependencies (
+       board_id, predecessor_task_id, successor_task_id, dependency_type, created_by
+     ) VALUES ($1, $2, $3, 'finish_to_start', $4)`,
+    [sourceBoardId, predecessorTask.id, sourceTask.id, owner.id]
+  );
 
   const sameBoardCopy = await tasksService.copyTask(owner.id, sourceTask.id, {
     destination_board_id: sourceBoardId,
@@ -216,7 +226,8 @@ test('card copy and move preserve safe data across authorized boards', {
        (SELECT COUNT(*)::int FROM custom_field_values WHERE task_id = task.id) AS custom_fields,
        (SELECT COUNT(*)::int FROM card_project_participants WHERE task_id = task.id) AS participants,
        (SELECT COUNT(*)::int FROM card_sprints WHERE task_id = task.id) AS sprints,
-       (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = task.id) AS deliverables
+       (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = task.id) AS deliverables,
+       (SELECT COUNT(*)::int FROM card_dependencies WHERE successor_task_id = task.id) AS dependencies
      FROM tasks AS task
      WHERE task.id = $1 AND task.board_id = $2`,
     [sameBoardCopy.task.id, sourceBoardId]
@@ -226,7 +237,8 @@ test('card copy and move preserve safe data across authorized boards', {
     custom_fields: 1,
     participants: 1,
     sprints: 1,
-    deliverables: 1
+    deliverables: 1,
+    dependencies: 1
   });
 
   const copied = await tasksService.copyTask(owner.id, sourceTask.id, {
@@ -261,14 +273,16 @@ test('card copy and move preserve safe data across authorized boards', {
        (SELECT COUNT(*)::int FROM custom_field_values WHERE task_id = $1) AS custom_fields,
        (SELECT COUNT(*)::int FROM card_project_participants WHERE task_id = $1) AS participants,
        (SELECT COUNT(*)::int FROM card_sprints WHERE task_id = $1) AS sprints,
-       (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = $1) AS deliverables`,
+       (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = $1) AS deliverables,
+       (SELECT COUNT(*)::int FROM card_dependencies WHERE successor_task_id = $1) AS dependencies`,
     [copied.task.id]
   );
   assert.deepEqual(copiedCrossBoardProjectData.rows[0], {
     custom_fields: 0,
     participants: 0,
     sprints: 0,
-    deliverables: 0
+    deliverables: 0,
+    dependencies: 0
   });
 
   const movedWithinBoard = await tasksService.moveTask(owner.id, sourceTask.id, {

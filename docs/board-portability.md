@@ -77,10 +77,11 @@ proyecto; los costos por tarjeta conservan importe y moneda.
 También se crean los sprints, sus fechas e informes, la relación entre sprints y tarjetas, los tipos
 de tarjeta y los entregables. Evidencia, clasificación, revisión y aceptación se conservan como
 datos estructurados. La aceptación del entregable es independiente de la finalización de la tarjeta:
-una tarjeta completada puede continuar pendiente de revisión. La previsualización informa de forma
-exacta los datos que todavía se omitirán: dependencias, recursos, resumen financiero por sprint,
-pagos, políticas y automatizaciones. La importación usa el mismo token temporal y la misma
-transacción atómica que el formato nativo.
+una tarjeta completada puede continuar pendiente de revisión. Las dependencias `finish_to_start`
+también se importan después de convertir las referencias EDT/WBS en IDs internos, con validación de
+autorreferencias, duplicados y ciclos. La previsualización informa de forma exacta los datos que
+todavía se omitirán: recursos, resumen financiero por sprint, pagos, políticas y automatizaciones.
+La importación usa el mismo token temporal y la misma transacción atómica que el formato nativo.
 
 ## Miembros, comentarios y adjuntos
 
@@ -120,6 +121,7 @@ se registran en `board_portability_events` sin guardar el contenido del archivo.
 - `GET|POST /api/boards/:boardId/sprints`
 - `PUT|DELETE /api/boards/:boardId/sprints/:sprintId`
 - `GET|PUT /api/boards/:boardId/tasks/:taskId/project-planning`
+- `GET|PUT /api/boards/:boardId/tasks/:taskId/dependencies`
 
 Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
 `X-Import-Filename` y `X-Import-Mime`. La confirmación añade `X-Import-Token`.

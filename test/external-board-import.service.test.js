@@ -38,6 +38,7 @@ test('external project conversion creates phase lists, status labels and concret
   assert.equal(converted.projectReferences.cardCustomFieldValues.length, 617);
   assert.equal(converted.projectReferences.sprints.length, 5);
   assert.equal(converted.projectReferences.cardPlanning.length, 58);
+  assert.equal(converted.projectReferences.cardDependencies.length, 63);
   assert.equal(
     converted.projectReferences.cardPlanning.reduce(
       (total, entry) => total + entry.sprintExternalIds.length,
@@ -64,9 +65,38 @@ test('external project conversion creates phase lists, status labels and concret
   assert.ok(completedLabel);
   assert.ok(completedCard.labelIds.includes(completedLabel.externalId));
   assert.equal(cards.reduce((total, card) => total + card.checklists.length, 0), 109);
-  assert.match(converted.warnings.join(' '), /63 dependencia/);
+  assert.doesNotMatch(converted.warnings.join(' '), /dependencia\(s\) se omitirán/);
   assert.doesNotMatch(converted.warnings.join(' '), /campo\(s\) personalizado/);
   assert.doesNotMatch(converted.warnings.join(' '), /sprint\(s\) se omitirán/);
+});
+
+test('external project validation rejects duplicate, self and cyclic dependencies', () => {
+  const duplicate = readExample();
+  duplicate.cards[1].dependencies.push({ ...duplicate.cards[1].dependencies[0] });
+  assert.throws(
+    () => externalImportService.parseExternalProjectDocument(duplicate),
+    /identificadores duplicados/
+  );
+
+  const selfReference = readExample();
+  selfReference.cards[0].dependencies = [{
+    card_wbs: selfReference.cards[0].wbs,
+    relationship: 'finish_to_start'
+  }];
+  assert.throws(
+    () => externalImportService.parseExternalProjectDocument(selfReference),
+    /depender de sí misma/
+  );
+
+  const cycle = readExample();
+  cycle.cards[0].dependencies = [{
+    card_wbs: cycle.cards[1].wbs,
+    relationship: 'finish_to_start'
+  }];
+  assert.throws(
+    () => externalImportService.parseExternalProjectDocument(cycle),
+    /contienen un ciclo/
+  );
 });
 
 test('semantic and hexadecimal colors have deterministic portable values', () => {

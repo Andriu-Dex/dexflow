@@ -669,6 +669,20 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
       }
     }
 
+    let dependencyCount = 0;
+    for (const dependency of projectReferences?.cardDependencies || []) {
+      const predecessorTaskId = taskIdMap.get(dependency.predecessorCardExternalId);
+      const successorTaskId = taskIdMap.get(dependency.successorCardExternalId);
+      if (!predecessorTaskId || !successorTaskId) continue;
+      await client.query(
+        `INSERT INTO card_dependencies (
+           board_id, predecessor_task_id, successor_task_id, dependency_type, created_by
+         ) VALUES ($1, $2, $3, $4, $5)`,
+        [board.id, predecessorTaskId, successorTaskId, dependency.dependencyType, userId]
+      );
+      dependencyCount += 1;
+    }
+
     await recordEvent({
       actorId: userId,
       resultBoardId: board.id,
@@ -702,7 +716,8 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
           (total, entry) => total + entry.sprintExternalIds.length,
           0
         ) || 0,
-        cardDeliverables: projectReferences?.cardPlanning?.filter((entry) => entry.deliverable).length || 0
+        cardDeliverables: projectReferences?.cardPlanning?.filter((entry) => entry.deliverable).length || 0,
+        cardDependencies: dependencyCount
       }
     };
   } catch (error) {

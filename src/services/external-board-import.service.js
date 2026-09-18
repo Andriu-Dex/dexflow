@@ -41,6 +41,32 @@ function ensureDateOrder(start, end, label) {
   }
 }
 
+function ensureAcyclicDependencies(cards) {
+  const successorsByPredecessor = new Map(cards.map((card) => [card.wbs, []]));
+  cards.forEach((card) => {
+    ensureUnique(card.dependencies.map((dependency) => dependency.card_wbs), `Las dependencias de “${card.title}”`);
+    card.dependencies.forEach((dependency) => {
+      if (dependency.card_wbs === card.wbs) {
+        throw new ValidationError(`La tarjeta “${card.title}” no puede depender de sí misma.`);
+      }
+      successorsByPredecessor.get(dependency.card_wbs).push(card.wbs);
+    });
+  });
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(workBreakdownCode) {
+    if (visiting.has(workBreakdownCode)) {
+      throw new ValidationError('Las dependencias entre tarjetas contienen un ciclo.');
+    }
+    if (visited.has(workBreakdownCode)) return;
+    visiting.add(workBreakdownCode);
+    successorsByPredecessor.get(workBreakdownCode).forEach(visit);
+    visiting.delete(workBreakdownCode);
+    visited.add(workBreakdownCode);
+  }
+  cards.forEach((card) => visit(card.wbs));
+}
+
 function validateExternalProjectReferences(document) {
   const memberIds = document.members.map((member) => member.id);
   const labelIds = document.labels.map((label) => label.id);
@@ -178,6 +204,7 @@ function validateExternalProjectReferences(document) {
       }
     });
   });
+  ensureAcyclicDependencies(document.cards);
 
   const labelNames = new Set(document.labels.map((label) => label.name));
   const governanceLabel = document.import_rules.governance_reference_behavior.show_label;
@@ -226,11 +253,7 @@ function buildExternalImportWarnings(document) {
     'Los participantes y roles del proyecto se conservarán como referencias; solo las cuentas existentes recibirán acceso como miembros.',
     'Los permisos declarados en el archivo no se importarán ni modificarán permisos de DexFlow.'
   ];
-  const dependencyCount = document.cards.reduce((total, card) => total + card.dependencies.length, 0);
   const resourceAssignmentCount = document.cards.reduce((total, card) => total + card.resources.length, 0);
-  if (dependencyCount > 0) {
-    warnings.push(`${dependencyCount} dependencia(s) se omitirán hasta que DexFlow incorpore relaciones entre tarjetas.`);
-  }
   if (document.resource_catalog.length > 0 || resourceAssignmentCount > 0) {
     warnings.push(`${document.resource_catalog.length} recurso(s) y ${resourceAssignmentCount} asignación(es) se omitirán por ahora.`);
   }
@@ -291,6 +314,8 @@ function buildNativeImportDocument(document) {
   const cardAssignments = [];
   const cardCustomFieldValues = [];
   const cardPlanning = [];
+  const externalIdByWorkBreakdownCode = new Map(document.cards.map((card) => [card.wbs, card.id]));
+  const portableIdBySourceCardId = new Map();
   const customFieldIds = new Set(document.custom_fields.map((field) => field.id));
 
   function addCustomFieldValue(cardExternalId, fieldExternalId, value) {
@@ -449,6 +474,7 @@ function buildNativeImportDocument(document) {
   function createPortableCard(card, position) {
     cardSequence += 1;
     const externalId = `card_${cardSequence}`;
+    portableIdBySourceCardId.set(card.id, externalId);
     const isControlCard = Object.hasOwn(card, 'column_id');
     const owner = membersById.get(card.owner_member_id);
     const allMemberIds = [
@@ -593,6 +619,13 @@ function buildNativeImportDocument(document) {
       position
     })),
     cardPlanning,
+    cardDependencies: document.cards.flatMap((card) => card.dependencies.map((dependency) => ({
+      predecessorCardExternalId: portableIdBySourceCardId.get(
+        externalIdByWorkBreakdownCode.get(dependency.card_wbs)
+      ),
+      successorCardExternalId: portableIdBySourceCardId.get(card.id),
+      dependencyType: dependency.relationship
+    }))),
     settings: {
       projectName: document.board.project_name,
       organization: document.board.organization || null,

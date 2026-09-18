@@ -15,7 +15,7 @@ con parsers separados y contratos versionados.
 - [x] Fase 2: validación, normalización y previsualización externa sin escritura.
 - [x] Fase 3: importación base con pérdida controlada.
 - [x] Fase 4: modelo de proyecto en DexFlow.
-- [ ] Fase 5: dependencias, recursos y costos.
+- [ ] Fase 5: dependencias, recursos y costos (dependencias completadas; recursos y costos pendientes).
 - [ ] Fase 6: vistas, políticas y automatizaciones.
 
 Las fases 1 y 2 se completaron el 17 de septiembre de 2026. La fase 3 se completó con un mapeo
@@ -171,7 +171,7 @@ Decisiones aplicadas:
 
 - permisos externos;
 - recursos, resumen financiero por sprint y pagos;
-- dependencias, control de cambios, políticas y automatizaciones;
+- control de cambios, políticas y automatizaciones;
 - archivos binarios privados.
 
 ### Criterios de aceptación
@@ -234,13 +234,20 @@ conceptos separados. El formato externo 1.1 materializa estas relaciones durante
 
 ## Fase 5 — Dependencias, recursos y costos
 
+**Estado: en progreso. Dependencias completadas.**
+
 ### Alcance
 
-- Crear dependencias entre tarjetas con tipo `finish_to_start` como primera relación soportada.
-- Validar tarjetas inexistentes, dependencia consigo misma, duplicados y ciclos.
+- [x] Crear dependencias entre tarjetas con tipo `finish_to_start` como primera relación soportada.
+- [x] Validar tarjetas inexistentes, dependencia consigo misma, duplicados y ciclos.
 - Crear catálogo de recursos independiente de usuarios y vinculación de recursos a tarjetas.
 - Añadir seguimiento financiero solo tras confirmar el caso de uso: costos planificados/reales,
   variación, pagos y moneda.
+
+Las dependencias se consultan y editan desde el detalle de la tarjeta. Cualquier integrante con
+permiso de escritura puede seleccionar predecesoras del mismo tablero; el servidor serializa los
+cambios por tablero y rechaza ciclos antes de escribir. La importación externa convierte las
+referencias EDT/WBS en IDs internos una vez creadas todas las tarjetas.
 
 ### Criterios de aceptación
 

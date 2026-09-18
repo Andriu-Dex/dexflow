@@ -158,6 +158,14 @@ class ApiClient {
   static async updateCardProjectPlanning(boardId, taskId, planning) {
     return this.put(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/project-planning`), planning);
   }
+  static async getCardDependencies(boardId, taskId) {
+    return this.get(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/dependencies`));
+  }
+  static async updateCardDependencies(boardId, taskId, dependencies) {
+    return this.put(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/dependencies`), {
+      dependencies
+    });
+  }
 
   static async downloadBoardExport(boardId) {
     const response = await fetch(`${API_URL}${this.boardEndpoint(boardId, '/export')}`, {

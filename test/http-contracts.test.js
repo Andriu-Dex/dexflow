@@ -22,6 +22,7 @@ const membersService = require('../src/services/members.service');
 const projectsService = require('../src/services/projects.service');
 const customFieldsService = require('../src/services/custom-fields.service');
 const planningService = require('../src/services/project-planning.service');
+const dependenciesService = require('../src/services/card-dependencies.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
@@ -52,6 +53,8 @@ const originalListSprints = planningService.listSprints;
 const originalCreateSprint = planningService.createSprint;
 const originalGetCardPlanning = planningService.getCardPlanning;
 const originalUpdateCardPlanning = planningService.updateCardPlanning;
+const originalListCardDependencies = dependenciesService.listDependencies;
+const originalUpdateCardDependencies = dependenciesService.updateDependencies;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -103,6 +106,8 @@ test.after(async () => {
   planningService.createSprint = originalCreateSprint;
   planningService.getCardPlanning = originalGetCardPlanning;
   planningService.updateCardPlanning = originalUpdateCardPlanning;
+  dependenciesService.listDependencies = originalListCardDependencies;
+  dependenciesService.updateDependencies = originalUpdateCardDependencies;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -868,5 +873,50 @@ test('card planning route keeps acceptance separate from completion', async () =
     assert.equal(Object.hasOwn(serviceInput.planning, 'completed_at'), false);
     assert.ok(body.data.completed_at);
     assert.equal(body.data.deliverable.acceptance_status, 'pending_review');
+  });
+});
+
+test('card dependency routes normalize ids and reject duplicate predecessors', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  dependenciesService.updateDependencies = async (userId, boardId, taskId, dependencies) => {
+    serviceInput = { userId, boardId, taskId, dependencies };
+    return { predecessors: dependencies, successors: [], can_edit: true };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/tasks/8/dependencies`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        dependencies: [{ predecessor_task_id: '7', dependency_type: 'finish_to_start' }]
+      })
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, {
+      userId: 7,
+      boardId: 12,
+      taskId: 8,
+      dependencies: [{ predecessor_task_id: 7, dependency_type: 'finish_to_start' }]
+    });
+
+    const duplicateResponse = await fetch(`${baseUrl}/api/boards/12/tasks/8/dependencies`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        dependencies: [
+          { predecessor_task_id: 7, dependency_type: 'finish_to_start' },
+          { predecessor_task_id: 7, dependency_type: 'finish_to_start' }
+        ]
+      })
+    });
+    assert.equal(duplicateResponse.status, 400);
   });
 });

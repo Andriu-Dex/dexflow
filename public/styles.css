@@ -1812,6 +1812,11 @@ button:disabled:hover {
 .planning-deliverable-toggle { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); font-size: 11px; }
 .planning-deliverable-toggle { padding: 9px; border-radius: var(--radius-sm); background: var(--bg-elevated); font-weight: 600; }
 .card-planning-form > .btn { justify-self: end; }
+.card-dependencies-form { display: grid; gap: 10px; }
+.dependency-options { max-height: 190px; overflow: auto; }
+.dependency-successors { display: grid; gap: 5px; color: var(--text-secondary); font-size: 11px; }
+.dependency-successors ul { display: grid; gap: 3px; margin: 0; padding-left: 18px; }
+.card-dependencies-form > .btn { justify-self: end; }
 .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
 .btn-danger { background: var(--danger); color: white; }
@@ -3201,6 +3206,7 @@ tr.row-highlight td::before {
   .custom-field-form-actions .btn { width: 100%; }
   .sprint-row { align-items: flex-start; }
   .card-planning-form > .btn { width: 100%; }
+  .card-dependencies-form > .btn { width: 100%; }
   #app-header {
     position: relative;
     display: block;
