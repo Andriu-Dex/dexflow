@@ -18,10 +18,30 @@ const nullableDateSchema = dateSchema.nullable();
 const stringListSchema = z.array(z.string().max(1000)).max(1000);
 const identifierListSchema = z.array(identifierSchema).max(1000);
 const nullableNumberSchema = z.number().finite().nullable();
-const emptyUnsupportedCollectionSchema = z.array(z.unknown()).max(
-  0,
-  'Esta versión compatible todavía no admite elementos en esta colección'
-);
+const sourceDateTimeSchema = z.union([z.iso.datetime({ offset: true }), dateSchema]);
+const webUrlSchema = z.string().url().max(2048).refine((value) => {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}, 'El enlace debe usar HTTP o HTTPS y no incluir credenciales');
+const externalAttachmentSchema = z.object({
+  name: shortTextSchema,
+  url: webUrlSchema.nullable(),
+  mime_type: z.string().max(255).optional(),
+  size_bytes: z.number().int().nonnegative().optional()
+}).strict();
+const externalLinkSchema = z.union([
+  webUrlSchema.transform((url) => ({ name: url, url })),
+  z.object({ name: shortTextSchema, url: webUrlSchema }).strict()
+]);
+const externalCommentSchema = z.object({
+  content: z.string().trim().min(1).max(10000),
+  author_member_id: identifierSchema.nullable().optional(),
+  created_at: sourceDateTimeSchema.optional()
+}).strict();
 
 const memberSchema = z.object({
   id: identifierSchema,
@@ -112,8 +132,8 @@ const controlCardSchema = z.object({
   deliverable: longTextSchema,
   acceptance_status: z.string().trim().min(1).max(100),
   checklist: z.array(checklistEntrySchema).max(500),
-  attachments: emptyUnsupportedCollectionSchema,
-  comments: emptyUnsupportedCollectionSchema
+  attachments: z.array(externalAttachmentSchema).max(BOARD_IMPORT_LIMITS.attachments),
+  comments: z.array(externalCommentSchema).max(BOARD_IMPORT_LIMITS.comments)
 }).strict();
 
 const dependencySchema = z.object({
@@ -172,9 +192,9 @@ const projectCardSchema = z.object({
   description: longTextSchema,
   deliverable: deliverableSchema,
   evidence_required: stringListSchema,
-  attachments: emptyUnsupportedCollectionSchema,
-  links: emptyUnsupportedCollectionSchema,
-  comments: emptyUnsupportedCollectionSchema,
+  attachments: z.array(externalAttachmentSchema).max(BOARD_IMPORT_LIMITS.attachments),
+  links: z.array(externalLinkSchema).max(BOARD_IMPORT_LIMITS.attachments),
+  comments: z.array(externalCommentSchema).max(BOARD_IMPORT_LIMITS.comments),
   labels: identifierListSchema,
   resources: identifierListSchema,
   financial: financialSchema,

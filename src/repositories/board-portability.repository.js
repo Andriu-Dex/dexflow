@@ -240,6 +240,31 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
       }
     }
 
+    const projectParticipantIdMap = new Map();
+    const projectReferences = auditMetadata.projectReferences || null;
+    if (projectReferences) {
+      for (const participant of projectReferences.participants) {
+        const participantResult = await client.query(
+          `INSERT INTO project_participants (
+             board_id, source_external_id, linked_user_id, display_name, email, project_role
+           )
+           VALUES ($1, $2, $3, $4, $5, $6)
+           RETURNING id`,
+          [
+            board.id,
+            participant.externalId,
+            participant.nativeMemberReferenceId
+              ? memberIdMap.get(participant.nativeMemberReferenceId) || null
+              : null,
+            participant.displayName,
+            participant.email,
+            participant.projectRole
+          ]
+        );
+        projectParticipantIdMap.set(participant.externalId, participantResult.rows[0].id);
+      }
+    }
+
     const listIdMap = new Map();
     for (const list of [...document.board.lists].sort((left, right) => left.position - right.position)) {
       const result = await client.query(
@@ -314,6 +339,13 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
     let checklistItemCount = 0;
     let externalLinkCount = 0;
     let commentCount = 0;
+    let projectAssignmentCount = 0;
+    const projectAssignmentsByCard = new Map();
+    for (const assignment of projectReferences?.cardAssignments || []) {
+      const assignments = projectAssignmentsByCard.get(assignment.cardExternalId) || [];
+      assignments.push(assignment);
+      projectAssignmentsByCard.set(assignment.cardExternalId, assignments);
+    }
 
     for (const list of [...document.board.lists].sort((left, right) => left.position - right.position)) {
       for (const card of [...list.cards].sort((left, right) => left.position - right.position)) {
@@ -357,6 +389,18 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         );
         const taskId = result.rows[0].id;
         taskIdMap.set(card.externalId, taskId);
+
+        for (const assignment of projectAssignmentsByCard.get(card.externalId) || []) {
+          const participantId = projectParticipantIdMap.get(assignment.participantExternalId);
+          if (!participantId) continue;
+          await client.query(
+            `INSERT INTO card_project_participants (
+               board_id, task_id, participant_id, responsibility
+             ) VALUES ($1, $2, $3, $4)`,
+            [board.id, taskId, participantId, assignment.responsibility]
+          );
+          projectAssignmentCount += 1;
+        }
 
         const assignedIds = card.memberReferenceIds
           .map((referenceId) => memberIdMap.get(referenceId))
@@ -465,6 +509,7 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
       operation: 'import',
       status: 'succeeded',
       fileName: auditMetadata.fileName,
+      formatName: auditMetadata.formatName,
       formatVersion: auditMetadata.formatVersion
     }, client);
     await client.query('COMMIT');
@@ -480,7 +525,9 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         checklists: checklistCount,
         checklistItems: checklistItemCount,
         externalLinks: externalLinkCount,
-        comments: commentCount
+        comments: commentCount,
+        projectParticipants: projectParticipantIdMap.size,
+        projectAssignments: projectAssignmentCount
       }
     };
   } catch (error) {
@@ -494,9 +541,9 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
 async function recordEvent(event, database = pool) {
   await database.query(
     `INSERT INTO board_portability_events (
-       actor_id, source_board_id, result_board_id, operation, status, file_name, format_version
+       actor_id, source_board_id, result_board_id, operation, status, file_name, format_name, format_version
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       event.actorId,
       event.sourceBoardId || null,
@@ -504,6 +551,7 @@ async function recordEvent(event, database = pool) {
       event.operation,
       event.status,
       event.fileName || null,
+      event.formatName || null,
       event.formatVersion || null
     ]
   );

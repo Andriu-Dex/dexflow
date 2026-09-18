@@ -51,15 +51,20 @@ El ejemplo nativo que también puede descargarse desde la interfaz está en
 
 ## Compatibilidad con `kanban_import_v1` 1.1
 
-DexFlow reconoce y valida el formato externo `kanban_import_v1` 1.1. Su archivo de referencia está
+DexFlow reconoce, valida e importa el formato externo `kanban_import_v1` 1.1. Su archivo de referencia está
 en [`docs/examples/dexflow-board-v1.example.json`](examples/dexflow-board-v1.example.json). La
 previsualización muestra fases, tarjetas, participantes, etiquetas, checklists, dependencias,
 campos personalizados, recursos, sprints y entregables, además de las decisiones de mapeo.
 
-Por ahora este formato es de solo previsualización: no genera un token de confirmación ni escribe en
-la base de datos. La importación se habilitará después de decidir si las listas representan fases o
-estados y cómo tratar participantes sin cuenta, roles de proyecto y plantillas de checklist. Los
-roles y permisos incluidos en el documento nunca se convierten en permisos de DexFlow.
+El mapeo crea listas desde las fases, conserva los estados mediante etiquetas y materializa las
+plantillas como checklists. Las cuentas que ya pertenecen al espacio pueden vincularse como miembros
+del tablero con rol `member`. Todos los participantes se guardan además como referencias de proyecto
+con sus roles y responsabilidades; esas referencias no conceden acceso. Los permisos declarados en
+el documento nunca se convierten en permisos de DexFlow.
+
+La previsualización informa de forma exacta los datos que todavía se omitirán: campos personalizados,
+dependencias, sprints, recursos, costos, políticas y automatizaciones. La importación usa el mismo
+token temporal y la misma transacción atómica que el formato nativo.
 
 ## Miembros, comentarios y adjuntos
 

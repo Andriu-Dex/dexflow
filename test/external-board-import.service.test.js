@@ -22,6 +22,24 @@ test('external project normalizer preserves project dimensions and normalizes la
   assert.equal(normalized.members.some((member) => member.email === null), true);
 });
 
+test('external project conversion creates phase lists, status labels and concrete checklists', () => {
+  const { document } = externalImportService.parseExternalProjectDocument(readExample());
+  const converted = externalImportService.buildNativeImportDocument(document);
+  const cards = converted.document.board.lists.flatMap((list) => list.cards);
+  const completedLabel = converted.document.board.labels.find((label) => label.name === 'COMPLETADA');
+  const completedCard = cards.find((card) => card.completedAt);
+
+  assert.equal(converted.document.board.lists.length, 7);
+  assert.equal(cards.length, 58);
+  assert.equal(converted.document.board.members.length, 4);
+  assert.equal(converted.projectReferences.participants.length, 5);
+  assert.equal(converted.projectReferences.cardAssignments.length, 200);
+  assert.ok(completedLabel);
+  assert.ok(completedCard.labelIds.includes(completedLabel.externalId));
+  assert.equal(cards.reduce((total, card) => total + card.checklists.length, 0), 109);
+  assert.match(converted.warnings.join(' '), /63 dependencia/);
+});
+
 test('semantic and hexadecimal colors have deterministic portable values', () => {
   assert.equal(externalImportService.normalizeColor('green'), '#00c875');
   assert.equal(externalImportService.normalizeColor('#ABCDEF'), '#abcdef');

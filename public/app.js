@@ -810,7 +810,7 @@ function renderBoardImportPreview(preview) {
   const decisionContainer = document.getElementById('board-import-decisions');
   decisionContainer.classList.toggle('hidden', decisions.length === 0);
   decisionContainer.innerHTML = decisions.length
-    ? `<h4>Decisiones pendientes de mapeo</h4>${decisions.map((decision) => `<div class="board-import-decision"><strong>${escapeHtml(decision.title)}</strong><p>${escapeHtml(decision.description)}</p><span>Opciones: ${decision.options.map((option) => escapeHtml(option)).join(' · ')}</span></div>`).join('')}`
+    ? `<h4>${escapeHtml(preview.mappingTitle || 'Decisiones pendientes de mapeo')}</h4>${decisions.map((decision) => `<div class="board-import-decision"><strong>${escapeHtml(decision.title)}</strong><p>${escapeHtml(decision.description)}</p><span>${decision.selectedOption ? `Aplicado: ${escapeHtml(decision.selectedOption)}` : `Opciones: ${decision.options.map((option) => escapeHtml(option)).join(' · ')}`}</span></div>`).join('')}`
     : '';
   document.getElementById('board-import-preview').classList.remove('hidden');
 }
@@ -909,7 +909,13 @@ async function confirmBoardImport() {
       `${Number(result.counts.checklistItems)} elemento(s)`,
       `${Number(result.counts.membersLinked)} miembro(s) vinculado(s)`,
       `${Number(result.counts.membersSkipped)} miembro(s) omitido(s)`,
-      `${Number(result.counts.privateFilesSkipped)} archivo(s) privado(s) omitido(s)`
+      `${Number(result.counts.privateFilesSkipped)} archivo(s) privado(s) omitido(s)`,
+      ...(Number(result.counts.projectParticipants) > 0
+        ? [`${Number(result.counts.projectParticipants)} participante(s) de proyecto conservado(s)`]
+        : []),
+      ...(Number(result.counts.projectAssignments) > 0
+        ? [`${Number(result.counts.projectAssignments)} responsabilidad(es) conservada(s)`]
+        : [])
     ];
     resultContainer.innerHTML = `<i class="fas fa-circle-check" aria-hidden="true"></i><div><h3>Tablero importado</h3><p><strong>${escapeHtml(result.board.name)}</strong> se creó correctamente.</p><ul>${createdSummary.map((summary) => `<li>${escapeHtml(summary)}</li>`).join('')}</ul>${result.warnings.length ? `<div class="board-import-result-warnings"><strong>Advertencias</strong><ul>${result.warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join('')}</ul></div>` : ''}<button class="btn btn-accent btn-sm" id="board-import-open" type="button">Abrir tablero importado</button></div>`;
     resultContainer.classList.remove('hidden');

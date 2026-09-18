@@ -263,9 +263,16 @@ test('external project parser rejects unsupported versions, unknown fields and b
     () => service.parseImportDocument(JSON.stringify(missingPhase)),
     /fase inexistente/
   );
+
+  const duplicateMember = structuredClone(example);
+  duplicateMember.members[1].id = duplicateMember.members[0].id;
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(duplicateMember)),
+    /participantes.*duplicados/
+  );
 });
 
-test('external project preview reports mappings without invoking an import write', async () => {
+test('external project preview enables a signed import without invoking a write', async () => {
   const originalGetContext = portabilityRepository.getWorkspaceImportContext;
   const originalFindName = portabilityRepository.findAvailableBoardName;
   const originalCreateBoard = portabilityRepository.createImportedBoard;
@@ -287,14 +294,62 @@ test('external project preview reports mappings without invoking an import write
       mimeType: 'application/json'
     });
 
-    assert.equal(preview.canImport, false);
-    assert.equal(preview.previewToken, null);
+    assert.equal(preview.canImport, true);
+    assert.equal(typeof preview.previewToken, 'string');
     assert.equal(preview.counts.cards, 58);
+    assert.equal(preview.counts.checklists, 109);
     assert.equal(preview.mappingDecisions.length, 4);
+    assert.equal(preview.mappingDecisions.every((decision) => decision.selectedOption), true);
     assert.equal(writeCalls, 0);
   } finally {
     portabilityRepository.getWorkspaceImportContext = originalGetContext;
     portabilityRepository.findAvailableBoardName = originalFindName;
+    portabilityRepository.createImportedBoard = originalCreateBoard;
+  }
+});
+
+test('confirmed external project import converts data and passes safe project references', async () => {
+  const originalCreateBoard = portabilityRepository.createImportedBoard;
+  let repositoryInput;
+  portabilityRepository.createImportedBoard = async (...input) => {
+    repositoryInput = input;
+    return {
+      board: { id: 81, name: 'Proyecto importado' },
+      resolvedMemberReferenceIds: [],
+      counts: {
+        lists: 7,
+        cards: 58,
+        labels: 12,
+        checklists: 109,
+        checklistItems: 622,
+        externalLinks: 0,
+        comments: 0,
+        projectParticipants: 5,
+        projectAssignments: 200
+      }
+    };
+  };
+
+  try {
+    const rawDocument = fs.readFileSync(
+      path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+      'utf8'
+    );
+    const previewToken = service.signPreview(rawDocument, 7, 4);
+    const result = await service.importBoard(7, 4, rawDocument, previewToken, {
+      fileName: 'proyecto.json',
+      mimeType: 'application/json'
+    });
+
+    assert.equal(result.board.id, 81);
+    assert.equal(repositoryInput[2].format, 'dexflow-board');
+    assert.equal(repositoryInput[2].board.lists.length, 7);
+    assert.equal(repositoryInput[3].formatName, 'kanban_import_v1');
+    assert.equal(repositoryInput[3].formatVersion, '1.1');
+    assert.equal(repositoryInput[3].projectReferences.participants.length, 5);
+    assert.equal(repositoryInput[3].projectReferences.cardAssignments.length, 200);
+    assert.match(result.warnings.join(' '), /dependencia/);
+  } finally {
     portabilityRepository.createImportedBoard = originalCreateBoard;
   }
 });

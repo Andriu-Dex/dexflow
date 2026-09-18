@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const integrationEnabled = process.env.RUN_DATABASE_INTEGRATION_TESTS === 'true';
 
@@ -219,6 +221,50 @@ test('board export/import round trip is complete, safe and atomic', {
   assert.equal(roundTripCard.checklists[0].items[0].completed, true);
   assert.equal(roundTripCard.attachments[0].kind, 'externalLink');
   assert.equal(roundTripCard.comments[0].createdAt, '2026-09-10T10:00:00.000Z');
+
+  const externalContents = fs.readFileSync(
+    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    'utf8'
+  );
+  const externalPreview = await portabilityService.previewImport(
+    owner.id,
+    owner.workspace_id,
+    externalContents,
+    { fileName: 'proyecto-externo.json', mimeType: 'application/json' }
+  );
+  assert.equal(externalPreview.canImport, true);
+  assert.equal(externalPreview.counts.cards, 58);
+  assert.equal(externalPreview.counts.checklists, 109);
+  const externalImport = await portabilityService.importBoard(
+    owner.id,
+    owner.workspace_id,
+    externalContents,
+    externalPreview.previewToken,
+    { fileName: 'proyecto-externo.json', mimeType: 'application/json' }
+  );
+  assert.equal(externalImport.counts.projectParticipants, 5);
+  assert.equal(externalImport.counts.projectAssignments, 200);
+  const externalData = await pool.query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1) AS cards,
+       (SELECT COUNT(*)::int FROM checklists WHERE board_id = $1) AS checklists,
+       (SELECT COUNT(*)::int FROM project_participants WHERE board_id = $1) AS participants,
+       (SELECT COUNT(*)::int FROM project_participants WHERE board_id = $1 AND linked_user_id IS NOT NULL) AS linked_participants,
+       (SELECT COUNT(*)::int FROM card_project_participants WHERE board_id = $1) AS assignments,
+       (SELECT COUNT(*)::int FROM board_members WHERE board_id = $1) AS members,
+       (SELECT COUNT(*)::int FROM board_portability_events
+         WHERE result_board_id = $1 AND format_name = 'kanban_import_v1') AS audited_imports`,
+    [externalImport.board.id]
+  );
+  assert.deepEqual(externalData.rows[0], {
+    cards: 58,
+    checklists: 109,
+    participants: 5,
+    linked_participants: 0,
+    assignments: 200,
+    members: 1,
+    audited_imports: 1
+  });
 
   await pool.query(`
     CREATE FUNCTION test_reject_imported_comment() RETURNS trigger AS $$

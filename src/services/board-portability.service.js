@@ -543,6 +543,7 @@ async function exportBoard(userId, boardId) {
       operation: 'export',
       status: 'succeeded',
       fileName,
+      formatName: BOARD_EXPORT_FORMAT,
       formatVersion: BOARD_EXPORT_VERSION
     });
     return { document, contents, fileName };
@@ -554,6 +555,7 @@ async function exportBoard(userId, boardId) {
         operation: 'export',
         status: 'failed',
         fileName,
+        formatName: BOARD_EXPORT_FORMAT,
         formatVersion: BOARD_EXPORT_VERSION
       });
     } catch (auditError) {
@@ -617,7 +619,10 @@ async function previewImport(userId, workspaceId, rawDocument, fileMetadata) {
 }
 
 async function previewExternalProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport) {
-  const { normalized } = parsedImport;
+  const { document, normalized } = parsedImport;
+  const conversion = externalBoardImportService.buildNativeImportDocument(document);
+  const portableReferenceCounts = validatePortableReferences(conversion.document);
+  const portableCounts = getPreviewCounts(conversion.document, portableReferenceCounts);
   const memberEmails = normalized.members.map((member) => member.email).filter(Boolean);
   const context = await portabilityRepository.getWorkspaceImportContext(userId, workspaceId, memberEmails);
   if (!context) {
@@ -631,16 +636,22 @@ async function previewExternalProjectImport(userId, workspaceId, rawDocument, me
   const proposedName = await portabilityRepository.findAvailableBoardName(workspaceId, normalized.board.name);
   const counts = {
     ...normalized.counts,
+    lists: portableCounts.lists,
+    cards: portableCounts.cards,
+    labels: portableCounts.labels,
+    checklists: portableCounts.checklists,
+    checklistItems: portableCounts.checklistItems,
+    comments: portableCounts.comments,
+    attachmentsReferenced: portableCounts.attachmentsReferenced,
+    nonPortableFiles: portableCounts.nonPortableFiles,
     membersResolved,
     membersUnresolved,
-    membersWithoutEmail,
-    nonPortableFiles: 0
+    membersWithoutEmail
   };
-  const warnings = [
-    'Este formato puede previsualizarse, pero su importación todavía no está habilitada.',
-    'Las fases y los estados son dimensiones distintas; debes elegir cuál organizará las listas.',
-    'Los roles y permisos externos nunca se convertirán en permisos de acceso de DexFlow.'
-  ];
+  const warnings = [...conversion.warnings];
+  if (counts.nonPortableFiles > 0) {
+    warnings.push(`${counts.nonPortableFiles} archivo(s) sin contenido portable conservarán solo sus metadatos.`);
+  }
   if (membersWithoutEmail > 0) {
     warnings.push(`${membersWithoutEmail} participante(s) no tienen correo y no pueden vincularse automáticamente.`);
   }
@@ -660,27 +671,35 @@ async function previewExternalProjectImport(userId, workspaceId, rawDocument, me
     counts,
     warnings,
     mappingDecisions: externalBoardImportService.getExternalMappingDecisions(),
-    canImport: false,
-    previewToken: null,
-    previewOnlyReason: 'La importación se habilitará cuando estén disponibles los mapeos de la fase 3.'
+    mappingTitle: 'Mapeo que se aplicará',
+    canImport: true,
+    previewToken: signPreview(rawDocument, userId, workspaceId)
   };
 }
 
 async function importBoard(userId, workspaceId, rawDocument, previewToken, fileMetadata) {
   let metadata;
   let document;
+  let formatName;
+  let formatVersion;
   try {
     metadata = normalizeFileMetadata(fileMetadata.fileName, fileMetadata.mimeType);
     const parsedImport = parseImportDocument(rawDocument);
-    if (parsedImport.kind !== 'native') {
-      throw new ValidationError('Este formato solo admite previsualización por ahora; todavía no puede importarse.');
-    }
+    formatName = parsedImport.format;
+    formatVersion = parsedImport.formatVersion;
     verifyPreviewToken(previewToken, rawDocument, userId, workspaceId);
-    document = parsedImport.document;
-    const referenceCounts = parsedImport.counts;
+    const conversion = parsedImport.kind === 'external_project'
+      ? externalBoardImportService.buildNativeImportDocument(parsedImport.document)
+      : null;
+    document = conversion?.document || parsedImport.document;
+    const referenceCounts = conversion
+      ? validatePortableReferences(document)
+      : parsedImport.counts;
     const result = await portabilityRepository.createImportedBoard(userId, workspaceId, document, {
       fileName: metadata.fileName,
-      formatVersion: document.formatVersion
+      formatName,
+      formatVersion,
+      projectReferences: conversion?.projectReferences || null
     });
     if (!result) {
       throw new NotFoundError('Espacio de trabajo no encontrado o no puedes crear tableros en él.');
@@ -690,7 +709,7 @@ async function importBoard(userId, workspaceId, rawDocument, previewToken, fileM
       (member) => !resolvedReferences.has(member.externalId)
     );
     const counts = getPreviewCounts(document, referenceCounts);
-    const warnings = [];
+    const warnings = [...(conversion?.warnings || [])];
     if (unresolvedMembers.length > 0) {
       warnings.push(`${unresolvedMembers.length} miembro(s) no pudieron vincularse y se omitieron.`);
     }
@@ -714,7 +733,8 @@ async function importBoard(userId, workspaceId, rawDocument, previewToken, fileM
         operation: 'import',
         status: 'failed',
         fileName: metadata?.fileName || null,
-        formatVersion: document?.formatVersion || null
+        formatName: formatName || null,
+        formatVersion: formatVersion || document?.formatVersion || null
       });
     } catch (auditError) {
       logger.warn('Board import audit could not be stored', { errorName: auditError.name });

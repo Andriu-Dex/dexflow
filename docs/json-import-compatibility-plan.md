@@ -13,13 +13,14 @@ con parsers separados y contratos versionados.
 
 - [x] Fase 1: detección y orientación de formatos.
 - [x] Fase 2: validación, normalización y previsualización externa sin escritura.
-- [ ] Fase 3: importación base con pérdida controlada.
+- [x] Fase 3: importación base con pérdida controlada.
 - [ ] Fase 4: modelo de proyecto en DexFlow.
 - [ ] Fase 5: dependencias, recursos y costos.
 - [ ] Fase 6: vistas, políticas y automatizaciones.
 
-Las fases 1 y 2 se completaron el 17 de septiembre de 2026. El formato externo se reconoce y se
-valida, pero su confirmación permanece deshabilitada hasta definir las decisiones de la fase 3.
+Las fases 1 y 2 se completaron el 17 de septiembre de 2026. La fase 3 se completó con un mapeo
+determinista: fases como listas, estados como etiquetas, participantes como referencias sin
+elevación de permisos y plantillas como checklists concretos.
 
 ## Principios de diseño
 
@@ -138,6 +139,18 @@ etapas para no declarar compatibilidad completa antes de que exista el modelo in
 - La previsualización explica con precisión qué datos se crearían, omitirían o necesitarían decisión.
 
 ## Fase 3 — Importación base con pérdida controlada
+
+**Estado:** completada.
+
+Decisiones aplicadas:
+
+- las fases se convierten en listas y los estados en etiquetas visibles;
+- las cuentas existentes se vinculan como miembros con rol `member`;
+- todos los participantes, incluso quienes no tienen cuenta, se conservan como referencias de
+  proyecto con sus responsabilidades, sin conceder acceso;
+- las plantillas asignadas se convierten en checklists concretos;
+- dependencias, campos personalizados, sprints, recursos, costos, políticas y automatizaciones se
+  informan como omisiones hasta sus fases respectivas.
 
 ### Alcance
 
