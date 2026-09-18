@@ -14,7 +14,7 @@ con parsers separados y contratos versionados.
 - [x] Fase 1: detección y orientación de formatos.
 - [x] Fase 2: validación, normalización y previsualización externa sin escritura.
 - [x] Fase 3: importación base con pérdida controlada.
-- [ ] Fase 4: modelo de proyecto en DexFlow (4.1 y 4.2 completadas; 4.3 pendiente).
+- [x] Fase 4: modelo de proyecto en DexFlow.
 - [ ] Fase 5: dependencias, recursos y costos.
 - [ ] Fase 6: vistas, políticas y automatizaciones.
 
@@ -23,6 +23,9 @@ determinista: fases como listas, estados como etiquetas, participantes como refe
 elevación de permisos y plantillas como checklists concretos.
 La fase 4.1 se completó con configuración editable por tablero, calendario laboral, fechas,
 estado de corte y participantes de proyecto independientes de los permisos de acceso.
+La fase 4.2 añadió definiciones y valores tipados de campos personalizados. La fase 4.3 incorporó
+sprints, tipos de tarjeta y entregables con revisión y aceptación independientes de la finalización
+de una tarjeta.
 
 ## Principios de diseño
 
@@ -167,9 +170,8 @@ Decisiones aplicadas:
 ### Datos que se omiten temporalmente
 
 - permisos externos;
-- dependencias;
-- sprints como entidades, recursos, resumen financiero por sprint y pagos;
-- entregables y aceptación como entidades, control de cambios, políticas y automatizaciones;
+- recursos, resumen financiero por sprint y pagos;
+- dependencias, control de cambios, políticas y automatizaciones;
 - archivos binarios privados.
 
 ### Criterios de aceptación
@@ -212,10 +214,17 @@ externa materializa los campos conocidos del formato 1.1 y conserva sus valores 
 
 ### 4.3 Sprints, tipos y entregables
 
-- Modelar sprints con fechas, informe, estado y relación con tarjetas.
-- Añadir tipos de tarjeta: actividad, hito, referencia de gobernanza y control de sprint.
-- Modelar entregables, evidencia requerida, aceptación y revisión sin confundir “completada” con
+**Estado: completada.**
+
+- [x] Modelar sprints con fechas, informe, estado y relación con tarjetas.
+- [x] Añadir tipos de tarjeta: actividad, hito, referencia de gobernanza y control de sprint.
+- [x] Modelar entregables, evidencia requerida, aceptación y revisión sin confundir “completada” con
   “aceptada”.
+
+Los sprints se administran desde **Acciones del tablero → Sprints del proyecto**. En el detalle de
+una tarjeta se asignan el tipo, los sprints y los datos del entregable. La interfaz muestra de forma
+explícita el estado de finalización de la tarjeta y el estado de aceptación del entregable como
+conceptos separados. El formato externo 1.1 materializa estas relaciones durante la importación.
 
 ### Criterios de aceptación
 

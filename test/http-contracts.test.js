@@ -21,6 +21,7 @@ const invitationsService = require('../src/services/invitations.service');
 const membersService = require('../src/services/members.service');
 const projectsService = require('../src/services/projects.service');
 const customFieldsService = require('../src/services/custom-fields.service');
+const planningService = require('../src/services/project-planning.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
@@ -47,6 +48,10 @@ const originalListCustomFields = customFieldsService.listDefinitions;
 const originalCreateCustomField = customFieldsService.createDefinition;
 const originalListCardCustomFields = customFieldsService.listCardValues;
 const originalUpdateCardCustomFields = customFieldsService.updateCardValues;
+const originalListSprints = planningService.listSprints;
+const originalCreateSprint = planningService.createSprint;
+const originalGetCardPlanning = planningService.getCardPlanning;
+const originalUpdateCardPlanning = planningService.updateCardPlanning;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -94,6 +99,10 @@ test.after(async () => {
   customFieldsService.createDefinition = originalCreateCustomField;
   customFieldsService.listCardValues = originalListCardCustomFields;
   customFieldsService.updateCardValues = originalUpdateCardCustomFields;
+  planningService.listSprints = originalListSprints;
+  planningService.createSprint = originalCreateSprint;
+  planningService.getCardPlanning = originalGetCardPlanning;
+  planningService.updateCardPlanning = originalUpdateCardPlanning;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -776,5 +785,88 @@ test('card custom field routes preserve typed values and board context', async (
     });
     assert.equal(updateResponse.status, 200);
     assert.deepEqual(updateInput, [7, 12, 8, [{ field_id: 31, value: 50 }]]);
+  });
+});
+
+test('sprint creation validates dates and passes authenticated board context', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  planningService.createSprint = async (userId, boardId, sprint) => {
+    serviceInput = { userId, boardId, sprint };
+    return { id: 41, ...sprint };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/sprints`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        name: 'Sprint 1',
+        start_date: '2026-09-01',
+        end_date: '2026-09-15',
+        report_date: '2026-09-16',
+        sprint_type: 'regular',
+        report_name: 'Informe de avance',
+        status: 'planned'
+      })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 201);
+    assert.equal(serviceInput.userId, 7);
+    assert.equal(serviceInput.boardId, 12);
+    assert.equal(serviceInput.sprint.status, 'planned');
+    assert.equal(body.data.id, 41);
+  });
+});
+
+test('card planning route keeps acceptance separate from completion', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  planningService.updateCardPlanning = async (userId, boardId, taskId, planning) => {
+    serviceInput = { userId, boardId, taskId, planning };
+    return {
+      task_id: taskId,
+      completed_at: '2026-09-10T00:00:00Z',
+      ...planning
+    };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/tasks/8/project-planning`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        card_type: 'activity',
+        sprint_ids: ['41'],
+        deliverable: {
+          title: 'Documento técnico',
+          is_required: true,
+          classification: 'activity_deliverable',
+          counts_as_deliverable: true,
+          evidence_required: ['PDF firmado'],
+          acceptance_status: 'pending_review',
+          reviewer_participant_id: '51',
+          reviewed_at: null,
+          review_comments: null
+        }
+      })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput.planning.sprint_ids, [41]);
+    assert.equal(serviceInput.planning.deliverable.reviewer_participant_id, 51);
+    assert.equal(Object.hasOwn(serviceInput.planning, 'completed_at'), false);
+    assert.ok(body.data.completed_at);
+    assert.equal(body.data.deliverable.acceptance_status, 'pending_review');
   });
 });

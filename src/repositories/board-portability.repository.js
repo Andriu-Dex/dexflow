@@ -243,6 +243,7 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
     const projectParticipantIdMap = new Map();
     const customFieldIdMap = new Map();
     const customFieldTypeMap = new Map();
+    const sprintIdMap = new Map();
     const projectReferences = auditMetadata.projectReferences || null;
     if (projectReferences) {
       for (const participant of projectReferences.participants) {
@@ -336,6 +337,29 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
           );
         }
       }
+      for (const sprint of projectReferences.sprints || []) {
+        const sprintResult = await client.query(
+          `INSERT INTO project_sprints (
+             board_id, source_external_id, name, start_date, end_date,
+             report_date, sprint_type, report_name, status, position_order, created_by
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           RETURNING id`,
+          [
+            board.id,
+            sprint.externalId,
+            sprint.name,
+            sprint.startDate,
+            sprint.endDate,
+            sprint.reportDate,
+            sprint.sprintType,
+            sprint.reportName,
+            sprint.status,
+            sprint.position,
+            userId
+          ]
+        );
+        sprintIdMap.set(sprint.externalId, sprintResult.rows[0].id);
+      }
     }
 
     const listIdMap = new Map();
@@ -425,6 +449,9 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
       values.push(entry);
       customFieldValuesByCard.set(entry.cardExternalId, values);
     }
+    const planningByCard = new Map(
+      (projectReferences?.cardPlanning || []).map((entry) => [entry.cardExternalId, entry])
+    );
 
     for (const list of [...document.board.lists].sort((left, right) => left.position - right.position)) {
       for (const card of [...list.cards].sort((left, right) => left.position - right.position)) {
@@ -486,6 +513,47 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
              ) VALUES ($1, $2, $3, $4::jsonb, $5)`,
             [board.id, taskId, fieldId, JSON.stringify(value), userId]
           );
+        }
+
+        const planning = planningByCard.get(card.externalId);
+        if (planning) {
+          await client.query(
+            'UPDATE tasks SET card_type = $3 WHERE board_id = $1 AND id = $2',
+            [board.id, taskId, planning.cardType]
+          );
+          const sprintIds = planning.sprintExternalIds
+            .map((externalId) => sprintIdMap.get(externalId))
+            .filter(Boolean);
+          if (sprintIds.length > 0) {
+            await client.query(
+              `INSERT INTO card_sprints (board_id, task_id, sprint_id)
+               SELECT $1, $2, sprint_id FROM UNNEST($3::bigint[]) AS sprint_id`,
+              [board.id, taskId, sprintIds]
+            );
+          }
+          if (planning.deliverable) {
+            await client.query(
+              `INSERT INTO card_deliverables (
+                 board_id, task_id, title, is_required, classification,
+                 counts_as_deliverable, evidence_required, acceptance_status,
+                 reviewer_participant_id, reviewed_at, review_comments, updated_by
+               ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)`,
+              [
+                board.id,
+                taskId,
+                planning.deliverable.title,
+                planning.deliverable.required,
+                planning.deliverable.classification,
+                planning.deliverable.countsAsDeliverable,
+                JSON.stringify(planning.deliverable.evidenceRequired),
+                planning.deliverable.acceptanceStatus,
+                projectParticipantIdMap.get(planning.deliverable.reviewerParticipantExternalId) || null,
+                planning.deliverable.reviewedAt,
+                planning.deliverable.reviewComments,
+                userId
+              ]
+            );
+          }
         }
 
         for (const assignment of projectAssignmentsByCard.get(card.externalId) || []) {
@@ -628,7 +696,13 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         projectAssignments: projectAssignmentCount,
         projectSettings: projectReferences?.settings ? 1 : 0,
         customFieldDefinitions: customFieldIdMap.size,
-        customFieldValues: projectReferences?.cardCustomFieldValues?.length || 0
+        customFieldValues: projectReferences?.cardCustomFieldValues?.length || 0,
+        projectSprints: sprintIdMap.size,
+        cardSprintLinks: projectReferences?.cardPlanning?.reduce(
+          (total, entry) => total + entry.sprintExternalIds.length,
+          0
+        ) || 0,
+        cardDeliverables: projectReferences?.cardPlanning?.filter((entry) => entry.deliverable).length || 0
       }
     };
   } catch (error) {

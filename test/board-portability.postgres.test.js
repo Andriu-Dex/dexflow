@@ -11,6 +11,7 @@ test('board export/import round trip is complete, safe and atomic', {
   const { Pool } = require('pg');
   const portabilityService = require('../src/services/board-portability.service');
   const customFieldsService = require('../src/services/custom-fields.service');
+  const planningService = require('../src/services/project-planning.service');
   const applicationPool = require('../src/config/database');
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
   context.after(async () => {
@@ -254,6 +255,18 @@ test('board export/import round trip is complete, safe and atomic', {
        (SELECT COUNT(*)::int FROM card_project_participants WHERE board_id = $1) AS assignments,
        (SELECT COUNT(*)::int FROM custom_field_definitions WHERE board_id = $1) AS custom_fields,
        (SELECT COUNT(*)::int FROM custom_field_values WHERE board_id = $1) AS custom_field_values,
+       (SELECT COUNT(*)::int FROM project_sprints WHERE board_id = $1) AS sprints,
+       (SELECT COUNT(*)::int FROM card_sprints WHERE board_id = $1) AS sprint_links,
+       (SELECT COUNT(*)::int FROM card_deliverables WHERE board_id = $1) AS deliverables,
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'sprint_control') AS sprint_controls,
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'governance_reference') AS governance_references,
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'milestone') AS milestones,
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'activity') AS activities,
+       (SELECT COUNT(*)::int
+        FROM tasks AS task
+        JOIN card_deliverables AS deliverable ON deliverable.task_id = task.id
+        WHERE task.board_id = $1 AND task.completed_at IS NOT NULL
+          AND deliverable.acceptance_status = 'pending_review') AS completed_pending_review,
        (SELECT COUNT(*)::int FROM board_members WHERE board_id = $1) AS members,
        (SELECT COUNT(*)::int FROM board_portability_events
          WHERE result_board_id = $1 AND format_name = 'kanban_import_v1') AS audited_imports`,
@@ -267,6 +280,14 @@ test('board export/import round trip is complete, safe and atomic', {
     assignments: 200,
     custom_fields: 16,
     custom_field_values: 617,
+    sprints: 5,
+    sprint_links: 63,
+    deliverables: 58,
+    sprint_controls: 5,
+    governance_references: 1,
+    milestones: 6,
+    activities: 46,
+    completed_pending_review: 17,
     members: 1,
     audited_imports: 1
   });
@@ -348,6 +369,43 @@ test('board export/import round trip is complete, safe and atomic', {
     updatedCustomFields.fields.find((field) => field.source_external_id === 'cf_progress').value,
     42
   );
+  const planningTarget = await pool.query(
+    `SELECT id FROM tasks
+     WHERE board_id = $1 AND name = 'Documentar interesados, alcance, exclusiones y entregables'`,
+    [externalImport.board.id]
+  );
+  const importedPlanning = await planningService.getCardPlanning(
+    owner.id,
+    externalImport.board.id,
+    planningTarget.rows[0].id
+  );
+  const reviewer = await pool.query(
+    `SELECT id FROM project_participants
+     WHERE board_id = $1 AND source_external_id = 'reviewer_paulo'`,
+    [externalImport.board.id]
+  );
+  const reviewedPlanning = await planningService.updateCardPlanning(
+    owner.id,
+    externalImport.board.id,
+    planningTarget.rows[0].id,
+    {
+      card_type: importedPlanning.card_type,
+      sprint_ids: importedPlanning.sprints.map((sprint) => Number(sprint.id)),
+      deliverable: {
+        title: importedPlanning.deliverable.title,
+        is_required: importedPlanning.deliverable.is_required,
+        classification: importedPlanning.deliverable.classification,
+        counts_as_deliverable: importedPlanning.deliverable.counts_as_deliverable,
+        evidence_required: importedPlanning.deliverable.evidence_required,
+        acceptance_status: 'accepted',
+        reviewer_participant_id: Number(reviewer.rows[0].id),
+        reviewed_at: '2026-09-17T12:00:00.000Z',
+        review_comments: 'Revisión de integración'
+      }
+    }
+  );
+  assert.ok(reviewedPlanning.completed_at);
+  assert.equal(reviewedPlanning.deliverable.acceptance_status, 'accepted');
 
   await pool.query(`
     CREATE FUNCTION test_reject_imported_comment() RETURNS trigger AS $$

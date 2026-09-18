@@ -1790,6 +1790,28 @@ button:disabled:hover {
 .custom-field-currency span { align-self: stretch; display: grid; padding: 0 10px; place-items: center; border: 1px solid var(--border-color); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--bg-elevated); color: var(--text-muted); font-size: 11px; }
 .custom-field-checkboxes { display: flex; flex-wrap: wrap; gap: 6px; min-height: 36px; padding: 7px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); }
 .custom-field-checkboxes label { display: flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: 11px; }
+.sprints-modal { max-width: 760px; }
+.sprints-list { display: grid; gap: 8px; margin: 10px 0 18px; }
+.sprint-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--bg-elevated); }
+.sprint-row-main { display: grid; min-width: 0; gap: 3px; }
+.sprint-row-main strong { color: var(--text-primary); font-size: 13px; }
+.sprint-row-main span { color: var(--text-secondary); font-size: 11px; }
+.sprint-row-main small { overflow: hidden; color: var(--text-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.sprint-form { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); }
+.sprint-form h3 { margin: 0; font-size: 15px; }
+.detail-project-planning-section { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-light); }
+.card-planning-form { display: grid; gap: 12px; }
+.card-planning-status { display: flex; align-items: center; gap: 7px; padding: 9px 10px; border-radius: 8px; background: color-mix(in srgb, var(--warning) 12%, var(--bg-card)); color: var(--text-secondary); font-size: 11px; }
+.card-planning-status.is-complete { background: color-mix(in srgb, var(--success) 12%, var(--bg-card)); }
+.card-planning-status i { color: var(--warning); }
+.card-planning-status.is-complete i { color: var(--success); }
+.planning-sprints { display: flex; flex-wrap: wrap; gap: 7px 12px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.planning-sprints legend { padding: 0 5px; color: var(--text-secondary); font-size: 11px; font-weight: 600; }
+.planning-sprints label,
+.planning-check,
+.planning-deliverable-toggle { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); font-size: 11px; }
+.planning-deliverable-toggle { padding: 9px; border-radius: var(--radius-sm); background: var(--bg-elevated); font-weight: 600; }
+.card-planning-form > .btn { justify-self: end; }
 .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
 .btn-danger { background: var(--danger); color: white; }
@@ -3177,6 +3199,8 @@ tr.row-highlight td::before {
   .custom-field-values-form > button { grid-column: auto; width: 100%; }
   .custom-field-form-actions { align-items: stretch; flex-direction: column; }
   .custom-field-form-actions .btn { width: 100%; }
+  .sprint-row { align-items: flex-start; }
+  .card-planning-form > .btn { width: 100%; }
   #app-header {
     position: relative;
     display: block;

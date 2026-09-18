@@ -10,6 +10,8 @@ const locationsController = require('../controllers/locations.controller');
 const locationSchemas = require('../validators/location.schemas');
 const customFieldsController = require('../controllers/custom-fields.controller');
 const customFieldSchemas = require('../validators/custom-field.schemas');
+const planningController = require('../controllers/project-planning.controller');
+const planningSchemas = require('../validators/project-planning.schemas');
 
 const router = Router({ mergeParams: true });
 
@@ -30,6 +32,18 @@ router.put(
   '/:id/custom-fields',
   validate(customFieldSchemas.updateCardValuesSchema),
   customFieldsController.updateCardValues
+);
+
+router.get(
+  '/:id/project-planning',
+  validate(planningSchemas.getCardPlanningSchema),
+  planningController.getCardPlanning
+);
+
+router.put(
+  '/:id/project-planning',
+  validate(planningSchemas.updateCardPlanningSchema),
+  planningController.updateCardPlanning
 );
 
 router.get(

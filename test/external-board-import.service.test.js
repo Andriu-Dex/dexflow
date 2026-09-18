@@ -36,6 +36,22 @@ test('external project conversion creates phase lists, status labels and concret
   assert.equal(converted.projectReferences.cardAssignments.length, 200);
   assert.equal(converted.projectReferences.customFields.length, 16);
   assert.equal(converted.projectReferences.cardCustomFieldValues.length, 617);
+  assert.equal(converted.projectReferences.sprints.length, 5);
+  assert.equal(converted.projectReferences.cardPlanning.length, 58);
+  assert.equal(
+    converted.projectReferences.cardPlanning.reduce(
+      (total, entry) => total + entry.sprintExternalIds.length,
+      0
+    ),
+    63
+  );
+  assert.deepEqual(
+    converted.projectReferences.cardPlanning.reduce((counts, entry) => {
+      counts[entry.cardType] = (counts[entry.cardType] || 0) + 1;
+      return counts;
+    }, {}),
+    { sprint_control: 5, governance_reference: 1, activity: 46, milestone: 6 }
+  );
   const sprintField = converted.projectReferences.customFields.find((field) => field.externalId === 'cf_sprint');
   assert.equal(sprintField.options.length, 5);
   assert.equal(sprintField.options[0].label, 'Sprint 1 – Informe de Avance');
@@ -50,6 +66,7 @@ test('external project conversion creates phase lists, status labels and concret
   assert.equal(cards.reduce((total, card) => total + card.checklists.length, 0), 109);
   assert.match(converted.warnings.join(' '), /63 dependencia/);
   assert.doesNotMatch(converted.warnings.join(' '), /campo\(s\) personalizado/);
+  assert.doesNotMatch(converted.warnings.join(' '), /sprint\(s\) se omitirán/);
 });
 
 test('semantic and hexadecimal colors have deterministic portable values', () => {

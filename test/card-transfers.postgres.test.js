@@ -148,6 +148,86 @@ test('card copy and move preserve safe data across authorized boards', {
     sourceTask.id,
     { content: 'Conversación que no debe cruzar tableros.', mentioned_user_ids: [] }
   );
+  const participantResult = await pool.query(
+    `INSERT INTO project_participants (
+       board_id, source_external_id, linked_user_id, display_name, email, project_role
+     )
+     VALUES ($1, 'reviewer-1', $2, 'Persona revisora', 'transfer-shared@example.test', 'Revisión')
+     RETURNING id`,
+    [sourceBoardId, sharedUserId]
+  );
+  const participantId = participantResult.rows[0].id;
+  const sprintResult = await pool.query(
+    `INSERT INTO project_sprints (
+       board_id, name, start_date, end_date, report_date, sprint_type,
+       report_name, status, position_order, created_by
+     )
+     VALUES ($1, 'Sprint de transferencia', '2026-09-01', '2026-09-14', '2026-09-15',
+       'delivery', 'Informe de transferencia', 'active', 0, $2)
+     RETURNING id`,
+    [sourceBoardId, owner.id]
+  );
+  const sprintId = sprintResult.rows[0].id;
+  const fieldResult = await pool.query(
+    `INSERT INTO custom_field_definitions (
+       board_id, name, field_type, is_required, position_order, created_by
+     )
+     VALUES ($1, 'Código de entrega', 'text', FALSE, 0, $2)
+     RETURNING id`,
+    [sourceBoardId, owner.id]
+  );
+  const fieldId = fieldResult.rows[0].id;
+  await pool.query(
+    `UPDATE tasks SET card_type = 'milestone' WHERE id = $1 AND board_id = $2`,
+    [sourceTask.id, sourceBoardId]
+  );
+  await pool.query(
+    `INSERT INTO custom_field_values (board_id, task_id, field_id, value, updated_by)
+     VALUES ($1, $2, $3, $4::jsonb, $5)`,
+    [sourceBoardId, sourceTask.id, fieldId, JSON.stringify('ENT-01'), owner.id]
+  );
+  await pool.query(
+    `INSERT INTO card_project_participants (board_id, task_id, participant_id, responsibility)
+     VALUES ($1, $2, $3, 'reviewer')`,
+    [sourceBoardId, sourceTask.id, participantId]
+  );
+  await pool.query(
+    `INSERT INTO card_sprints (board_id, task_id, sprint_id) VALUES ($1, $2, $3)`,
+    [sourceBoardId, sourceTask.id, sprintId]
+  );
+  await pool.query(
+    `INSERT INTO card_deliverables (
+       board_id, task_id, title, is_required, classification, counts_as_deliverable,
+       evidence_required, acceptance_status, reviewer_participant_id, updated_by
+     )
+     VALUES ($1, $2, 'Diseño aprobado', TRUE, 'project', TRUE,
+       '["captura"]'::jsonb, 'pending_review', $3, $4)`,
+    [sourceBoardId, sourceTask.id, participantId, owner.id]
+  );
+
+  const sameBoardCopy = await tasksService.copyTask(owner.id, sourceTask.id, {
+    destination_board_id: sourceBoardId,
+    destination_column_id: sourceSecondColumnId,
+    name: 'Copia con planificación'
+  }, sourceBoardId);
+  const copiedProjectData = await pool.query(
+    `SELECT
+       task.card_type,
+       (SELECT COUNT(*)::int FROM custom_field_values WHERE task_id = task.id) AS custom_fields,
+       (SELECT COUNT(*)::int FROM card_project_participants WHERE task_id = task.id) AS participants,
+       (SELECT COUNT(*)::int FROM card_sprints WHERE task_id = task.id) AS sprints,
+       (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = task.id) AS deliverables
+     FROM tasks AS task
+     WHERE task.id = $1 AND task.board_id = $2`,
+    [sameBoardCopy.task.id, sourceBoardId]
+  );
+  assert.deepEqual(copiedProjectData.rows[0], {
+    card_type: 'milestone',
+    custom_fields: 1,
+    participants: 1,
+    sprints: 1,
+    deliverables: 1
+  });
 
   const copied = await tasksService.copyTask(owner.id, sourceTask.id, {
     destination_board_id: destinationBoardId,
@@ -156,6 +236,7 @@ test('card copy and move preserve safe data across authorized boards', {
   }, sourceBoardId);
   assert.equal(copied.task.name, 'Copia para destino');
   assert.equal(copied.task.cover_color, '#0073ea');
+  assert.equal(copied.task.card_type, 'milestone');
   assert.equal(copied.task.address_text, 'Oficina principal, Quito');
   assert.equal(copied.task.subject_id, destinationSubjectId);
   assert.equal(copied.task.priority_id, destinationPriorityId);
@@ -175,6 +256,20 @@ test('card copy and move preserve safe data across authorized boards', {
     [destinationBoardId, copied.task.id]
   );
   assert.equal(copiedComments.rows[0].total, 0);
+  const copiedCrossBoardProjectData = await pool.query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM custom_field_values WHERE task_id = $1) AS custom_fields,
+       (SELECT COUNT(*)::int FROM card_project_participants WHERE task_id = $1) AS participants,
+       (SELECT COUNT(*)::int FROM card_sprints WHERE task_id = $1) AS sprints,
+       (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = $1) AS deliverables`,
+    [copied.task.id]
+  );
+  assert.deepEqual(copiedCrossBoardProjectData.rows[0], {
+    custom_fields: 0,
+    participants: 0,
+    sprints: 0,
+    deliverables: 0
+  });
 
   const movedWithinBoard = await tasksService.moveTask(owner.id, sourceTask.id, {
     destination_board_id: sourceBoardId,

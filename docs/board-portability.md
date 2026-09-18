@@ -35,9 +35,9 @@ Se incluyen:
 - enlaces externos y metadatos no sensibles de archivos privados, incluido si actuaban como portada.
 
 No se incluyen secretos, IDs de base de datos, claves del proveedor, tokens, firmas, URL privada del
-archivo ni imágenes privadas de fondo. Aunque DexFlow ya admite campos personalizados, estos no se
-añaden retrospectivamente al contrato nativo 1.0. Las dependencias, hitos, recursos y entregables
-todavía no existen en el modelo y tampoco forman parte de esa versión.
+archivo ni imágenes privadas de fondo. Aunque DexFlow ya admite campos personalizados, sprints,
+tipos de tarjeta y entregables, estos no se añaden retrospectivamente al contrato nativo 1.0. Las
+dependencias y recursos tampoco forman parte de esa versión.
 
 Cuando el dominio incorpore recursos, deberán modelarse como definiciones independientes del
 tablero (`human`, `hardware`, `software`, `service` o `economic`) y referenciarse desde las tarjetas
@@ -72,10 +72,15 @@ de asignaciones sin convertir un rol de proyecto en un permiso del tablero.
 
 Las 16 definiciones del documento de referencia y sus valores por tarjeta se importan con tipo,
 obligatoriedad, límites y opciones. Los campos de participantes se enlazan a las referencias del
-proyecto; los costos por tarjeta conservan importe y moneda. La previsualización informa de forma
-exacta los datos que todavía se omitirán: dependencias, sprints como entidades, recursos, resumen
-financiero por sprint, pagos, políticas y automatizaciones. La importación usa el mismo token
-temporal y la misma transacción atómica que el formato nativo.
+proyecto; los costos por tarjeta conservan importe y moneda.
+
+También se crean los sprints, sus fechas e informes, la relación entre sprints y tarjetas, los tipos
+de tarjeta y los entregables. Evidencia, clasificación, revisión y aceptación se conservan como
+datos estructurados. La aceptación del entregable es independiente de la finalización de la tarjeta:
+una tarjeta completada puede continuar pendiente de revisión. La previsualización informa de forma
+exacta los datos que todavía se omitirán: dependencias, recursos, resumen financiero por sprint,
+pagos, políticas y automatizaciones. La importación usa el mismo token temporal y la misma
+transacción atómica que el formato nativo.
 
 ## Miembros, comentarios y adjuntos
 
@@ -112,6 +117,9 @@ se registran en `board_portability_events` sin guardar el contenido del archivo.
 - `GET|POST /api/boards/:boardId/custom-fields`
 - `PUT|DELETE /api/boards/:boardId/custom-fields/:fieldId`
 - `GET|PUT /api/boards/:boardId/tasks/:taskId/custom-fields`
+- `GET|POST /api/boards/:boardId/sprints`
+- `PUT|DELETE /api/boards/:boardId/sprints/:sprintId`
+- `GET|PUT /api/boards/:boardId/tasks/:taskId/project-planning`
 
 Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
 `X-Import-Filename` y `X-Import-Mime`. La confirmación añade `X-Import-Token`.

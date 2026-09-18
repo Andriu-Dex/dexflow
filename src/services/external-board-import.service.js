@@ -140,6 +140,13 @@ function validateExternalProjectReferences(document) {
     ensureReference(card.sprint_id, sprints, `La tarjeta “${card.title}” hace referencia a un sprint inexistente.`);
     ensureDateOrder(card.start_date, card.end_date, `La tarjeta “${card.title}”`);
     validateMemberReferences(card);
+    if (card.deliverable.reviewed_by) {
+      ensureReference(
+        card.deliverable.reviewed_by,
+        members,
+        `El entregable de “${card.title}” tiene una persona revisora inexistente.`
+      );
+    }
     card.comments.forEach((comment) => {
       if (comment.author_member_id) {
         ensureReference(comment.author_member_id, members, `Un comentario de “${card.title}” tiene un autor inexistente.`);
@@ -227,9 +234,6 @@ function buildExternalImportWarnings(document) {
   if (document.resource_catalog.length > 0 || resourceAssignmentCount > 0) {
     warnings.push(`${document.resource_catalog.length} recurso(s) y ${resourceAssignmentCount} asignación(es) se omitirán por ahora.`);
   }
-  if (document.sprints.length > 0) {
-    warnings.push(`${document.sprints.length} sprint(s) se omitirán hasta que exista su modelo interno.`);
-  }
   if (document.financial_tracking.enabled) {
     warnings.push('El resumen financiero por sprint y los pagos se omitirán; los costos de cada tarjeta se conservarán como campos personalizados.');
   }
@@ -286,6 +290,7 @@ function buildNativeImportDocument(document) {
   let nonPortableFiles = 0;
   const cardAssignments = [];
   const cardCustomFieldValues = [];
+  const cardPlanning = [];
   const customFieldIds = new Set(document.custom_fields.map((field) => field.id));
 
   function addCustomFieldValue(cardExternalId, fieldExternalId, value) {
@@ -315,6 +320,47 @@ function buildNativeImportDocument(document) {
       : { amount: card.financial.actual_cost_usd, currency: document.board.currency.toUpperCase() });
     addCustomFieldValue(cardExternalId, 'cf_actual_start', card.actual_start_date);
     addCustomFieldValue(cardExternalId, 'cf_actual_finish', card.actual_finish_date);
+  }
+
+  function normalizeAcceptanceStatus(status, accepted) {
+    if (accepted === true || status === 'accepted') return 'accepted';
+    if (['rejected', 'changes_requested', 'not_applicable'].includes(status)) return status;
+    return 'pending_review';
+  }
+
+  function collectCardPlanning(card, cardExternalId, isControlCard) {
+    const sourceDeliverable = isControlCard ? null : card.deliverable;
+    cardPlanning.push({
+      cardExternalId,
+      cardType: ['activity', 'milestone', 'governance_reference', 'sprint_control'].includes(card.type)
+        ? card.type
+        : 'activity',
+      sprintExternalIds: isControlCard ? [card.sprint_id] : card.sprint_ids,
+      deliverable: isControlCard ? {
+        title: card.deliverable || null,
+        required: true,
+        classification: 'sprint_report',
+        countsAsDeliverable: true,
+        evidenceRequired: [],
+        acceptanceStatus: normalizeAcceptanceStatus(card.acceptance_status, null),
+        reviewerParticipantExternalId: card.reviewer_member_ids[0] || null,
+        reviewedAt: null,
+        reviewComments: null
+      } : {
+        title: sourceDeliverable.name,
+        required: sourceDeliverable.required,
+        classification: sourceDeliverable.classification,
+        countsAsDeliverable: sourceDeliverable.counts_as_deliverable,
+        evidenceRequired: card.evidence_required,
+        acceptanceStatus: normalizeAcceptanceStatus(
+          sourceDeliverable.acceptance_status,
+          sourceDeliverable.accepted
+        ),
+        reviewerParticipantExternalId: sourceDeliverable.reviewed_by,
+        reviewedAt: toSourceDateTime(sourceDeliverable.reviewed_at),
+        reviewComments: sourceDeliverable.review_comments
+      }
+    });
   }
 
   function createChecklists(card) {
@@ -434,6 +480,7 @@ function buildNativeImportDocument(document) {
       }));
     });
     collectCustomFieldValues(card, externalId, isControlCard);
+    collectCardPlanning(card, externalId, isControlCard);
     return {
       externalId,
       name: truncate(card.title, 255),
@@ -534,6 +581,18 @@ function buildNativeImportDocument(document) {
       }))
     })),
     cardCustomFieldValues,
+    sprints: document.sprints.map((sprint, position) => ({
+      externalId: sprint.id,
+      name: sprint.name,
+      startDate: sprint.start,
+      endDate: sprint.end,
+      reportDate: sprint.report_date,
+      sprintType: sprint.type,
+      reportName: sprint.deliverable,
+      status: ({ pending: 'planned', active: 'active', in_review: 'in_review', completed: 'completed', cancelled: 'cancelled' })[sprint.status] || 'planned',
+      position
+    })),
+    cardPlanning,
     settings: {
       projectName: document.board.project_name,
       organization: document.board.organization || null,

@@ -941,6 +941,103 @@ async function saveCustomFieldDefinition(event) {
   }
 }
 
+const sprintStatusLabels = {
+  planned: 'Planificado',
+  active: 'Activo',
+  in_review: 'En revisión',
+  completed: 'Completado',
+  cancelled: 'Cancelado'
+};
+let currentProjectSprints = [];
+let editingSprintId = null;
+
+function closeSprintsModal() {
+  document.getElementById('modal-sprints').classList.add('hidden');
+  editingSprintId = null;
+}
+
+function resetSprintForm(sprint = null) {
+  editingSprintId = sprint?.id || null;
+  const form = document.getElementById('sprint-form');
+  form.reset();
+  form.classList.remove('hidden');
+  document.getElementById('sprint-form-title').textContent = sprint ? 'Editar sprint' : 'Nuevo sprint';
+  document.getElementById('sprint-name').value = sprint?.name || '';
+  document.getElementById('sprint-start').value = sprint?.start_date || '';
+  document.getElementById('sprint-end').value = sprint?.end_date || '';
+  document.getElementById('sprint-report-date').value = sprint?.report_date || '';
+  document.getElementById('sprint-status').value = sprint?.status || 'planned';
+  document.getElementById('sprint-type').value = sprint?.sprint_type || '';
+  document.getElementById('sprint-report-name').value = sprint?.report_name || '';
+  document.getElementById('sprint-name').focus();
+}
+
+function renderProjectSprints(canManage) {
+  const list = document.getElementById('sprints-list');
+  document.getElementById('sprint-add').classList.toggle('hidden', !canManage);
+  if (currentProjectSprints.length === 0) {
+    list.innerHTML = '<p class="empty-state">Todavía no hay sprints en este tablero.</p>';
+    return;
+  }
+  list.innerHTML = currentProjectSprints.map((sprint) => `<article class="sprint-row" data-sprint-id="${sprint.id}">
+    <div class="sprint-row-main">
+      <strong>${escapeHtml(sprint.name)}</strong>
+      <span>${escapeHtml(sprint.start_date)} — ${escapeHtml(sprint.end_date)} · ${escapeHtml(sprintStatusLabels[sprint.status] || sprint.status)}</span>
+      <small>${Number(sprint.card_count)} tarjeta(s) · Informe: ${escapeHtml(sprint.report_name)}</small>
+    </div>
+    ${canManage ? `<div class="custom-field-definition-actions">
+      <button type="button" data-action="edit" aria-label="Editar ${escapeAttribute(sprint.name)}"><i class="fas fa-pen"></i></button>
+      <button type="button" data-action="delete" aria-label="Eliminar ${escapeAttribute(sprint.name)}"><i class="fas fa-trash-alt"></i></button>
+    </div>` : ''}
+  </article>`).join('');
+}
+
+async function openSprintsModal() {
+  document.getElementById('board-actions-dropdown').classList.remove('open');
+  const status = document.getElementById('sprints-status');
+  document.getElementById('sprint-form').classList.add('hidden');
+  status.textContent = 'Cargando sprints…';
+  status.dataset.type = 'loading';
+  document.getElementById('modal-sprints').classList.remove('hidden');
+  try {
+    const result = await window.api.getProjectSprints(state.currentBoardId);
+    currentProjectSprints = result.items;
+    renderProjectSprints(result.can_manage);
+    status.textContent = result.can_manage
+      ? 'Los sprints pueden asignarse a varias tarjetas.'
+      : 'Planificación de solo lectura.';
+    status.dataset.type = 'success';
+  } catch (error) {
+    status.textContent = error.message || 'No se pudieron cargar los sprints.';
+    status.dataset.type = 'error';
+  }
+}
+
+async function saveProjectSprint(event) {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('sprint-name').value.trim(),
+    start_date: document.getElementById('sprint-start').value,
+    end_date: document.getElementById('sprint-end').value,
+    report_date: document.getElementById('sprint-report-date').value,
+    sprint_type: document.getElementById('sprint-type').value.trim(),
+    report_name: document.getElementById('sprint-report-name').value.trim(),
+    status: document.getElementById('sprint-status').value
+  };
+  try {
+    if (editingSprintId) {
+      await window.api.updateProjectSprint(state.currentBoardId, editingSprintId, payload);
+      showToast('Sprint actualizado.', 'success');
+    } else {
+      await window.api.createProjectSprint(state.currentBoardId, payload);
+      showToast('Sprint creado.', 'success');
+    }
+    await openSprintsModal();
+  } catch (error) {
+    showToast(error.message || 'No se pudo guardar el sprint.', 'error');
+  }
+}
+
 async function saveBoard() {
   const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
   const nameInput = document.getElementById('board-name');
@@ -2564,6 +2661,142 @@ async function loadCardCustomFields(taskId) {
   }
 }
 
+const cardTypeLabels = {
+  activity: 'Actividad',
+  milestone: 'Hito',
+  governance_reference: 'Referencia de gobernanza',
+  sprint_control: 'Control de sprint'
+};
+const acceptanceStatusLabels = {
+  not_applicable: 'No aplica',
+  pending_review: 'Pendiente de revisión',
+  accepted: 'Aceptado',
+  rejected: 'Rechazado',
+  changes_requested: 'Cambios solicitados'
+};
+
+function projectPlanningParticipantOptions(participants, selectedId) {
+  return [
+    '<option value="">Sin asignar</option>',
+    ...participants.map((participant) => `<option value="${participant.id}" ${Number(participant.id) === Number(selectedId) ? 'selected' : ''}>${escapeHtml(participant.display_name)}</option>`)
+  ].join('');
+}
+
+function renderCardProjectPlanning(planning, sprints, participants) {
+  const container = document.getElementById('detail-project-planning-content');
+  const deliverable = planning.deliverable;
+  const selectedSprints = new Set(planning.sprints.map((sprint) => String(sprint.id)));
+  const disabled = planning.can_edit ? '' : 'disabled';
+  container.innerHTML = `<form id="detail-project-planning-form" class="card-planning-form">
+    <div class="card-planning-status ${planning.completed_at ? 'is-complete' : ''}">
+      <i class="fas ${planning.completed_at ? 'fa-check-circle' : 'fa-circle'}"></i>
+      <span>Tarjeta ${planning.completed_at ? 'completada' : 'pendiente'} · La aceptación del entregable se controla por separado.</span>
+    </div>
+    <div class="project-form-grid">
+      <div class="form-group">
+        <label for="planning-card-type">Tipo de tarjeta</label>
+        <select class="form-select" id="planning-card-type" ${disabled}>${Object.entries(cardTypeLabels).map(([value, label]) => `<option value="${value}" ${planning.card_type === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      </div>
+      <fieldset class="planning-sprints project-field-wide">
+        <legend>Sprints</legend>
+        ${sprints.length ? sprints.map((sprint) => `<label><input type="checkbox" name="planning-sprint" value="${sprint.id}" ${selectedSprints.has(String(sprint.id)) ? 'checked' : ''} ${disabled}> ${escapeHtml(sprint.name)}</label>`).join('') : '<span class="form-help">No hay sprints configurados.</span>'}
+      </fieldset>
+      <label class="planning-deliverable-toggle project-field-wide"><input id="planning-has-deliverable" type="checkbox" ${deliverable ? 'checked' : ''} ${disabled}> Esta tarjeta tiene un entregable o revisión</label>
+    </div>
+    <div id="planning-deliverable-fields" class="project-form-grid ${deliverable ? '' : 'hidden'}">
+      <div class="form-group project-field-wide">
+        <label for="planning-deliverable-title">Entregable</label>
+        <textarea class="form-textarea" id="planning-deliverable-title" maxlength="2000" rows="2" ${disabled}>${escapeHtml(deliverable?.title || '')}</textarea>
+      </div>
+      <div class="form-group">
+        <label for="planning-classification">Clasificación</label>
+        <input class="form-input" id="planning-classification" maxlength="100" value="${escapeAttribute(deliverable?.classification || 'entregable')}" ${disabled}>
+      </div>
+      <div class="form-group">
+        <label for="planning-acceptance">Aceptación</label>
+        <select class="form-select" id="planning-acceptance" ${disabled}>${Object.entries(acceptanceStatusLabels).map(([value, label]) => `<option value="${value}" ${deliverable?.acceptance_status === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
+      </div>
+      <label class="planning-check"><input id="planning-required" type="checkbox" ${deliverable?.is_required ? 'checked' : ''} ${disabled}> Entregable obligatorio</label>
+      <label class="planning-check"><input id="planning-counts" type="checkbox" ${deliverable?.counts_as_deliverable ? 'checked' : ''} ${disabled}> Contabilizar como entregable</label>
+      <div class="form-group project-field-wide">
+        <label for="planning-evidence">Evidencias requeridas</label>
+        <textarea class="form-textarea" id="planning-evidence" rows="3" placeholder="Una evidencia por línea" ${disabled}>${escapeHtml((deliverable?.evidence_required || []).join('\n'))}</textarea>
+      </div>
+      <div class="form-group">
+        <label for="planning-reviewer">Persona revisora</label>
+        <select class="form-select" id="planning-reviewer" ${disabled}>${projectPlanningParticipantOptions(participants, deliverable?.reviewer_participant_id)}</select>
+      </div>
+      <div class="form-group">
+        <label for="planning-reviewed-at">Fecha de revisión</label>
+        <input class="form-input" id="planning-reviewed-at" type="datetime-local" value="${escapeAttribute(toLocalDateTimeInput(deliverable?.reviewed_at))}" ${disabled}>
+      </div>
+      <div class="form-group project-field-wide">
+        <label for="planning-review-comments">Observaciones de revisión</label>
+        <textarea class="form-textarea" id="planning-review-comments" maxlength="10000" rows="3" ${disabled}>${escapeHtml(deliverable?.review_comments || '')}</textarea>
+      </div>
+    </div>
+    ${planning.can_edit ? '<button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-save"></i> Guardar planificación</button>' : ''}
+  </form>`;
+  if (!planning.can_edit) return;
+  document.getElementById('planning-has-deliverable').addEventListener('change', (event) => {
+    document.getElementById('planning-deliverable-fields').classList.toggle('hidden', !event.target.checked);
+  });
+  document.getElementById('detail-project-planning-form').addEventListener('submit', saveCardProjectPlanning);
+}
+
+async function loadCardProjectPlanning(taskId) {
+  const container = document.getElementById('detail-project-planning-content');
+  if (!container) return;
+  try {
+    const [planning, sprintResult, participants] = await Promise.all([
+      window.api.getCardProjectPlanning(state.currentBoardId, taskId),
+      window.api.getProjectSprints(state.currentBoardId),
+      loadAllProjectParticipants(state.currentBoardId)
+    ]);
+    if (currentDetailTaskId !== taskId) return;
+    renderCardProjectPlanning(planning, sprintResult.items, participants);
+  } catch (error) {
+    if (currentDetailTaskId === taskId) {
+      container.innerHTML = '<p class="checklist-error">No se pudo cargar la planificación del proyecto.</p>';
+    }
+  }
+}
+
+async function saveCardProjectPlanning(event) {
+  event.preventDefault();
+  const hasDeliverable = document.getElementById('planning-has-deliverable').checked;
+  const nullableText = (elementId) => document.getElementById(elementId).value.trim() || null;
+  const payload = {
+    card_type: document.getElementById('planning-card-type').value,
+    sprint_ids: [...document.querySelectorAll('[name="planning-sprint"]:checked')].map((input) => Number(input.value)),
+    deliverable: hasDeliverable ? {
+      title: nullableText('planning-deliverable-title'),
+      is_required: document.getElementById('planning-required').checked,
+      classification: document.getElementById('planning-classification').value.trim(),
+      counts_as_deliverable: document.getElementById('planning-counts').checked,
+      evidence_required: document.getElementById('planning-evidence').value
+        .split('\n').map((value) => value.trim()).filter(Boolean),
+      acceptance_status: document.getElementById('planning-acceptance').value,
+      reviewer_participant_id: document.getElementById('planning-reviewer').value
+        ? Number(document.getElementById('planning-reviewer').value)
+        : null,
+      reviewed_at: toUtcDateTime(document.getElementById('planning-reviewed-at').value),
+      review_comments: nullableText('planning-review-comments')
+    } : null
+  };
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await window.api.updateCardProjectPlanning(state.currentBoardId, currentDetailTaskId, payload);
+    showToast('Planificación de la tarjeta guardada.', 'success');
+    await loadCardProjectPlanning(currentDetailTaskId);
+  } catch (error) {
+    showToast(error.message || 'No se pudo guardar la planificación.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function openTaskDetailModal(taskId) {
   const task = state.tasks.find(t => t.id === taskId);
   if (!task) return;
@@ -2620,6 +2853,12 @@ function openTaskDetailModal(taskId) {
         <span class="detail-value detail-members">${renderTaskMemberAvatars(task, 8)}</span>
       </div>
     </div>
+    <section class="detail-project-planning-section" aria-labelledby="detail-project-planning-title">
+      <div class="detail-custom-fields-header">
+        <h3 id="detail-project-planning-title"><i class="fas fa-flag-checkered"></i> Planificación y entregable</h3>
+      </div>
+      <div id="detail-project-planning-content" aria-live="polite"><p class="detail-notes-empty">Cargando planificación…</p></div>
+    </section>
     <section class="detail-custom-fields-section" aria-labelledby="detail-custom-fields-title">
       <div class="detail-custom-fields-header">
         <h3 id="detail-custom-fields-title"><i class="fas fa-table-list"></i> Campos personalizados</h3>
@@ -2694,6 +2933,7 @@ function openTaskDetailModal(taskId) {
     </section>`;
 
   document.getElementById('modal-task-detail').classList.remove('hidden');
+  loadCardProjectPlanning(taskId);
   loadCardCustomFields(taskId);
   renderTaskLocation(taskId);
   loadDetailAttachments(taskId);
@@ -3454,6 +3694,7 @@ function activityMessage(action) {
     'card.location_changed': 'actualizó la ubicación de la tarjeta',
     'card.location_removed': 'quitó la ubicación de la tarjeta',
     'card.custom_fields_updated': 'actualizó los campos personalizados',
+    'card.project_planning_updated': 'actualizó la planificación y el entregable',
     'checklist.created': 'agregó un checklist',
     'checklist.updated': 'actualizó un checklist',
     'checklist.deleted': 'eliminó un checklist',
@@ -4664,6 +4905,7 @@ function setupEventListeners() {
     openInvitationsModal();
   });
   document.getElementById('board-menu-project').addEventListener('click', openProjectModal);
+  document.getElementById('board-menu-sprints').addEventListener('click', openSprintsModal);
   document.getElementById('board-menu-custom-fields').addEventListener('click', openCustomFieldsModal);
   document.getElementById('board-menu-duplicate').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
@@ -4714,6 +4956,34 @@ function setupEventListeners() {
       await openCustomFieldsModal();
     } catch (error) {
       showToast(error.message || 'No se pudo eliminar el campo personalizado.', 'error');
+    }
+  });
+  document.getElementById('modal-sprints-close').addEventListener('click', closeSprintsModal);
+  document.getElementById('modal-sprints-cancel').addEventListener('click', closeSprintsModal);
+  document.getElementById('sprint-add').addEventListener('click', () => resetSprintForm());
+  document.getElementById('sprint-form-cancel').addEventListener('click', () => {
+    document.getElementById('sprint-form').classList.add('hidden');
+    editingSprintId = null;
+  });
+  document.getElementById('sprint-form').addEventListener('submit', saveProjectSprint);
+  document.getElementById('sprints-list').addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-action]');
+    const row = button?.closest('[data-sprint-id]');
+    if (!button || !row) return;
+    const sprintId = Number(row.dataset.sprintId);
+    const sprint = currentProjectSprints.find((candidate) => Number(candidate.id) === sprintId);
+    if (!sprint) return;
+    if (button.dataset.action === 'edit') {
+      resetSprintForm(sprint);
+      return;
+    }
+    if (!await showConfirmModal(`¿Eliminar el sprint “${sprint.name}”?`)) return;
+    try {
+      await window.api.deleteProjectSprint(state.currentBoardId, sprintId);
+      showToast('Sprint eliminado.', 'success');
+      await openSprintsModal();
+    } catch (error) {
+      showToast(error.message || 'No se pudo eliminar el sprint.', 'error');
     }
   });
   document.getElementById('board-import-file').addEventListener('change', (event) => {
