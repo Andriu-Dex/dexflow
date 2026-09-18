@@ -16,7 +16,7 @@ con parsers separados y contratos versionados.
 - [x] Fase 3: importación base con pérdida controlada.
 - [x] Fase 4: modelo de proyecto en DexFlow.
 - [x] Fase 5: dependencias, recursos y costos.
-- [ ] Fase 6: vistas, políticas y automatizaciones.
+- [x] Fase 6: vistas, políticas y automatizaciones.
 
 Las fases 1 y 2 se completaron el 17 de septiembre de 2026. La fase 3 se completó con un mapeo
 determinista: fases como listas, estados como etiquetas, participantes como referencias sin
@@ -266,19 +266,21 @@ divergir. Cada sprint admite además pagos realizados, pagos pendientes y una no
 
 ## Fase 6 — Vistas, políticas y automatizaciones
 
+**Estado: completada.**
+
 ### Alcance
 
-- Implementar vistas guardadas por fase, sprint, revisión, hitos y calendario sobre datos reales.
-- Convertir políticas de evidencia y aceptación en reglas configurables solo si el modelo ya soporta
+- [x] Implementar vistas guardadas por fase, sprint, revisión, hitos y calendario sobre datos reales.
+- [x] Convertir políticas de evidencia y aceptación en reglas configurables solo si el modelo ya soporta
   los campos requeridos.
-- Importar automatizaciones como borradores desactivados que requieren revisión humana.
-- Implementar control de cambios únicamente si existe un flujo de negocio confirmado.
+- [x] Importar automatizaciones como borradores desactivados que requieren revisión humana.
+- [x] Mantener control de cambios fuera del alcance hasta confirmar un flujo de negocio.
 
 ### Criterios de aceptación
 
-- Una regla importada no se activa automáticamente.
-- Una política no puede bloquear o modificar datos fuera de los permisos de su creador.
-- Las vistas muestran el mismo conjunto autorizado de tarjetas que Tabla y Kanban.
+- [x] Una regla importada no se activa automáticamente.
+- [x] Una política no puede bloquear o modificar datos fuera de los permisos de su creador.
+- [x] Las vistas muestran el mismo conjunto autorizado de tarjetas que Tabla y Kanban.
 
 ## Arquitectura propuesta
 

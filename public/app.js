@@ -1143,6 +1143,48 @@ async function saveProjectResource(event) {
   }
 }
 
+function closeProjectToolsModal() {
+  document.getElementById('modal-project-tools').classList.add('hidden');
+}
+
+async function openProjectToolsModal() {
+  document.getElementById('board-actions-dropdown').classList.remove('open');
+  const status = document.getElementById('project-tools-status');
+  status.textContent = 'Cargando vistas y reglas…';
+  document.getElementById('modal-project-tools').classList.remove('hidden');
+  try {
+    const tools = await window.api.getProjectTools(state.currentBoardId);
+    document.getElementById('project-views-list').innerHTML = tools.views.length
+      ? tools.views.map((view) => `<button type="button" class="project-tool-card" data-view-id="${view.id}"><strong>${escapeHtml(view.name)}</strong><span>Abrir vista autorizada</span></button>`).join('')
+      : '<p class="empty-state">No hay vistas configuradas.</p>';
+    document.getElementById('project-policies-list').innerHTML = tools.policies.length
+      ? tools.policies.map((policy) => `<article class="project-tool-card"><strong>${policy.policy_type === 'acceptance' ? 'Aceptación' : 'Evidencias'}</strong><span>Aplicación automática: desactivada</span></article>`).join('')
+      : '<p class="empty-state">No hay políticas importadas.</p>';
+    document.getElementById('automation-drafts-list').innerHTML = tools.automations.length
+      ? tools.automations.map((automation) => `<article class="project-tool-card"><strong>${escapeHtml(automation.name)}</strong><span>Disparador: ${escapeHtml(automation.trigger_text)}</span><span>Acción propuesta: ${escapeHtml(automation.action_text)}</span><span>Estado: borrador desactivado</span></article>`).join('')
+      : '<p class="empty-state">No hay automatizaciones en borrador.</p>';
+    document.getElementById('project-view-results').innerHTML = '';
+    status.textContent = 'Las vistas consultan únicamente tarjetas autorizadas del tablero.';
+    status.dataset.type = 'success';
+  } catch (error) {
+    status.textContent = error.message || 'No se pudieron cargar las herramientas del proyecto.';
+    status.dataset.type = 'error';
+  }
+}
+
+async function openProjectView(viewId) {
+  const results = document.getElementById('project-view-results');
+  results.innerHTML = '<p class="detail-notes-empty">Cargando vista…</p>';
+  try {
+    const result = await window.api.getProjectViewCards(state.currentBoardId, viewId);
+    results.innerHTML = `<strong>${escapeHtml(result.view.name)} · ${result.cards.length} tarjeta(s)</strong>${result.cards.length
+      ? result.cards.map((card) => `<article class="project-tool-card"><strong>${escapeHtml(card.name)}</strong><span>${escapeHtml(card.list_name)}${card.acceptance_status ? ` · ${escapeHtml(acceptanceStatusLabels[card.acceptance_status] || card.acceptance_status)}` : ''}</span></article>`).join('')
+      : '<p class="empty-state">No hay tarjetas para esta vista.</p>'}`;
+  } catch (error) {
+    results.innerHTML = `<p class="checklist-error">${escapeHtml(error.message || 'No se pudo abrir la vista.')}</p>`;
+  }
+}
+
 async function saveBoard() {
   const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
   const nameInput = document.getElementById('board-name');
@@ -5178,6 +5220,7 @@ function setupEventListeners() {
   document.getElementById('board-menu-project').addEventListener('click', openProjectModal);
   document.getElementById('board-menu-sprints').addEventListener('click', openSprintsModal);
   document.getElementById('board-menu-resources').addEventListener('click', openResourcesModal);
+  document.getElementById('board-menu-project-tools').addEventListener('click', openProjectToolsModal);
   document.getElementById('board-menu-custom-fields').addEventListener('click', openCustomFieldsModal);
   document.getElementById('board-menu-duplicate').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
@@ -5285,6 +5328,12 @@ function setupEventListeners() {
     } catch (error) {
       showToast(error.message || 'No se pudo eliminar el recurso.', 'error');
     }
+  });
+  document.getElementById('modal-project-tools-close').addEventListener('click', closeProjectToolsModal);
+  document.getElementById('modal-project-tools-cancel').addEventListener('click', closeProjectToolsModal);
+  document.getElementById('project-views-list').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-view-id]');
+    if (button) openProjectView(Number(button.dataset.viewId));
   });
   document.getElementById('board-import-file').addEventListener('change', (event) => {
     previewBoardImportFile(event.target.files[0]);

@@ -392,6 +392,27 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
             financial.amountPaid, financial.pendingPayments, financial.note, userId]
         );
       }
+      for (const view of projectReferences.views || []) {
+        await client.query(
+          `INSERT INTO project_views (board_id,name,view_kind,filter_value,configuration,position_order)
+           VALUES ($1,$2,$3,$4,$5::jsonb,$6)`,
+          [board.id, view.name, view.viewKind, view.filterValue, JSON.stringify(view.configuration), view.position]
+        );
+      }
+      for (const policy of projectReferences.policies || []) {
+        await client.query(
+          `INSERT INTO project_policies (board_id,policy_type,configuration,enforcement_enabled)
+           VALUES ($1,$2,$3::jsonb,FALSE)`,
+          [board.id, policy.policyType, JSON.stringify(policy.configuration)]
+        );
+      }
+      for (const automation of projectReferences.automations || []) {
+        await client.query(
+          `INSERT INTO automation_drafts (board_id,name,trigger_text,condition_text,action_text,status)
+           VALUES ($1,$2,$3,$4,$5,'draft')`,
+          [board.id, automation.name, automation.triggerText, automation.conditionText, automation.actionText]
+        );
+      }
     }
 
     const listIdMap = new Map();
@@ -787,7 +808,10 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         projectResources: resourceIdMap.size,
         cardResources: cardResourceCount,
         cardFinancials: cardFinancialCount,
-        sprintFinancials: projectReferences?.sprintFinancials?.length || 0
+        sprintFinancials: projectReferences?.sprintFinancials?.length || 0,
+        projectViews: projectReferences?.views?.length || 0,
+        projectPolicies: projectReferences?.policies?.length || 0,
+        automationDrafts: projectReferences?.automations?.length || 0
       }
     };
   } catch (error) {

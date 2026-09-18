@@ -195,6 +195,12 @@ class ApiClient {
   static async updateSprintFinancial(boardId, sprintId, financial) {
     return this.put(this.boardEndpoint(boardId, `/sprints/${Number(sprintId)}/financial`), financial);
   }
+  static async getProjectTools(boardId) {
+    return this.get(this.boardEndpoint(boardId, '/project-tools'));
+  }
+  static async getProjectViewCards(boardId, viewId) {
+    return this.get(this.boardEndpoint(boardId, `/project-tools/views/${Number(viewId)}/cards`));
+  }
 
   static async downloadBoardExport(boardId) {
     const response = await fetch(`${API_URL}${this.boardEndpoint(boardId, '/export')}`, {

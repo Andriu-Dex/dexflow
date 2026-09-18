@@ -43,6 +43,9 @@ test('external project conversion creates phase lists, status labels and concret
   assert.equal(converted.projectReferences.cardResources.length, 234);
   assert.equal(converted.projectReferences.cardFinancials.length, 53);
   assert.equal(converted.projectReferences.sprintFinancials.length, 1);
+  assert.equal(converted.projectReferences.views.length, 8);
+  assert.equal(converted.projectReferences.policies.length, 2);
+  assert.equal(converted.projectReferences.automations.length, 4);
   assert.equal(
     converted.projectReferences.cardPlanning.reduce(
       (total, entry) => total + entry.sprintExternalIds.length,

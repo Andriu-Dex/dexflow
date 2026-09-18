@@ -1817,6 +1817,11 @@ button:disabled:hover {
 .dependency-successors { display: grid; gap: 5px; color: var(--text-secondary); font-size: 11px; }
 .dependency-successors ul { display: grid; gap: 3px; margin: 0; padding-left: 18px; }
 .card-dependencies-form > .btn { justify-self: end; }
+.project-tools-grid { display: grid; gap: 8px; margin-bottom: 18px; }
+.project-tool-card { display: grid; gap: 5px; padding: 11px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 11px; text-align: left; }
+button.project-tool-card { cursor: pointer; }
+.project-tool-card strong { color: var(--text-primary); }
+.project-view-results { display: grid; gap: 6px; margin: 8px 0 18px; }
 .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
 .btn-danger { background: var(--danger); color: white; }

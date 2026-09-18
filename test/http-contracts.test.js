@@ -24,6 +24,7 @@ const customFieldsService = require('../src/services/custom-fields.service');
 const planningService = require('../src/services/project-planning.service');
 const dependenciesService = require('../src/services/card-dependencies.service');
 const resourcesService = require('../src/services/project-resources.service');
+const projectToolsService = require('../src/services/project-tools.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
@@ -58,6 +59,8 @@ const originalListCardDependencies = dependenciesService.listDependencies;
 const originalUpdateCardDependencies = dependenciesService.updateDependencies;
 const originalCreateProjectResource = resourcesService.createResource;
 const originalUpdateCardResources = resourcesService.updateCardResources;
+const originalListProjectTools = projectToolsService.listTools;
+const originalListProjectViewCards = projectToolsService.listViewCards;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -113,6 +116,8 @@ test.after(async () => {
   dependenciesService.updateDependencies = originalUpdateCardDependencies;
   resourcesService.createResource = originalCreateProjectResource;
   resourcesService.updateCardResources = originalUpdateCardResources;
+  projectToolsService.listTools = originalListProjectTools;
+  projectToolsService.listViewCards = originalListProjectViewCards;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -951,5 +956,34 @@ test('project resource routes normalize catalog and card assignments', async () 
     });
     assert.equal(assignmentResponse.status, 200);
     assert.deepEqual(assigned, { userId: 7, boardId: 12, taskId: 8, ids: [4] });
+  });
+});
+
+test('project tool routes validate ids and pass authenticated board context', async () => {
+  const calls = [];
+  userRepository.isTokenRevoked = async () => false;
+  projectToolsService.listTools = async (userId, boardId) => {
+    calls.push({ operation: 'tools', userId, boardId });
+    return { views: [], policies: [], automations: [] };
+  };
+  projectToolsService.listViewCards = async (userId, boardId, viewId) => {
+    calls.push({ operation: 'view', userId, boardId, viewId });
+    return { view: { id: viewId }, cards: [] };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const headers = { Authorization: `Bearer ${token}` };
+    const toolsResponse = await fetch(`${baseUrl}/api/boards/12/project-tools`, { headers });
+    const viewResponse = await fetch(`${baseUrl}/api/boards/12/project-tools/views/9/cards`, { headers });
+    const invalidResponse = await fetch(`${baseUrl}/api/boards/12/project-tools/views/invalid/cards`, { headers });
+
+    assert.equal(toolsResponse.status, 200);
+    assert.equal(viewResponse.status, 200);
+    assert.equal(invalidResponse.status, 400);
+    assert.deepEqual(calls, [
+      { operation: 'tools', userId: 7, boardId: 12 },
+      { operation: 'view', userId: 7, boardId: 12, viewId: 9 }
+    ]);
   });
 });

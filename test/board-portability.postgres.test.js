@@ -13,6 +13,7 @@ test('board export/import round trip is complete, safe and atomic', {
   const customFieldsService = require('../src/services/custom-fields.service');
   const planningService = require('../src/services/project-planning.service');
   const dependenciesService = require('../src/services/card-dependencies.service');
+  const projectToolsService = require('../src/services/project-tools.service');
   const applicationPool = require('../src/config/database');
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
   context.after(async () => {
@@ -264,6 +265,9 @@ test('board export/import round trip is complete, safe and atomic', {
        (SELECT COUNT(*)::int FROM card_resources WHERE board_id = $1) AS resource_assignments,
        (SELECT COUNT(*)::int FROM card_financials WHERE board_id = $1) AS card_financials,
        (SELECT COUNT(*)::int FROM sprint_financials WHERE board_id = $1) AS sprint_financials,
+       (SELECT COUNT(*)::int FROM project_views WHERE board_id = $1) AS project_views,
+       (SELECT COUNT(*)::int FROM project_policies WHERE board_id = $1 AND enforcement_enabled = FALSE) AS inactive_policies,
+       (SELECT COUNT(*)::int FROM automation_drafts WHERE board_id = $1 AND status = 'draft') AS automation_drafts,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'sprint_control') AS sprint_controls,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'governance_reference') AS governance_references,
        (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1 AND card_type = 'milestone') AS milestones,
@@ -294,6 +298,9 @@ test('board export/import round trip is complete, safe and atomic', {
     resource_assignments: 234,
     card_financials: 53,
     sprint_financials: 1,
+    project_views: 8,
+    inactive_policies: 2,
+    automation_drafts: 4,
     sprint_controls: 5,
     governance_references: 1,
     milestones: 6,
@@ -302,6 +309,21 @@ test('board export/import round trip is complete, safe and atomic', {
     members: 1,
     audited_imports: 1
   });
+  const importedProjectTools = await projectToolsService.listTools(
+    owner.id,
+    externalImport.board.id
+  );
+  assert.equal(importedProjectTools.views.length, 8);
+  assert.equal(importedProjectTools.policies.every((policy) => !policy.enforcement_enabled), true);
+  assert.equal(importedProjectTools.automations.every((automation) => automation.status === 'draft'), true);
+  const calendarView = importedProjectTools.views.find((view) => view.view_kind === 'calendar');
+  const calendarCards = await projectToolsService.listViewCards(
+    owner.id,
+    externalImport.board.id,
+    calendarView.id
+  );
+  assert.ok(calendarCards.cards.length > 0);
+  assert.equal(calendarCards.cards.every((card) => card.start_at || card.due_at), true);
   const dependencyPair = await pool.query(
     `SELECT predecessor_task_id, successor_task_id
      FROM card_dependencies

@@ -51,6 +51,7 @@
               <button id="board-menu-project"><i class="fas fa-diagram-project"></i> Información del proyecto</button>
               <button id="board-menu-sprints"><i class="fas fa-flag-checkered"></i> Sprints del proyecto</button>
               <button id="board-menu-resources"><i class="fas fa-toolbox"></i> Recursos del proyecto</button>
+              <button id="board-menu-project-tools"><i class="fas fa-chart-line"></i> Vistas y reglas del proyecto</button>
               <button id="board-menu-custom-fields"><i class="fas fa-table-list"></i> Campos personalizados</button>
               <button id="board-menu-duplicate"><i class="fas fa-copy"></i> Duplicar tablero</button>
               <button id="board-menu-export"><i class="fas fa-file-export"></i> Exportar JSON</button>
@@ -928,6 +929,20 @@
         <button class="btn btn-ghost" id="modal-resources-cancel" type="button">Cerrar</button>
         <button class="btn btn-accent" id="resource-add" type="button"><i class="fas fa-plus"></i> Nuevo recurso</button>
       </div>
+    </div>
+  </div>
+
+  <div id="modal-project-tools" class="modal-overlay hidden">
+    <div class="modal sprints-modal">
+      <div class="modal-header"><h2><i class="fas fa-chart-line"></i> Vistas y reglas del proyecto</h2><button class="modal-close" id="modal-project-tools-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button></div>
+      <div class="modal-body">
+        <div id="project-tools-status" class="project-status" role="status" aria-live="polite"></div>
+        <h3>Vistas</h3><div id="project-views-list" class="project-tools-grid"></div>
+        <div id="project-view-results" class="project-view-results"></div>
+        <h3>Políticas importadas</h3><p class="form-help">Son informativas y no bloquean acciones automáticamente.</p><div id="project-policies-list" class="project-tools-grid"></div>
+        <h3>Automatizaciones en borrador</h3><p class="form-help">Nunca se ejecutan automáticamente.</p><div id="automation-drafts-list" class="project-tools-grid"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-ghost" id="modal-project-tools-cancel" type="button">Cerrar</button></div>
     </div>
   </div>
 

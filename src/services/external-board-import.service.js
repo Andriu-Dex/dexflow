@@ -262,6 +262,16 @@ function normalizePaymentStatus(status) {
   return status === 'not_applicable_or_not_recorded' ? 'not_applicable' : 'not_recorded';
 }
 
+function normalizeProjectView(view) {
+  if (view.group_by === 'phase_id') return { kind: 'phase', value: null };
+  if (view.filter?.sprint_id) return { kind: 'sprint', value: view.filter.sprint_id };
+  if (view.filter?.['deliverable.classification']) return { kind: 'deliverable', value: view.filter['deliverable.classification'] };
+  if (view.filter?.['deliverable.acceptance_status']) return { kind: 'review', value: view.filter['deliverable.acceptance_status'] };
+  if (view.filter?.status) return { kind: 'status', value: view.filter.status };
+  if (view.filter?.type) return { kind: 'card_type', value: view.filter.type };
+  return { kind: 'calendar', value: null };
+}
+
 function buildExternalImportWarnings(document) {
   const warnings = [
     'Las fases se crearán como listas y el estado de cada tarjeta se conservará como etiqueta.',
@@ -661,6 +671,23 @@ function buildNativeImportDocument(document) {
       pendingPayments: document.financial_tracking.sprint_1_direct_disbursement_snapshot.pending_payments_usd,
       note: document.financial_tracking.sprint_1_direct_disbursement_snapshot.note
     }].filter((entry) => entry.sprintExternalId) : [],
+    views: document.views_recommended.map((view, position) => ({
+      name: view.name,
+      viewKind: normalizeProjectView(view).kind,
+      filterValue: normalizeProjectView(view).value,
+      configuration: view,
+      position
+    })),
+    policies: [
+      { policyType: 'acceptance', configuration: document.acceptance_policy },
+      { policyType: 'evidence', configuration: document.evidence_policy }
+    ],
+    automations: document.automation_rules_recommended.map((automation) => ({
+      name: automation.name,
+      triggerText: automation.trigger,
+      conditionText: automation.condition,
+      actionText: automation.action
+    })),
     settings: {
       projectName: document.board.project_name,
       organization: document.board.organization || null,
@@ -824,6 +851,7 @@ module.exports = {
   normalizeColor,
   normalizeResourceType,
   normalizePaymentStatus,
+  normalizeProjectView,
   normalizeExternalProject,
   buildNativeImportDocument,
   buildExternalImportWarnings,

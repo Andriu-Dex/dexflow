@@ -1,0 +1,5 @@
+const test=require('node:test');const assert=require('node:assert/strict');process.env.DATABASE_URL||='postgres://test:test@127.0.0.1:5432/dexflow_test';process.env.JWT_SECRET||='test-secret-that-is-not-used-in-production';
+const boards=require('../src/repositories/boards.repository');const repository=require('../src/repositories/project-tools.repository');const service=require('../src/services/project-tools.service');
+function replace(c,o,m,v){const original=o[m];o[m]=v;c.after(()=>{o[m]=original;});}
+test('project tools remain board-scoped for viewers',async c=>{replace(c,boards,'findAccess',async()=>({id:12,role:'viewer',is_archived:false}));replace(c,repository,'listTools',async()=>({views:[],policies:[],automations:[]}));assert.deepEqual(await service.listTools(2,12),{views:[],policies:[],automations:[]});});
+test('project view cards require a view from the authorized board',async c=>{replace(c,boards,'findAccess',async()=>({id:12,role:'viewer',is_archived:false}));replace(c,repository,'findView',async()=>null);await assert.rejects(service.listViewCards(2,12,9),e=>e.statusCode===404);});

@@ -83,7 +83,9 @@ autorreferencias, duplicados y ciclos. La previsualización informa de forma exa
 Los recursos se convierten a un catálogo independiente de usuarios y se vinculan con sus tarjetas.
 Los costos por tarjeta y el resumen financiero disponible por sprint se conservan con su moneda;
 las variaciones se calculan desde los importes planificados y reales. La previsualización informa de
-forma exacta los datos que todavía se omitirán: políticas y automatizaciones.
+Las vistas recomendadas se crean sobre tarjetas autorizadas. Las políticas se conservan con la
+aplicación automática desactivada y las automatizaciones se importan exclusivamente como borradores
+que DexFlow no ejecuta.
 La importación usa el mismo token temporal y la misma transacción atómica que el formato nativo.
 
 ## Miembros, comentarios y adjuntos
@@ -130,6 +132,8 @@ se registran en `board_portability_events` sin guardar el contenido del archivo.
 - `GET|PUT /api/boards/:boardId/tasks/:taskId/resources`
 - `GET|PUT /api/boards/:boardId/tasks/:taskId/financial`
 - `GET|PUT /api/boards/:boardId/sprints/:sprintId/financial`
+- `GET /api/boards/:boardId/project-tools`
+- `GET /api/boards/:boardId/project-tools/views/:viewId/cards`
 
 Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
 `X-Import-Filename` y `X-Import-Mime`. La confirmación añade `X-Import-Token`.
