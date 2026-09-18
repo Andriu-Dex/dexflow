@@ -1038,6 +1038,95 @@ async function saveProjectSprint(event) {
   }
 }
 
+const resourceTypeLabels = {
+  human: 'Humano',
+  hardware: 'Equipo o infraestructura',
+  software: 'Software o tecnología',
+  service: 'Servicio',
+  economic: 'Económico u operativo'
+};
+let currentProjectResources = [];
+let editingResourceId = null;
+
+function closeResourcesModal() {
+  document.getElementById('modal-resources').classList.add('hidden');
+  editingResourceId = null;
+}
+
+function resetResourceForm(resource = null) {
+  editingResourceId = resource?.id || null;
+  const form = document.getElementById('resource-form');
+  form.reset();
+  form.classList.remove('hidden');
+  document.getElementById('resource-form-title').textContent = resource ? 'Editar recurso' : 'Nuevo recurso';
+  document.getElementById('resource-name').value = resource?.name || '';
+  document.getElementById('resource-type').value = resource?.resource_type || 'service';
+  document.getElementById('resource-cost-model').value = resource?.cost_model || '';
+  document.getElementById('resource-critical').checked = Boolean(resource?.is_critical);
+  document.getElementById('resource-name').focus();
+}
+
+function renderProjectResources(canManage) {
+  const list = document.getElementById('resources-list');
+  document.getElementById('resource-add').classList.toggle('hidden', !canManage);
+  if (currentProjectResources.length === 0) {
+    list.innerHTML = '<p class="empty-state">Todavía no hay recursos en este tablero.</p>';
+    return;
+  }
+  list.innerHTML = currentProjectResources.map((resource) => `<article class="sprint-row" data-resource-id="${resource.id}">
+    <div class="sprint-row-main">
+      <strong>${escapeHtml(resource.name)}${resource.is_critical ? ' · Crítico' : ''}</strong>
+      <span>${escapeHtml(resourceTypeLabels[resource.resource_type] || resource.resource_type)} · ${Number(resource.card_count)} tarjeta(s)</span>
+      <small>${escapeHtml(resource.cost_model || 'Sin modelo de costo')}</small>
+    </div>
+    ${canManage ? `<div class="custom-field-definition-actions">
+      <button type="button" data-action="edit" aria-label="Editar ${escapeAttribute(resource.name)}"><i class="fas fa-pen"></i></button>
+      <button type="button" data-action="delete" aria-label="Eliminar ${escapeAttribute(resource.name)}"><i class="fas fa-trash-alt"></i></button>
+    </div>` : ''}
+  </article>`).join('');
+}
+
+async function openResourcesModal() {
+  document.getElementById('board-actions-dropdown').classList.remove('open');
+  const status = document.getElementById('resources-status');
+  document.getElementById('resource-form').classList.add('hidden');
+  status.textContent = 'Cargando recursos…';
+  status.dataset.type = 'loading';
+  document.getElementById('modal-resources').classList.remove('hidden');
+  try {
+    const result = await window.api.getProjectResources(state.currentBoardId);
+    currentProjectResources = result.items;
+    renderProjectResources(result.can_manage);
+    status.textContent = result.can_manage ? 'Administra el catálogo del proyecto.' : 'Catálogo de solo lectura.';
+    status.dataset.type = 'success';
+  } catch (error) {
+    status.textContent = error.message || 'No se pudieron cargar los recursos.';
+    status.dataset.type = 'error';
+  }
+}
+
+async function saveProjectResource(event) {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('resource-name').value.trim(),
+    resource_type: document.getElementById('resource-type').value,
+    cost_model: document.getElementById('resource-cost-model').value.trim() || null,
+    is_critical: document.getElementById('resource-critical').checked
+  };
+  try {
+    if (editingResourceId) {
+      await window.api.updateProjectResource(state.currentBoardId, editingResourceId, payload);
+      showToast('Recurso actualizado.', 'success');
+    } else {
+      await window.api.createProjectResource(state.currentBoardId, payload);
+      showToast('Recurso creado.', 'success');
+    }
+    await openResourcesModal();
+  } catch (error) {
+    showToast(error.message || 'No se pudo guardar el recurso.', 'error');
+  }
+}
+
 async function saveBoard() {
   const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
   const nameInput = document.getElementById('board-name');
@@ -2859,6 +2948,52 @@ async function saveCardDependencies(event) {
   }
 }
 
+function renderCardResources(resources) {
+  const container = document.getElementById('detail-resources-content');
+  const selectedIds = new Set(resources.selected.map((resource) => Number(resource.id)));
+  const disabled = resources.can_edit ? '' : 'disabled';
+  container.innerHTML = `<form id="detail-resources-form" class="card-dependencies-form">
+    <fieldset class="planning-sprints dependency-options">
+      <legend>Recursos asignados</legend>
+      ${resources.available.length ? resources.available.map((resource) => `<label><input type="checkbox" name="card-resource" value="${resource.id}" ${selectedIds.has(Number(resource.id)) ? 'checked' : ''} ${disabled}> ${escapeHtml(resource.name)}${resource.is_critical ? ' · Crítico' : ''}</label>`).join('') : '<span class="form-help">No hay recursos configurados.</span>'}
+    </fieldset>
+    ${resources.can_edit ? '<button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-save"></i> Guardar recursos</button>' : ''}
+  </form>`;
+  if (resources.can_edit) {
+    document.getElementById('detail-resources-form').addEventListener('submit', saveCardResources);
+  }
+}
+
+async function loadCardResources(taskId) {
+  const container = document.getElementById('detail-resources-content');
+  if (!container) return;
+  try {
+    const resources = await window.api.getCardResources(state.currentBoardId, taskId);
+    if (currentDetailTaskId === taskId) renderCardResources(resources);
+  } catch (error) {
+    if (currentDetailTaskId === taskId) {
+      container.innerHTML = '<p class="checklist-error">No se pudieron cargar los recursos.</p>';
+    }
+  }
+}
+
+async function saveCardResources(event) {
+  event.preventDefault();
+  const resourceIds = [...document.querySelectorAll('[name="card-resource"]:checked')]
+    .map((input) => Number(input.value));
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await window.api.updateCardResources(state.currentBoardId, currentDetailTaskId, resourceIds);
+    showToast('Recursos de la tarjeta guardados.', 'success');
+    await loadCardResources(currentDetailTaskId);
+  } catch (error) {
+    showToast(error.message || 'No se pudieron guardar los recursos.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function openTaskDetailModal(taskId) {
   const task = state.tasks.find(t => t.id === taskId);
   if (!task) return;
@@ -2926,6 +3061,12 @@ function openTaskDetailModal(taskId) {
         <h3 id="detail-dependencies-title"><i class="fas fa-link"></i> Dependencias</h3>
       </div>
       <div id="detail-dependencies-content" aria-live="polite"><p class="detail-notes-empty">Cargando dependencias…</p></div>
+    </section>
+    <section class="detail-project-planning-section" aria-labelledby="detail-resources-title">
+      <div class="detail-custom-fields-header">
+        <h3 id="detail-resources-title"><i class="fas fa-toolbox"></i> Recursos</h3>
+      </div>
+      <div id="detail-resources-content" aria-live="polite"><p class="detail-notes-empty">Cargando recursos…</p></div>
     </section>
     <section class="detail-custom-fields-section" aria-labelledby="detail-custom-fields-title">
       <div class="detail-custom-fields-header">
@@ -3003,6 +3144,7 @@ function openTaskDetailModal(taskId) {
   document.getElementById('modal-task-detail').classList.remove('hidden');
   loadCardProjectPlanning(taskId);
   loadCardDependencies(taskId);
+  loadCardResources(taskId);
   loadCardCustomFields(taskId);
   renderTaskLocation(taskId);
   loadDetailAttachments(taskId);
@@ -3765,6 +3907,10 @@ function activityMessage(action) {
     'card.custom_fields_updated': 'actualizó los campos personalizados',
     'card.project_planning_updated': 'actualizó la planificación y el entregable',
     'card.dependencies_updated': 'actualizó las dependencias de la tarjeta',
+    'card.resources_updated': 'actualizó los recursos de la tarjeta',
+    'resource.created': 'creó un recurso del proyecto',
+    'resource.updated': 'actualizó un recurso del proyecto',
+    'resource.deleted': 'eliminó un recurso del proyecto',
     'checklist.created': 'agregó un checklist',
     'checklist.updated': 'actualizó un checklist',
     'checklist.deleted': 'eliminó un checklist',
@@ -4976,6 +5122,7 @@ function setupEventListeners() {
   });
   document.getElementById('board-menu-project').addEventListener('click', openProjectModal);
   document.getElementById('board-menu-sprints').addEventListener('click', openSprintsModal);
+  document.getElementById('board-menu-resources').addEventListener('click', openResourcesModal);
   document.getElementById('board-menu-custom-fields').addEventListener('click', openCustomFieldsModal);
   document.getElementById('board-menu-duplicate').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
@@ -5054,6 +5201,34 @@ function setupEventListeners() {
       await openSprintsModal();
     } catch (error) {
       showToast(error.message || 'No se pudo eliminar el sprint.', 'error');
+    }
+  });
+  document.getElementById('modal-resources-close').addEventListener('click', closeResourcesModal);
+  document.getElementById('modal-resources-cancel').addEventListener('click', closeResourcesModal);
+  document.getElementById('resource-add').addEventListener('click', () => resetResourceForm());
+  document.getElementById('resource-form-cancel').addEventListener('click', () => {
+    document.getElementById('resource-form').classList.add('hidden');
+    editingResourceId = null;
+  });
+  document.getElementById('resource-form').addEventListener('submit', saveProjectResource);
+  document.getElementById('resources-list').addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-action]');
+    const row = button?.closest('[data-resource-id]');
+    if (!button || !row) return;
+    const resourceId = Number(row.dataset.resourceId);
+    const resource = currentProjectResources.find((candidate) => Number(candidate.id) === resourceId);
+    if (!resource) return;
+    if (button.dataset.action === 'edit') {
+      resetResourceForm(resource);
+      return;
+    }
+    if (!await showConfirmModal(`¿Eliminar el recurso “${resource.name}”?`)) return;
+    try {
+      await window.api.deleteProjectResource(state.currentBoardId, resourceId);
+      showToast('Recurso eliminado.', 'success');
+      await openResourcesModal();
+    } catch (error) {
+      showToast(error.message || 'No se pudo eliminar el recurso.', 'error');
     }
   });
   document.getElementById('board-import-file').addEventListener('change', (event) => {

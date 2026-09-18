@@ -23,6 +23,7 @@ const projectsService = require('../src/services/projects.service');
 const customFieldsService = require('../src/services/custom-fields.service');
 const planningService = require('../src/services/project-planning.service');
 const dependenciesService = require('../src/services/card-dependencies.service');
+const resourcesService = require('../src/services/project-resources.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
@@ -55,6 +56,8 @@ const originalGetCardPlanning = planningService.getCardPlanning;
 const originalUpdateCardPlanning = planningService.updateCardPlanning;
 const originalListCardDependencies = dependenciesService.listDependencies;
 const originalUpdateCardDependencies = dependenciesService.updateDependencies;
+const originalCreateProjectResource = resourcesService.createResource;
+const originalUpdateCardResources = resourcesService.updateCardResources;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -108,6 +111,8 @@ test.after(async () => {
   planningService.updateCardPlanning = originalUpdateCardPlanning;
   dependenciesService.listDependencies = originalListCardDependencies;
   dependenciesService.updateDependencies = originalUpdateCardDependencies;
+  resourcesService.createResource = originalCreateProjectResource;
+  resourcesService.updateCardResources = originalUpdateCardResources;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -918,5 +923,33 @@ test('card dependency routes normalize ids and reject duplicate predecessors', a
       })
     });
     assert.equal(duplicateResponse.status, 400);
+  });
+});
+
+test('project resource routes normalize catalog and card assignments', async () => {
+  let created;
+  let assigned;
+  userRepository.isTokenRevoked = async () => false;
+  resourcesService.createResource = async (userId, boardId, resource) => {
+    created = { userId, boardId, resource }; return { id: 4, ...resource };
+  };
+  resourcesService.updateCardResources = async (userId, boardId, taskId, ids) => {
+    assigned = { userId, boardId, taskId, ids }; return { selected: [], available: [], can_edit: true };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+  await withServer(async (baseUrl) => {
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const createResponse = await fetch(`${baseUrl}/api/boards/12/resources`, {
+      method: 'POST', headers, body: JSON.stringify({
+        name: 'PostgreSQL', resource_type: 'software', cost_model: 'gratuito', is_critical: true
+      })
+    });
+    assert.equal(createResponse.status, 201);
+    assert.equal(created.boardId, 12);
+    const assignmentResponse = await fetch(`${baseUrl}/api/boards/12/tasks/8/resources`, {
+      method: 'PUT', headers, body: JSON.stringify({ resource_ids: ['4'] })
+    });
+    assert.equal(assignmentResponse.status, 200);
+    assert.deepEqual(assigned, { userId: 7, boardId: 12, taskId: 8, ids: [4] });
   });
 });

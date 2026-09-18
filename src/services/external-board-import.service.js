@@ -247,16 +247,22 @@ function truncate(value, maximum) {
   return String(value || '').slice(0, maximum);
 }
 
+function normalizeResourceType(resourceType) {
+  return ({
+    technology: 'software',
+    external_service: 'service',
+    infrastructure: 'hardware',
+    equipment: 'hardware',
+    operational: 'economic'
+  })[resourceType] || 'service';
+}
+
 function buildExternalImportWarnings(document) {
   const warnings = [
     'Las fases se crearán como listas y el estado de cada tarjeta se conservará como etiqueta.',
     'Los participantes y roles del proyecto se conservarán como referencias; solo las cuentas existentes recibirán acceso como miembros.',
     'Los permisos declarados en el archivo no se importarán ni modificarán permisos de DexFlow.'
   ];
-  const resourceAssignmentCount = document.cards.reduce((total, card) => total + card.resources.length, 0);
-  if (document.resource_catalog.length > 0 || resourceAssignmentCount > 0) {
-    warnings.push(`${document.resource_catalog.length} recurso(s) y ${resourceAssignmentCount} asignación(es) se omitirán por ahora.`);
-  }
   if (document.financial_tracking.enabled) {
     warnings.push('El resumen financiero por sprint y los pagos se omitirán; los costos de cada tarjeta se conservarán como campos personalizados.');
   }
@@ -626,6 +632,17 @@ function buildNativeImportDocument(document) {
       successorCardExternalId: portableIdBySourceCardId.get(card.id),
       dependencyType: dependency.relationship
     }))),
+    resources: document.resource_catalog.map((resource) => ({
+      externalId: resource.id,
+      name: resource.name,
+      resourceType: normalizeResourceType(resource.type),
+      costModel: resource.cost_model,
+      isCritical: Boolean(resource.critical_dependency)
+    })),
+    cardResources: document.cards.flatMap((card) => card.resources.map((resourceExternalId) => ({
+      cardExternalId: portableIdBySourceCardId.get(card.id),
+      resourceExternalId
+    }))),
     settings: {
       projectName: document.board.project_name,
       organization: document.board.organization || null,
@@ -787,6 +804,7 @@ function getExternalMappingDecisions() {
 
 module.exports = {
   normalizeColor,
+  normalizeResourceType,
   normalizeExternalProject,
   buildNativeImportDocument,
   buildExternalImportWarnings,

@@ -172,6 +172,13 @@ async function copySameBoardProjectData(boardId, sourceTaskId, taskId, actorId, 
      WHERE board_id = $1 AND successor_task_id = $4`,
     [boardId, taskId, actorId, sourceTaskId]
   );
+  await database.query(
+    `INSERT INTO card_resources (board_id, task_id, resource_id, assigned_by)
+     SELECT board_id, $2, resource_id, $3
+     FROM card_resources
+     WHERE board_id = $1 AND task_id = $4`,
+    [boardId, taskId, actorId, sourceTaskId]
+  );
 }
 
 async function copyCard({

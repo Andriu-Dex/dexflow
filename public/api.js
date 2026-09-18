@@ -166,6 +166,26 @@ class ApiClient {
       dependencies
     });
   }
+  static async getProjectResources(boardId) {
+    return this.get(this.boardEndpoint(boardId, '/resources'));
+  }
+  static async createProjectResource(boardId, resource) {
+    return this.post(this.boardEndpoint(boardId, '/resources'), resource);
+  }
+  static async updateProjectResource(boardId, resourceId, resource) {
+    return this.put(this.boardEndpoint(boardId, `/resources/${Number(resourceId)}`), resource);
+  }
+  static async deleteProjectResource(boardId, resourceId) {
+    return this.delete(this.boardEndpoint(boardId, `/resources/${Number(resourceId)}`));
+  }
+  static async getCardResources(boardId, taskId) {
+    return this.get(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/resources`));
+  }
+  static async updateCardResources(boardId, taskId, resourceIds) {
+    return this.put(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/resources`), {
+      resource_ids: resourceIds
+    });
+  }
 
   static async downloadBoardExport(boardId) {
     const response = await fetch(`${API_URL}${this.boardEndpoint(boardId, '/export')}`, {

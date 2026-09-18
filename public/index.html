@@ -50,6 +50,7 @@
               <button id="board-menu-invite"><i class="fas fa-user-plus"></i> Invitar personas</button>
               <button id="board-menu-project"><i class="fas fa-diagram-project"></i> Información del proyecto</button>
               <button id="board-menu-sprints"><i class="fas fa-flag-checkered"></i> Sprints del proyecto</button>
+              <button id="board-menu-resources"><i class="fas fa-toolbox"></i> Recursos del proyecto</button>
               <button id="board-menu-custom-fields"><i class="fas fa-table-list"></i> Campos personalizados</button>
               <button id="board-menu-duplicate"><i class="fas fa-copy"></i> Duplicar tablero</button>
               <button id="board-menu-export"><i class="fas fa-file-export"></i> Exportar JSON</button>
@@ -874,6 +875,52 @@
       <div class="modal-footer">
         <button class="btn btn-ghost" id="modal-sprints-cancel" type="button">Cerrar</button>
         <button class="btn btn-accent" id="sprint-add" type="button"><i class="fas fa-plus"></i> Nuevo sprint</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-resources" class="modal-overlay hidden">
+    <div class="modal sprints-modal">
+      <div class="modal-header">
+        <h2><i class="fas fa-toolbox" aria-hidden="true"></i> Recursos del proyecto</h2>
+        <button class="modal-close" id="modal-resources-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="form-help">El catálogo describe recursos del proyecto y no concede acceso al tablero.</p>
+        <div id="resources-status" class="project-status" role="status" aria-live="polite"></div>
+        <div id="resources-list" class="sprints-list"></div>
+        <form id="resource-form" class="sprint-form hidden">
+          <h3 id="resource-form-title">Nuevo recurso</h3>
+          <div class="project-form-grid">
+            <div class="form-group project-field-wide">
+              <label for="resource-name">Nombre <span class="required">*</span></label>
+              <input class="form-input" id="resource-name" maxlength="255" required>
+            </div>
+            <div class="form-group">
+              <label for="resource-type">Tipo</label>
+              <select class="form-select" id="resource-type">
+                <option value="human">Humano</option>
+                <option value="hardware">Equipo o infraestructura</option>
+                <option value="software">Software o tecnología</option>
+                <option value="service">Servicio</option>
+                <option value="economic">Económico u operativo</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="resource-cost-model">Modelo de costo</label>
+              <input class="form-input" id="resource-cost-model" maxlength="255" placeholder="Existente, gratuito, por uso…">
+            </div>
+            <label class="planning-check project-field-wide"><input id="resource-critical" type="checkbox"> Dependencia crítica del proyecto</label>
+          </div>
+          <div class="custom-field-form-actions">
+            <button class="btn btn-ghost" id="resource-form-cancel" type="button">Cancelar</button>
+            <button class="btn btn-accent" type="submit"><i class="fas fa-save"></i> Guardar recurso</button>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-resources-cancel" type="button">Cerrar</button>
+        <button class="btn btn-accent" id="resource-add" type="button"><i class="fas fa-plus"></i> Nuevo recurso</button>
       </div>
     </div>
   </div>

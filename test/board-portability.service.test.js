@@ -349,6 +349,8 @@ test('confirmed external project import converts data and passes safe project re
     assert.equal(repositoryInput[3].projectReferences.participants.length, 5);
     assert.equal(repositoryInput[3].projectReferences.cardAssignments.length, 200);
     assert.equal(repositoryInput[3].projectReferences.cardDependencies.length, 63);
+    assert.equal(repositoryInput[3].projectReferences.resources.length, 8);
+    assert.equal(repositoryInput[3].projectReferences.cardResources.length, 234);
     assert.doesNotMatch(result.warnings.join(' '), /dependencia\(s\) se omitirán/);
   } finally {
     portabilityRepository.createImportedBoard = originalCreateBoard;

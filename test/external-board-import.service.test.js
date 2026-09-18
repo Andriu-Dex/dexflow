@@ -39,6 +39,8 @@ test('external project conversion creates phase lists, status labels and concret
   assert.equal(converted.projectReferences.sprints.length, 5);
   assert.equal(converted.projectReferences.cardPlanning.length, 58);
   assert.equal(converted.projectReferences.cardDependencies.length, 63);
+  assert.equal(converted.projectReferences.resources.length, 8);
+  assert.equal(converted.projectReferences.cardResources.length, 234);
   assert.equal(
     converted.projectReferences.cardPlanning.reduce(
       (total, entry) => total + entry.sprintExternalIds.length,
@@ -66,6 +68,7 @@ test('external project conversion creates phase lists, status labels and concret
   assert.ok(completedCard.labelIds.includes(completedLabel.externalId));
   assert.equal(cards.reduce((total, card) => total + card.checklists.length, 0), 109);
   assert.doesNotMatch(converted.warnings.join(' '), /dependencia\(s\) se omitirán/);
+  assert.doesNotMatch(converted.warnings.join(' '), /recurso\(s\).*se omitirán/);
   assert.doesNotMatch(converted.warnings.join(' '), /campo\(s\) personalizado/);
   assert.doesNotMatch(converted.warnings.join(' '), /sprint\(s\) se omitirán/);
 });
@@ -103,6 +106,12 @@ test('semantic and hexadecimal colors have deterministic portable values', () =>
   assert.equal(externalImportService.normalizeColor('green'), '#00c875');
   assert.equal(externalImportService.normalizeColor('#ABCDEF'), '#abcdef');
   assert.equal(externalImportService.normalizeColor('unsupported-color'), '#808080');
+});
+
+test('external resource types map to the bounded DexFlow domain', () => {
+  assert.equal(externalImportService.normalizeResourceType('technology'), 'software');
+  assert.equal(externalImportService.normalizeResourceType('equipment'), 'hardware');
+  assert.equal(externalImportService.normalizeResourceType('operational'), 'economic');
 });
 
 test('external mapping decisions never propose importing access permissions', () => {

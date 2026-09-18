@@ -214,6 +214,18 @@ test('card copy and move preserve safe data across authorized boards', {
      ) VALUES ($1, $2, $3, 'finish_to_start', $4)`,
     [sourceBoardId, predecessorTask.id, sourceTask.id, owner.id]
   );
+  const resourceResult = await pool.query(
+    `INSERT INTO project_resources (
+       board_id, name, resource_type, cost_model, is_critical, created_by
+     ) VALUES ($1, 'Servidor local', 'hardware', 'existente', TRUE, $2)
+     RETURNING id`,
+    [sourceBoardId, owner.id]
+  );
+  await pool.query(
+    `INSERT INTO card_resources (board_id, task_id, resource_id, assigned_by)
+     VALUES ($1, $2, $3, $4)`,
+    [sourceBoardId, sourceTask.id, resourceResult.rows[0].id, owner.id]
+  );
 
   const sameBoardCopy = await tasksService.copyTask(owner.id, sourceTask.id, {
     destination_board_id: sourceBoardId,
@@ -227,7 +239,8 @@ test('card copy and move preserve safe data across authorized boards', {
        (SELECT COUNT(*)::int FROM card_project_participants WHERE task_id = task.id) AS participants,
        (SELECT COUNT(*)::int FROM card_sprints WHERE task_id = task.id) AS sprints,
        (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = task.id) AS deliverables,
-       (SELECT COUNT(*)::int FROM card_dependencies WHERE successor_task_id = task.id) AS dependencies
+       (SELECT COUNT(*)::int FROM card_dependencies WHERE successor_task_id = task.id) AS dependencies,
+       (SELECT COUNT(*)::int FROM card_resources WHERE task_id = task.id) AS resources
      FROM tasks AS task
      WHERE task.id = $1 AND task.board_id = $2`,
     [sameBoardCopy.task.id, sourceBoardId]
@@ -238,7 +251,8 @@ test('card copy and move preserve safe data across authorized boards', {
     participants: 1,
     sprints: 1,
     deliverables: 1,
-    dependencies: 1
+    dependencies: 1,
+    resources: 1
   });
 
   const copied = await tasksService.copyTask(owner.id, sourceTask.id, {
@@ -274,7 +288,8 @@ test('card copy and move preserve safe data across authorized boards', {
        (SELECT COUNT(*)::int FROM card_project_participants WHERE task_id = $1) AS participants,
        (SELECT COUNT(*)::int FROM card_sprints WHERE task_id = $1) AS sprints,
        (SELECT COUNT(*)::int FROM card_deliverables WHERE task_id = $1) AS deliverables,
-       (SELECT COUNT(*)::int FROM card_dependencies WHERE successor_task_id = $1) AS dependencies`,
+       (SELECT COUNT(*)::int FROM card_dependencies WHERE successor_task_id = $1) AS dependencies,
+       (SELECT COUNT(*)::int FROM card_resources WHERE task_id = $1) AS resources`,
     [copied.task.id]
   );
   assert.deepEqual(copiedCrossBoardProjectData.rows[0], {
@@ -282,7 +297,8 @@ test('card copy and move preserve safe data across authorized boards', {
     participants: 0,
     sprints: 0,
     deliverables: 0,
-    dependencies: 0
+    dependencies: 0,
+    resources: 0
   });
 
   const movedWithinBoard = await tasksService.moveTask(owner.id, sourceTask.id, {

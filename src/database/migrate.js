@@ -104,6 +104,10 @@ const migrations = [
   {
     name: '025_add_card_dependencies',
     path: path.join(__dirname, 'migrations', '025_add_card_dependencies.sql')
+  },
+  {
+    name: '026_add_project_resources',
+    path: path.join(__dirname, 'migrations', '026_add_project_resources.sql')
   }
 ];
 

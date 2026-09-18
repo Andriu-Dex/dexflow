@@ -244,6 +244,7 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
     const customFieldIdMap = new Map();
     const customFieldTypeMap = new Map();
     const sprintIdMap = new Map();
+    const resourceIdMap = new Map();
     const projectReferences = auditMetadata.projectReferences || null;
     if (projectReferences) {
       for (const participant of projectReferences.participants) {
@@ -360,6 +361,25 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         );
         sprintIdMap.set(sprint.externalId, sprintResult.rows[0].id);
       }
+      for (const resource of projectReferences.resources || []) {
+        const resourceResult = await client.query(
+          `INSERT INTO project_resources (
+             board_id, source_external_id, name, resource_type, cost_model,
+             is_critical, created_by
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id`,
+          [
+            board.id,
+            resource.externalId,
+            resource.name,
+            resource.resourceType,
+            resource.costModel,
+            resource.isCritical,
+            userId
+          ]
+        );
+        resourceIdMap.set(resource.externalId, resourceResult.rows[0].id);
+      }
     }
 
     const listIdMap = new Map();
@@ -452,6 +472,13 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
     const planningByCard = new Map(
       (projectReferences?.cardPlanning || []).map((entry) => [entry.cardExternalId, entry])
     );
+    const resourceAssignmentsByCard = new Map();
+    for (const assignment of projectReferences?.cardResources || []) {
+      const assignments = resourceAssignmentsByCard.get(assignment.cardExternalId) || [];
+      assignments.push(assignment.resourceExternalId);
+      resourceAssignmentsByCard.set(assignment.cardExternalId, assignments);
+    }
+    let cardResourceCount = 0;
 
     for (const list of [...document.board.lists].sort((left, right) => left.position - right.position)) {
       for (const card of [...list.cards].sort((left, right) => left.position - right.position)) {
@@ -554,6 +581,18 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
               ]
             );
           }
+        }
+
+        const assignedResourceIds = (resourceAssignmentsByCard.get(card.externalId) || [])
+          .map((externalId) => resourceIdMap.get(externalId))
+          .filter(Boolean);
+        if (assignedResourceIds.length > 0) {
+          await client.query(
+            `INSERT INTO card_resources (board_id, task_id, resource_id, assigned_by)
+             SELECT $1, $2, resource_id, $3 FROM UNNEST($4::bigint[]) AS resource_id`,
+            [board.id, taskId, userId, assignedResourceIds]
+          );
+          cardResourceCount += assignedResourceIds.length;
         }
 
         for (const assignment of projectAssignmentsByCard.get(card.externalId) || []) {
@@ -717,7 +756,9 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
           0
         ) || 0,
         cardDeliverables: projectReferences?.cardPlanning?.filter((entry) => entry.deliverable).length || 0,
-        cardDependencies: dependencyCount
+        cardDependencies: dependencyCount,
+        projectResources: resourceIdMap.size,
+        cardResources: cardResourceCount
       }
     };
   } catch (error) {
