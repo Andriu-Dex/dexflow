@@ -16,6 +16,8 @@ const dependenciesController = require('../controllers/card-dependencies.control
 const dependencySchemas = require('../validators/card-dependency.schemas');
 const resourcesController = require('../controllers/project-resources.controller');
 const resourceSchemas = require('../validators/project-resource.schemas');
+const financialController = require('../controllers/project-financials.controller');
+const financialSchemas = require('../validators/project-financial.schemas');
 
 const router = Router({ mergeParams: true });
 
@@ -73,6 +75,8 @@ router.put(
   validate(resourceSchemas.updateCardResourcesSchema),
   resourcesController.updateCardResources
 );
+router.get('/:id/financial', validate(financialSchemas.getCardFinancialSchema), financialController.getCardFinancial);
+router.put('/:id/financial', validate(financialSchemas.updateCardFinancialSchema), financialController.updateCardFinancial);
 
 router.get(
   '/:id/location-suggestions',

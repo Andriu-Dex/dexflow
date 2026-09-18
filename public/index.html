@@ -865,6 +865,12 @@
               <label for="sprint-report-name">Informe o resultado esperado</label>
               <textarea class="form-textarea" id="sprint-report-name" rows="2" maxlength="2000" required></textarea>
             </div>
+            <div class="form-group"><label for="sprint-currency">Moneda</label><input class="form-input" id="sprint-currency" maxlength="3" value="USD" required></div>
+            <div class="form-group"><label for="sprint-planned-cost">Costo planificado</label><input class="form-input" id="sprint-planned-cost" type="number" min="0" step="0.01" value="0" required></div>
+            <div class="form-group"><label for="sprint-actual-cost">Costo real</label><input class="form-input" id="sprint-actual-cost" type="number" min="0" step="0.01" value="0" required></div>
+            <div class="form-group"><label for="sprint-amount-paid">Pagado</label><input class="form-input" id="sprint-amount-paid" type="number" min="0" step="0.01" value="0" required></div>
+            <div class="form-group"><label for="sprint-pending-payments">Pagos pendientes</label><input class="form-input" id="sprint-pending-payments" type="number" min="0" step="0.01" value="0" required></div>
+            <div class="form-group project-field-wide"><label for="sprint-financial-note">Nota financiera</label><textarea class="form-textarea" id="sprint-financial-note" maxlength="5000" rows="2"></textarea></div>
           </div>
           <div class="custom-field-form-actions">
             <button class="btn btn-ghost" id="sprint-form-cancel" type="button">Cancelar</button>

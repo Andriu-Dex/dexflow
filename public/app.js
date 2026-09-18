@@ -969,6 +969,12 @@ function resetSprintForm(sprint = null) {
   document.getElementById('sprint-status').value = sprint?.status || 'planned';
   document.getElementById('sprint-type').value = sprint?.sprint_type || '';
   document.getElementById('sprint-report-name').value = sprint?.report_name || '';
+  document.getElementById('sprint-currency').value = sprint?.financial_currency || 'USD';
+  document.getElementById('sprint-planned-cost').value = sprint?.planned_cost ?? 0;
+  document.getElementById('sprint-actual-cost').value = sprint?.actual_cost ?? 0;
+  document.getElementById('sprint-amount-paid').value = sprint?.amount_paid ?? 0;
+  document.getElementById('sprint-pending-payments').value = sprint?.pending_payments ?? 0;
+  document.getElementById('sprint-financial-note').value = sprint?.financial_note || '';
   document.getElementById('sprint-name').focus();
 }
 
@@ -983,7 +989,7 @@ function renderProjectSprints(canManage) {
     <div class="sprint-row-main">
       <strong>${escapeHtml(sprint.name)}</strong>
       <span>${escapeHtml(sprint.start_date)} — ${escapeHtml(sprint.end_date)} · ${escapeHtml(sprintStatusLabels[sprint.status] || sprint.status)}</span>
-      <small>${Number(sprint.card_count)} tarjeta(s) · Informe: ${escapeHtml(sprint.report_name)}</small>
+      <small>${Number(sprint.card_count)} tarjeta(s) · Informe: ${escapeHtml(sprint.report_name)}${sprint.financial_currency ? ` · Variación: ${escapeHtml(sprint.financial_currency)} ${Number(sprint.cost_variance || 0).toFixed(2)}` : ''}</small>
     </div>
     ${canManage ? `<div class="custom-field-definition-actions">
       <button type="button" data-action="edit" aria-label="Editar ${escapeAttribute(sprint.name)}"><i class="fas fa-pen"></i></button>
@@ -1024,14 +1030,24 @@ async function saveProjectSprint(event) {
     report_name: document.getElementById('sprint-report-name').value.trim(),
     status: document.getElementById('sprint-status').value
   };
+  const financial = {
+    currency: document.getElementById('sprint-currency').value.trim().toUpperCase(),
+    planned_cost: Number(document.getElementById('sprint-planned-cost').value),
+    actual_cost: Number(document.getElementById('sprint-actual-cost').value),
+    amount_paid: Number(document.getElementById('sprint-amount-paid').value),
+    pending_payments: Number(document.getElementById('sprint-pending-payments').value),
+    note: document.getElementById('sprint-financial-note').value.trim() || null
+  };
   try {
+    let savedSprint;
     if (editingSprintId) {
-      await window.api.updateProjectSprint(state.currentBoardId, editingSprintId, payload);
+      savedSprint = await window.api.updateProjectSprint(state.currentBoardId, editingSprintId, payload);
       showToast('Sprint actualizado.', 'success');
     } else {
-      await window.api.createProjectSprint(state.currentBoardId, payload);
+      savedSprint = await window.api.createProjectSprint(state.currentBoardId, payload);
       showToast('Sprint creado.', 'success');
     }
+    await window.api.updateSprintFinancial(state.currentBoardId, savedSprint.id, financial);
     await openSprintsModal();
   } catch (error) {
     showToast(error.message || 'No se pudo guardar el sprint.', 'error');
@@ -2994,6 +3010,41 @@ async function saveCardResources(event) {
   }
 }
 
+const paymentStatusLabels = {
+  not_applicable: 'No aplica', not_recorded: 'No registrado', pending: 'Pendiente',
+  partial: 'Pago parcial', paid: 'Pagado'
+};
+function renderCardFinancial(result) {
+  const container = document.getElementById('detail-financial-content');
+  const financial = result.financial || { currency: 'USD', planned_cost: null, actual_cost: null, payment_status: 'not_recorded', cost_variance: null };
+  const disabled = result.can_edit ? '' : 'disabled';
+  container.innerHTML = `<form id="detail-financial-form" class="card-planning-form"><div class="project-form-grid">
+    <div class="form-group"><label for="card-financial-currency">Moneda</label><input class="form-input" id="card-financial-currency" maxlength="3" value="${escapeAttribute(financial.currency)}" ${disabled} required></div>
+    <div class="form-group"><label for="card-planned-cost">Costo planificado</label><input class="form-input" id="card-planned-cost" type="number" min="0" step="0.01" value="${financial.planned_cost ?? ''}" ${disabled}></div>
+    <div class="form-group"><label for="card-actual-cost">Costo real</label><input class="form-input" id="card-actual-cost" type="number" min="0" step="0.01" value="${financial.actual_cost ?? ''}" ${disabled}></div>
+    <div class="form-group"><label for="card-payment-status">Estado de pago</label><select class="form-select" id="card-payment-status" ${disabled}>${Object.entries(paymentStatusLabels).map(([value,label]) => `<option value="${value}" ${financial.payment_status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
+  </div><p class="form-help">Variación calculada: ${financial.cost_variance === null ? 'Sin datos suficientes' : `${escapeHtml(financial.currency)} ${Number(financial.cost_variance).toFixed(2)}`}</p>
+  ${result.can_edit ? '<button class="btn btn-accent btn-sm" type="submit"><i class="fas fa-save"></i> Guardar costos</button>' : ''}</form>`;
+  if (result.can_edit) document.getElementById('detail-financial-form').addEventListener('submit', saveCardFinancial);
+}
+async function loadCardFinancial(taskId) {
+  const container = document.getElementById('detail-financial-content'); if (!container) return;
+  try { const result = await window.api.getCardFinancial(state.currentBoardId, taskId); if (currentDetailTaskId === taskId) renderCardFinancial(result); }
+  catch { if (currentDetailTaskId === taskId) container.innerHTML = '<p class="checklist-error">No se pudieron cargar los costos.</p>'; }
+}
+async function saveCardFinancial(event) {
+  event.preventDefault();
+  const numberOrNull = (id) => document.getElementById(id).value === '' ? null : Number(document.getElementById(id).value);
+  try {
+    await window.api.updateCardFinancial(state.currentBoardId, currentDetailTaskId, {
+      currency: document.getElementById('card-financial-currency').value.trim().toUpperCase(),
+      planned_cost: numberOrNull('card-planned-cost'), actual_cost: numberOrNull('card-actual-cost'),
+      payment_status: document.getElementById('card-payment-status').value
+    });
+    showToast('Costos guardados.', 'success'); await loadCardFinancial(currentDetailTaskId);
+  } catch (error) { showToast(error.message || 'No se pudieron guardar los costos.', 'error'); }
+}
+
 function openTaskDetailModal(taskId) {
   const task = state.tasks.find(t => t.id === taskId);
   if (!task) return;
@@ -3068,6 +3119,7 @@ function openTaskDetailModal(taskId) {
       </div>
       <div id="detail-resources-content" aria-live="polite"><p class="detail-notes-empty">Cargando recursos…</p></div>
     </section>
+    <section class="detail-project-planning-section" aria-labelledby="detail-financial-title"><div class="detail-custom-fields-header"><h3 id="detail-financial-title"><i class="fas fa-coins"></i> Costos</h3></div><div id="detail-financial-content" aria-live="polite"><p class="detail-notes-empty">Cargando costos…</p></div></section>
     <section class="detail-custom-fields-section" aria-labelledby="detail-custom-fields-title">
       <div class="detail-custom-fields-header">
         <h3 id="detail-custom-fields-title"><i class="fas fa-table-list"></i> Campos personalizados</h3>
@@ -3145,6 +3197,7 @@ function openTaskDetailModal(taskId) {
   loadCardProjectPlanning(taskId);
   loadCardDependencies(taskId);
   loadCardResources(taskId);
+  loadCardFinancial(taskId);
   loadCardCustomFields(taskId);
   renderTaskLocation(taskId);
   loadDetailAttachments(taskId);
@@ -3908,6 +3961,8 @@ function activityMessage(action) {
     'card.project_planning_updated': 'actualizó la planificación y el entregable',
     'card.dependencies_updated': 'actualizó las dependencias de la tarjeta',
     'card.resources_updated': 'actualizó los recursos de la tarjeta',
+    'card.financial_updated': 'actualizó los costos de la tarjeta',
+    'sprint.financial_updated': 'actualizó el resumen financiero de un sprint',
     'resource.created': 'creó un recurso del proyecto',
     'resource.updated': 'actualizó un recurso del proyecto',
     'resource.deleted': 'eliminó un recurso del proyecto',

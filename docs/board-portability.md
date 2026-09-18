@@ -81,8 +81,9 @@ una tarjeta completada puede continuar pendiente de revisión. Las dependencias 
 también se importan después de convertir las referencias EDT/WBS en IDs internos, con validación de
 autorreferencias, duplicados y ciclos. La previsualización informa de forma exacta los datos que
 Los recursos se convierten a un catálogo independiente de usuarios y se vinculan con sus tarjetas.
-La previsualización informa de forma exacta los datos que todavía se omitirán: resumen financiero
-por sprint, pagos, políticas y automatizaciones.
+Los costos por tarjeta y el resumen financiero disponible por sprint se conservan con su moneda;
+las variaciones se calculan desde los importes planificados y reales. La previsualización informa de
+forma exacta los datos que todavía se omitirán: políticas y automatizaciones.
 La importación usa el mismo token temporal y la misma transacción atómica que el formato nativo.
 
 ## Miembros, comentarios y adjuntos
@@ -127,6 +128,8 @@ se registran en `board_portability_events` sin guardar el contenido del archivo.
 - `GET|POST /api/boards/:boardId/resources`
 - `PUT|DELETE /api/boards/:boardId/resources/:resourceId`
 - `GET|PUT /api/boards/:boardId/tasks/:taskId/resources`
+- `GET|PUT /api/boards/:boardId/tasks/:taskId/financial`
+- `GET|PUT /api/boards/:boardId/sprints/:sprintId/financial`
 
 Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
 `X-Import-Filename` y `X-Import-Mime`. La confirmación añade `X-Import-Token`.

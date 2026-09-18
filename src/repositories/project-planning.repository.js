@@ -5,13 +5,22 @@ async function listSprints(boardId, database = pool) {
     `SELECT sprint.id, sprint.board_id, sprint.source_external_id, sprint.name,
        sprint.start_date, sprint.end_date, sprint.report_date, sprint.sprint_type,
        sprint.report_name, sprint.status, sprint.position_order,
+       financial.currency AS financial_currency,
+       financial.planned_cost::float AS planned_cost,
+       financial.actual_cost::float AS actual_cost,
+       (financial.actual_cost - financial.planned_cost)::float AS cost_variance,
+       financial.amount_paid::float AS amount_paid,
+       financial.pending_payments::float AS pending_payments,
+       financial.note AS financial_note,
        COUNT(card_sprint.task_id)::int AS card_count,
        sprint.created_at, sprint.updated_at
      FROM project_sprints AS sprint
      LEFT JOIN card_sprints AS card_sprint
        ON card_sprint.sprint_id = sprint.id AND card_sprint.board_id = sprint.board_id
+     LEFT JOIN sprint_financials AS financial
+       ON financial.sprint_id = sprint.id AND financial.board_id = sprint.board_id
      WHERE sprint.board_id = $1
-     GROUP BY sprint.id
+     GROUP BY sprint.id, financial.sprint_id
      ORDER BY sprint.position_order, sprint.id`,
     [boardId]
   );

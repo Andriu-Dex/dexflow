@@ -257,15 +257,17 @@ function normalizeResourceType(resourceType) {
   })[resourceType] || 'service';
 }
 
+function normalizePaymentStatus(status) {
+  if (['pending', 'partial', 'paid', 'not_applicable'].includes(status)) return status;
+  return status === 'not_applicable_or_not_recorded' ? 'not_applicable' : 'not_recorded';
+}
+
 function buildExternalImportWarnings(document) {
   const warnings = [
     'Las fases se crearán como listas y el estado de cada tarjeta se conservará como etiqueta.',
     'Los participantes y roles del proyecto se conservarán como referencias; solo las cuentas existentes recibirán acceso como miembros.',
     'Los permisos declarados en el archivo no se importarán ni modificarán permisos de DexFlow.'
   ];
-  if (document.financial_tracking.enabled) {
-    warnings.push('El resumen financiero por sprint y los pagos se omitirán; los costos de cada tarjeta se conservarán como campos personalizados.');
-  }
   if (document.automation_rules_recommended.length > 0) {
     warnings.push(`${document.automation_rules_recommended.length} automatización(es) recomendada(s) no se activarán ni importarán.`);
   }
@@ -643,6 +645,22 @@ function buildNativeImportDocument(document) {
       cardExternalId: portableIdBySourceCardId.get(card.id),
       resourceExternalId
     }))),
+    cardFinancials: document.cards.map((card) => ({
+      cardExternalId: portableIdBySourceCardId.get(card.id),
+      currency: document.board.currency.toUpperCase(),
+      plannedCost: card.financial.planned_cost_usd,
+      actualCost: card.financial.actual_cost_usd,
+      paymentStatus: normalizePaymentStatus(card.financial.payment_status)
+    })),
+    sprintFinancials: document.financial_tracking.enabled ? [{
+      sprintExternalId: document.sprints[0]?.id,
+      currency: document.financial_tracking.currency.toUpperCase(),
+      plannedCost: document.financial_tracking.sprint_1_direct_disbursement_snapshot.planned_or_incurred_external_direct_cost_usd,
+      actualCost: document.financial_tracking.sprint_1_direct_disbursement_snapshot.actual_external_direct_cost_usd,
+      amountPaid: document.financial_tracking.sprint_1_direct_disbursement_snapshot.amount_paid_usd,
+      pendingPayments: document.financial_tracking.sprint_1_direct_disbursement_snapshot.pending_payments_usd,
+      note: document.financial_tracking.sprint_1_direct_disbursement_snapshot.note
+    }].filter((entry) => entry.sprintExternalId) : [],
     settings: {
       projectName: document.board.project_name,
       organization: document.board.organization || null,
@@ -805,6 +823,7 @@ function getExternalMappingDecisions() {
 module.exports = {
   normalizeColor,
   normalizeResourceType,
+  normalizePaymentStatus,
   normalizeExternalProject,
   buildNativeImportDocument,
   buildExternalImportWarnings,

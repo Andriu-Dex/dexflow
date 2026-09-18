@@ -186,6 +186,15 @@ class ApiClient {
       resource_ids: resourceIds
     });
   }
+  static async getCardFinancial(boardId, taskId) {
+    return this.get(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/financial`));
+  }
+  static async updateCardFinancial(boardId, taskId, financial) {
+    return this.put(this.boardEndpoint(boardId, `/tasks/${Number(taskId)}/financial`), financial);
+  }
+  static async updateSprintFinancial(boardId, sprintId, financial) {
+    return this.put(this.boardEndpoint(boardId, `/sprints/${Number(sprintId)}/financial`), financial);
+  }
 
   static async downloadBoardExport(boardId) {
     const response = await fetch(`${API_URL}${this.boardEndpoint(boardId, '/export')}`, {

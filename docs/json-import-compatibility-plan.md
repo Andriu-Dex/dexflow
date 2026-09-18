@@ -15,7 +15,7 @@ con parsers separados y contratos versionados.
 - [x] Fase 2: validación, normalización y previsualización externa sin escritura.
 - [x] Fase 3: importación base con pérdida controlada.
 - [x] Fase 4: modelo de proyecto en DexFlow.
-- [ ] Fase 5: dependencias, recursos y costos (dependencias y recursos completados; costos pendientes).
+- [x] Fase 5: dependencias, recursos y costos.
 - [ ] Fase 6: vistas, políticas y automatizaciones.
 
 Las fases 1 y 2 se completaron el 17 de septiembre de 2026. La fase 3 se completó con un mapeo
@@ -234,14 +234,14 @@ conceptos separados. El formato externo 1.1 materializa estas relaciones durante
 
 ## Fase 5 — Dependencias, recursos y costos
 
-**Estado: en progreso. Dependencias y recursos completados.**
+**Estado: completada.**
 
 ### Alcance
 
 - [x] Crear dependencias entre tarjetas con tipo `finish_to_start` como primera relación soportada.
 - [x] Validar tarjetas inexistentes, dependencia consigo misma, duplicados y ciclos.
 - [x] Crear catálogo de recursos independiente de usuarios y vinculación de recursos a tarjetas.
-- Añadir seguimiento financiero solo tras confirmar el caso de uso: costos planificados/reales,
+- [x] Añadir seguimiento financiero solo tras confirmar el caso de uso: costos planificados/reales,
   variación, pagos y moneda.
 
 Las dependencias se consultan y editan desde el detalle de la tarjeta. Cualquier integrante con
@@ -254,11 +254,15 @@ tipos internos son humano, equipo/infraestructura, software/tecnología, servici
 asignaciones se editan desde cada tarjeta y nunca crean usuarios ni cambian permisos. La importación
 normaliza los tipos externos y conserva el modelo de costo y el indicador de criticidad.
 
+Los costos de tarjeta conservan moneda, importe planificado, importe real y estado de pago. La
+variación se calcula siempre a partir de los importes y no se almacena como un tercer valor que pueda
+divergir. Cada sprint admite además pagos realizados, pagos pendientes y una nota financiera.
+
 ### Criterios de aceptación
 
 - Las dependencias se importan con IDs internos nuevos a partir de IDs externos.
 - Los recursos humanos no implican una cuenta ni acceso al tablero.
-- Los cálculos de costo son reproducibles y no se alteran por la importación.
+- [x] Los cálculos de costo son reproducibles y no se alteran por la importación.
 
 ## Fase 6 — Vistas, políticas y automatizaciones
 
