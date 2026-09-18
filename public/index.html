@@ -48,6 +48,7 @@
             <div class="toolbar-dropdown" id="board-actions-dropdown">
               <button id="board-menu-edit"><i class="fas fa-pen"></i> Editar tablero</button>
               <button id="board-menu-invite"><i class="fas fa-user-plus"></i> Invitar personas</button>
+              <button id="board-menu-project"><i class="fas fa-diagram-project"></i> Información del proyecto</button>
               <button id="board-menu-duplicate"><i class="fas fa-copy"></i> Duplicar tablero</button>
               <button id="board-menu-export"><i class="fas fa-file-export"></i> Exportar JSON</button>
               <button id="board-menu-import"><i class="fas fa-file-import"></i> Importar JSON</button>
@@ -912,6 +913,103 @@
       <div class="modal-footer">
         <button class="btn btn-ghost" id="modal-board-import-cancel" type="button">Cancelar</button>
         <button class="btn btn-accent" id="modal-board-import-confirm" type="button" disabled><i class="fas fa-file-import"></i> Importar tablero</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-project" class="modal-overlay hidden">
+    <div class="modal project-modal">
+      <div class="modal-header">
+        <h2><i class="fas fa-diagram-project" aria-hidden="true"></i> Información del proyecto</h2>
+        <button class="modal-close" id="modal-project-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div id="project-status" class="project-status" role="status" aria-live="polite">Cargando información…</div>
+        <form id="project-form" class="project-form hidden">
+          <div class="project-form-grid">
+            <div class="form-group project-field-wide">
+              <label for="project-name">Nombre del proyecto <span class="required">*</span></label>
+              <input class="form-input" id="project-name" maxlength="255" required>
+            </div>
+            <div class="form-group">
+              <label for="project-organization">Organización</label>
+              <input class="form-input" id="project-organization" maxlength="255">
+            </div>
+            <div class="form-group">
+              <label for="project-methodology">Metodología</label>
+              <input class="form-input" id="project-methodology" maxlength="100">
+            </div>
+            <div class="form-group">
+              <label for="project-course">Curso</label>
+              <input class="form-input" id="project-course" maxlength="255">
+            </div>
+            <div class="form-group">
+              <label for="project-group">Grupo</label>
+              <input class="form-input" id="project-group" maxlength="255">
+            </div>
+            <div class="form-group">
+              <label for="project-start">Inicio</label>
+              <input class="form-input" id="project-start" type="date">
+            </div>
+            <div class="form-group">
+              <label for="project-end">Fin</label>
+              <input class="form-input" id="project-end" type="date">
+            </div>
+            <div class="form-group">
+              <label for="project-currency">Moneda</label>
+              <input class="form-input" id="project-currency" maxlength="3" placeholder="USD">
+            </div>
+            <div class="form-group">
+              <label for="project-timezone">Zona horaria</label>
+              <input class="form-input" id="project-timezone" maxlength="64" placeholder="America/Guayaquil">
+            </div>
+            <div class="form-group">
+              <label for="project-hours">Horas por día laborable</label>
+              <input class="form-input" id="project-hours" type="number" min="0.25" max="24" step="0.25">
+            </div>
+            <div class="form-group project-checkbox-field">
+              <label><input id="project-weekends" type="checkbox"> Fines de semana no laborables</label>
+            </div>
+            <fieldset class="project-workdays project-field-wide">
+              <legend>Días laborables</legend>
+              <label><input type="checkbox" name="project-workday" value="monday"> Lun</label>
+              <label><input type="checkbox" name="project-workday" value="tuesday"> Mar</label>
+              <label><input type="checkbox" name="project-workday" value="wednesday"> Mié</label>
+              <label><input type="checkbox" name="project-workday" value="thursday"> Jue</label>
+              <label><input type="checkbox" name="project-workday" value="friday"> Vie</label>
+              <label><input type="checkbox" name="project-workday" value="saturday"> Sáb</label>
+              <label><input type="checkbox" name="project-workday" value="sunday"> Dom</label>
+            </fieldset>
+            <div class="form-group">
+              <label for="project-manager">Dirección del proyecto</label>
+              <select class="form-select" id="project-manager"></select>
+            </div>
+            <div class="form-group">
+              <label for="project-reviewer">Revisión principal</label>
+              <select class="form-select" id="project-reviewer"></select>
+            </div>
+            <div class="form-group">
+              <label for="project-snapshot-date">Fecha de corte</label>
+              <input class="form-input" id="project-snapshot-date" type="date">
+            </div>
+            <div class="form-group project-field-wide">
+              <label for="project-snapshot-purpose">Propósito del corte</label>
+              <textarea class="form-textarea" id="project-snapshot-purpose" rows="2" maxlength="2000"></textarea>
+            </div>
+          </div>
+          <section class="project-participants-section">
+            <div class="project-section-heading">
+              <h3>Participantes del proyecto</h3>
+              <span id="project-participant-count"></span>
+            </div>
+            <p class="form-help">Estos roles describen el proyecto y no conceden acceso al tablero.</p>
+            <div id="project-participant-list" class="project-participant-list"></div>
+          </section>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modal-project-cancel" type="button">Cerrar</button>
+        <button class="btn btn-accent" id="modal-project-save" type="button"><i class="fas fa-save"></i> Guardar información</button>
       </div>
     </div>
   </div>

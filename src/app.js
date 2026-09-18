@@ -39,6 +39,7 @@ const boardsRoutes = require('./routes/boards.routes');
 const settingsRoutes = require('./routes/settings.routes');
 const invitationsRoutes = require('./routes/invitations.routes');
 const membersRoutes = require('./routes/members.routes');
+const projectsRoutes = require('./routes/projects.routes');
 const authenticate = require('./middlewares/authenticate.middleware');
 const validate = require('./middlewares/validate.middleware');
 const rateLimit = require('./middlewares/rate-limit.middleware');
@@ -56,6 +57,7 @@ app.use('/api/boards/:boardId/tasks', tasksRoutes);
 app.use('/api/boards/:boardId/settings', settingsRoutes);
 app.use('/api/boards/:boardId/invitations', invitationsRoutes);
 app.use('/api/boards/:boardId/members', membersRoutes);
+app.use('/api/boards/:boardId/project', projectsRoutes);
 
 app.post(
   '/api/invitations/accept',

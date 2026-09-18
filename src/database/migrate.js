@@ -88,6 +88,10 @@ const migrations = [
   {
     name: '021_add_external_project_references',
     path: path.join(__dirname, 'migrations', '021_add_external_project_references.sql')
+  },
+  {
+    name: '022_add_board_project_settings',
+    path: path.join(__dirname, 'migrations', '022_add_board_project_settings.sql')
   }
 ];
 

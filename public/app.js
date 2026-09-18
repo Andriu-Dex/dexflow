@@ -652,6 +652,174 @@ function closeBoardModal() {
   document.getElementById('modal-board').classList.add('hidden');
 }
 
+async function loadAllProjectParticipants(boardId) {
+  const participants = [];
+  let offset = 0;
+  let hasMore = true;
+  while (hasMore) {
+    const result = await window.api.getProjectParticipants(boardId, 100, offset);
+    participants.push(...result.items);
+    hasMore = result.pagination.has_more;
+    offset += result.items.length;
+    if (result.items.length === 0) break;
+  }
+  return participants;
+}
+
+function nullableProjectValue(elementId) {
+  const value = document.getElementById(elementId).value.trim();
+  return value || null;
+}
+
+function renderProjectParticipants(participants) {
+  const container = document.getElementById('project-participant-list');
+  document.getElementById('project-participant-count').textContent = `${participants.length} participante(s)`;
+  if (participants.length === 0) {
+    container.innerHTML = '<p class="empty-state">Todavía no hay participantes de proyecto.</p>';
+    return;
+  }
+  container.innerHTML = participants.map((participant) => {
+    const initials = participant.display_name.split(/\s+/).slice(0, 2)
+      .map((part) => part[0]).join('').toLocaleUpperCase('es');
+    const accountState = participant.linked_user_id
+      ? `Cuenta vinculada · ${participant.email || 'sin correo visible'}`
+      : (participant.email || 'Referencia externa sin cuenta');
+    const assignments = [
+      Number(participant.owner_count) ? `${Number(participant.owner_count)} responsable` : '',
+      Number(participant.support_count) ? `${Number(participant.support_count)} apoyo` : '',
+      Number(participant.reviewer_count) ? `${Number(participant.reviewer_count)} revisión` : ''
+    ].filter(Boolean).join(' · ') || 'Sin tarjetas asignadas';
+    return `<article class="project-participant"><span class="project-participant-avatar" aria-hidden="true">${escapeHtml(initials)}</span><div class="project-participant-details"><strong>${escapeHtml(participant.display_name)}</strong><span>${escapeHtml(participant.project_role)}</span><span>${escapeHtml(accountState)}</span><small>${escapeHtml(assignments)}</small></div></article>`;
+  }).join('');
+}
+
+function populateProjectParticipantSelect(selectId, participants, selectedId) {
+  const options = [new Option('Sin asignar', '')];
+  options.push(...participants.map((participant) => new Option(
+    `${participant.display_name} — ${participant.project_role}`,
+    String(participant.id)
+  )));
+  const select = document.getElementById(selectId);
+  select.replaceChildren(...options);
+  select.value = selectedId ? String(selectedId) : '';
+}
+
+async function openProjectModal() {
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  if (!board) return;
+  document.getElementById('board-actions-dropdown').classList.remove('open');
+  const modal = document.getElementById('modal-project');
+  const status = document.getElementById('project-status');
+  const form = document.getElementById('project-form');
+  const saveButton = document.getElementById('modal-project-save');
+  status.textContent = 'Cargando información…';
+  status.dataset.type = 'loading';
+  form.classList.add('hidden');
+  saveButton.classList.add('hidden');
+  modal.classList.remove('hidden');
+  try {
+    const [profile, participants] = await Promise.all([
+      window.api.getBoardProject(board.id),
+      loadAllProjectParticipants(board.id)
+    ]);
+    const settings = profile.settings || {};
+    document.getElementById('project-name').value = settings.project_name || board.name;
+    document.getElementById('project-organization').value = settings.organization || '';
+    document.getElementById('project-methodology').value = settings.methodology || '';
+    document.getElementById('project-course').value = settings.course || '';
+    document.getElementById('project-group').value = settings.group_name || '';
+    document.getElementById('project-start').value = settings.project_start || '';
+    document.getElementById('project-end').value = settings.project_end || '';
+    document.getElementById('project-currency').value = settings.currency || 'USD';
+    document.getElementById('project-timezone').value = settings.timezone || getUserTimezone();
+    document.getElementById('project-hours').value = Number(settings.hours_per_workday) || 8;
+    document.getElementById('project-weekends').checked = settings.weekends_non_working ?? true;
+    document.getElementById('project-snapshot-date').value = settings.status_snapshot_date || '';
+    document.getElementById('project-snapshot-purpose').value = settings.status_snapshot_purpose || '';
+    const workDays = new Set(settings.work_days || ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']);
+    document.querySelectorAll('[name="project-workday"]').forEach((input) => {
+      input.checked = workDays.has(input.value);
+    });
+    populateProjectParticipantSelect(
+      'project-manager',
+      participants,
+      settings.project_manager_participant_id
+    );
+    populateProjectParticipantSelect(
+      'project-reviewer',
+      participants,
+      settings.reviewer_participant_id
+    );
+    renderProjectParticipants(participants);
+    form.querySelectorAll('input, textarea, select').forEach((control) => {
+      control.disabled = !profile.can_edit;
+    });
+    saveButton.classList.toggle('hidden', !profile.can_edit);
+    status.textContent = settings.source_format
+      ? `Información importada desde ${settings.source_format} ${settings.source_version || ''}.`
+      : (profile.can_edit ? 'Completa o actualiza la información del proyecto.' : 'Información de solo lectura.');
+    status.dataset.type = 'success';
+    form.classList.remove('hidden');
+  } catch (error) {
+    status.textContent = error.message || 'No se pudo cargar la información del proyecto.';
+    status.dataset.type = 'error';
+  }
+}
+
+function closeProjectModal() {
+  document.getElementById('modal-project').classList.add('hidden');
+}
+
+async function saveProject() {
+  const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
+  if (!board) return;
+  const projectName = document.getElementById('project-name').value.trim();
+  const workDays = [...document.querySelectorAll('[name="project-workday"]:checked')]
+    .map((input) => input.value);
+  if (!projectName) {
+    showToast('Escribe el nombre del proyecto.', 'error');
+    document.getElementById('project-name').focus();
+    return;
+  }
+  if (workDays.length === 0) {
+    showToast('Selecciona al menos un día laborable.', 'error');
+    return;
+  }
+  const selectedParticipantId = (elementId) => {
+    const value = document.getElementById(elementId).value;
+    return value ? Number(value) : null;
+  };
+  const payload = {
+    project_name: projectName,
+    organization: nullableProjectValue('project-organization'),
+    course: nullableProjectValue('project-course'),
+    group_name: nullableProjectValue('project-group'),
+    methodology: nullableProjectValue('project-methodology'),
+    project_start: nullableProjectValue('project-start'),
+    project_end: nullableProjectValue('project-end'),
+    currency: document.getElementById('project-currency').value.trim().toUpperCase(),
+    timezone: document.getElementById('project-timezone').value.trim(),
+    work_days: workDays,
+    hours_per_workday: Number(document.getElementById('project-hours').value),
+    weekends_non_working: document.getElementById('project-weekends').checked,
+    status_snapshot_date: nullableProjectValue('project-snapshot-date'),
+    status_snapshot_purpose: nullableProjectValue('project-snapshot-purpose'),
+    project_manager_participant_id: selectedParticipantId('project-manager'),
+    reviewer_participant_id: selectedParticipantId('project-reviewer')
+  };
+  const saveButton = document.getElementById('modal-project-save');
+  saveButton.disabled = true;
+  try {
+    await window.api.updateBoardProject(board.id, payload);
+    closeProjectModal();
+    showToast('Información del proyecto guardada.', 'success');
+  } catch (error) {
+    showToast(error.message || 'No se pudo guardar la información del proyecto.', 'error');
+  } finally {
+    saveButton.disabled = false;
+  }
+}
+
 async function saveBoard() {
   const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
   const nameInput = document.getElementById('board-name');
@@ -4244,6 +4412,7 @@ function setupEventListeners() {
     document.getElementById('board-actions-dropdown').classList.remove('open');
     openInvitationsModal();
   });
+  document.getElementById('board-menu-project').addEventListener('click', openProjectModal);
   document.getElementById('board-menu-duplicate').addEventListener('click', () => {
     document.getElementById('board-actions-dropdown').classList.remove('open');
     openBoardModal('duplicate');
@@ -4263,6 +4432,9 @@ function setupEventListeners() {
   document.getElementById('modal-board-import-close').addEventListener('click', closeBoardImportModal);
   document.getElementById('modal-board-import-cancel').addEventListener('click', closeBoardImportModal);
   document.getElementById('modal-board-import-confirm').addEventListener('click', confirmBoardImport);
+  document.getElementById('modal-project-close').addEventListener('click', closeProjectModal);
+  document.getElementById('modal-project-cancel').addEventListener('click', closeProjectModal);
+  document.getElementById('modal-project-save').addEventListener('click', saveProject);
   document.getElementById('board-import-file').addEventListener('change', (event) => {
     previewBoardImportFile(event.target.files[0]);
   });

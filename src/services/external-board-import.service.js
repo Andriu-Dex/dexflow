@@ -487,7 +487,27 @@ function buildNativeImportDocument(document) {
       email: member.email,
       projectRole: member.role
     })),
-    cardAssignments
+    cardAssignments,
+    settings: {
+      projectName: document.board.project_name,
+      organization: document.board.organization || null,
+      course: document.board.course || null,
+      groupName: document.board.group || null,
+      methodology: document.board.methodology || null,
+      projectStart: document.board.project_start,
+      projectEnd: document.board.project_end,
+      currency: document.board.currency.toUpperCase(),
+      timezone: document.board.timezone,
+      workDays: document.board.working_calendar.work_days,
+      hoursPerWorkday: document.board.working_calendar.hours_per_workday,
+      weekendsNonWorking: document.board.working_calendar.weekends_non_working,
+      statusSnapshotDate: document.board.status_snapshot.date,
+      statusSnapshotPurpose: document.board.status_snapshot.purpose,
+      projectManagerParticipantExternalId: document.board.project_manager_member_id,
+      reviewerParticipantExternalId: document.board.teacher_reviewer_member_id,
+      sourceFormat: document.schema.name,
+      sourceVersion: document.schema.version
+    }
   };
   const counts = { nonPortableFiles };
   return {

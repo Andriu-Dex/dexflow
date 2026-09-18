@@ -14,13 +14,15 @@ con parsers separados y contratos versionados.
 - [x] Fase 1: detección y orientación de formatos.
 - [x] Fase 2: validación, normalización y previsualización externa sin escritura.
 - [x] Fase 3: importación base con pérdida controlada.
-- [ ] Fase 4: modelo de proyecto en DexFlow.
+- [ ] Fase 4: modelo de proyecto en DexFlow (4.1 completada; 4.2 y 4.3 pendientes).
 - [ ] Fase 5: dependencias, recursos y costos.
 - [ ] Fase 6: vistas, políticas y automatizaciones.
 
 Las fases 1 y 2 se completaron el 17 de septiembre de 2026. La fase 3 se completó con un mapeo
 determinista: fases como listas, estados como etiquetas, participantes como referencias sin
 elevación de permisos y plantillas como checklists concretos.
+La fase 4.1 se completó con configuración editable por tablero, calendario laboral, fechas,
+estado de corte y participantes de proyecto independientes de los permisos de acceso.
 
 ## Principios de diseño
 
@@ -184,10 +186,16 @@ Esta fase debe dividirse en entregas pequeñas. No se debe comenzar toda a la ve
 
 ### 4.1 Metadatos de proyecto y participantes
 
+**Estado: completada.**
+
 - Crear una entidad de configuración de proyecto por tablero para organización, metodología, moneda,
   zona horaria, calendario laboral, fechas y estado de corte.
 - Crear roles de proyecto independientes de `owner`, `admin`, `member` y `viewer`.
 - Permitir referencias externas de participantes sin crear usuarios autenticados.
+
+La interfaz **Información del proyecto** permite consultar estos datos a cualquier integrante del
+tablero y editarlos únicamente a propietarios y administradores. Los roles y asignaciones de
+proyecto son informativos y nunca elevan el acceso de una cuenta.
 
 ### 4.2 Campos personalizados
 

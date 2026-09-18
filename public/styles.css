@@ -1740,6 +1740,31 @@ button:disabled:hover {
 .board-import-result p { margin: 0 0 10px; color: var(--text-secondary); }
 .board-import-result .btn { margin-top: 12px; }
 .board-import-result-warnings { margin-top: 10px; color: var(--text-secondary); font-size: 12px; }
+.project-modal { max-width: 780px; }
+.project-modal .modal-header h2 { display: flex; align-items: center; gap: 10px; }
+.project-modal .modal-header h2 i { color: var(--accent); }
+.project-status { min-height: 22px; color: var(--text-secondary); font-size: 13px; }
+.project-status[data-type="error"] { color: var(--danger); }
+.project-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.project-field-wide { grid-column: 1 / -1; }
+.project-checkbox-field { display: flex; align-items: flex-end; padding-bottom: 10px; }
+.project-checkbox-field label { display: flex; gap: 8px; align-items: center; }
+.project-workdays { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; }
+.project-workdays legend { padding: 0 6px; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.project-workdays label { display: flex; gap: 5px; align-items: center; color: var(--text-secondary); font-size: 12px; }
+.project-participants-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-color); }
+.project-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.project-section-heading h3 { margin: 0; font-size: 15px; }
+.project-section-heading span { color: var(--text-muted); font-size: 12px; }
+.project-participant-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+.project-participant { display: flex; gap: 10px; min-width: 0; padding: 11px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--bg-elevated); }
+.project-participant-avatar { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: white; font-size: 11px; font-weight: 700; }
+.project-participant-details { min-width: 0; }
+.project-participant-details strong,
+.project-participant-details span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-participant-details strong { color: var(--text-primary); font-size: 12px; }
+.project-participant-details span { margin-top: 2px; color: var(--text-secondary); font-size: 11px; }
+.project-participant-details small { display: block; margin-top: 5px; color: var(--text-muted); font-size: 10px; }
 .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
 .btn-danger { background: var(--danger); color: white; }
@@ -3119,6 +3144,10 @@ tr.row-highlight td::before {
   .board-import-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board-import-preview-heading { flex-direction: column; }
   .board-import-modal .modal-footer .btn { flex: 1; }
+  .project-form-grid,
+  .project-participant-list { grid-template-columns: 1fr; }
+  .project-field-wide { grid-column: auto; }
+  .project-modal .modal-footer .btn { flex: 1; }
   #app-header {
     position: relative;
     display: block;

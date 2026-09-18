@@ -113,6 +113,15 @@ class ApiClient {
   static async transferBoardOwnership(boardId, memberId) {
     return this.post(this.boardEndpoint(boardId, `/members/${memberId}/transfer-ownership`));
   }
+  static async getBoardProject(boardId) {
+    return this.get(this.boardEndpoint(boardId, '/project'));
+  }
+  static async updateBoardProject(boardId, settings) {
+    return this.request(this.boardEndpoint(boardId, '/project'), 'PATCH', settings);
+  }
+  static async getProjectParticipants(boardId, limit = 50, offset = 0) {
+    return this.get(this.boardEndpoint(boardId, `/project/participants?limit=${limit}&offset=${offset}`));
+  }
 
   static async downloadBoardExport(boardId) {
     const response = await fetch(`${API_URL}${this.boardEndpoint(boardId, '/export')}`, {

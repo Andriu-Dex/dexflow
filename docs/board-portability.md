@@ -62,6 +62,13 @@ del tablero con rol `member`. Todos los participantes se guardan además como re
 con sus roles y responsabilidades; esas referencias no conceden acceso. Los permisos declarados en
 el documento nunca se convierten en permisos de DexFlow.
 
+La configuración del proyecto también conserva nombre, organización, curso, grupo, metodología,
+fechas, moneda, zona horaria, calendario laboral, estado de corte, dirección del proyecto y persona
+revisora. Estos datos se consultan desde **Acciones del tablero → Información del proyecto**. Los
+propietarios y administradores pueden editarlos; el resto de integrantes tiene acceso de solo
+lectura. El listado diferencia participantes externos de cuentas vinculadas y muestra sus cantidades
+de asignaciones sin convertir un rol de proyecto en un permiso del tablero.
+
 La previsualización informa de forma exacta los datos que todavía se omitirán: campos personalizados,
 dependencias, sprints, recursos, costos, políticas y automatizaciones. La importación usa el mismo
 token temporal y la misma transacción atómica que el formato nativo.
@@ -95,6 +102,9 @@ se registran en `board_portability_events` sin guardar el contenido del archivo.
 - `GET /api/boards/:boardId/export`
 - `POST /api/boards/import/preview?workspace_id=:workspaceId`
 - `POST /api/boards/import?workspace_id=:workspaceId`
+- `GET /api/boards/:boardId/project`
+- `PATCH /api/boards/:boardId/project`
+- `GET /api/boards/:boardId/project/participants`
 
 Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
 `X-Import-Filename` y `X-Import-Mime`. La confirmación añade `X-Import-Token`.

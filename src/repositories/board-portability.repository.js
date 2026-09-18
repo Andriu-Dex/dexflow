@@ -263,6 +263,45 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         );
         projectParticipantIdMap.set(participant.externalId, participantResult.rows[0].id);
       }
+      if (projectReferences.settings) {
+        const settings = projectReferences.settings;
+        await client.query(
+          `INSERT INTO board_project_settings (
+             board_id, project_name, organization, course, group_name, methodology,
+             project_start, project_end, currency, timezone, work_days,
+             hours_per_workday, weekends_non_working, status_snapshot_date,
+             status_snapshot_purpose, project_manager_participant_id,
+             reviewer_participant_id, source_format, source_version, updated_by
+           ) VALUES (
+             $1, $2, $3, $4, $5, $6,
+             $7, $8, $9, $10, $11::jsonb,
+             $12, $13, $14, $15, $16,
+             $17, $18, $19, $20
+           )`,
+          [
+            board.id,
+            settings.projectName,
+            settings.organization,
+            settings.course,
+            settings.groupName,
+            settings.methodology,
+            settings.projectStart,
+            settings.projectEnd,
+            settings.currency,
+            settings.timezone,
+            JSON.stringify(settings.workDays),
+            settings.hoursPerWorkday,
+            settings.weekendsNonWorking,
+            settings.statusSnapshotDate,
+            settings.statusSnapshotPurpose,
+            projectParticipantIdMap.get(settings.projectManagerParticipantExternalId) || null,
+            projectParticipantIdMap.get(settings.reviewerParticipantExternalId) || null,
+            settings.sourceFormat,
+            settings.sourceVersion,
+            userId
+          ]
+        );
+      }
     }
 
     const listIdMap = new Map();
@@ -527,7 +566,8 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
         externalLinks: externalLinkCount,
         comments: commentCount,
         projectParticipants: projectParticipantIdMap.size,
-        projectAssignments: projectAssignmentCount
+        projectAssignments: projectAssignmentCount,
+        projectSettings: projectReferences?.settings ? 1 : 0
       }
     };
   } catch (error) {

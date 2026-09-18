@@ -265,6 +265,32 @@ test('board export/import round trip is complete, safe and atomic', {
     members: 1,
     audited_imports: 1
   });
+  const importedProject = await pool.query(
+    `SELECT settings.project_name, settings.organization, settings.currency,
+       settings.timezone, settings.work_days, settings.hours_per_workday::float,
+       settings.source_format, settings.source_version,
+       manager.source_external_id AS manager_external_id,
+       reviewer.source_external_id AS reviewer_external_id
+     FROM board_project_settings AS settings
+     LEFT JOIN project_participants AS manager
+       ON manager.id = settings.project_manager_participant_id
+     LEFT JOIN project_participants AS reviewer
+       ON reviewer.id = settings.reviewer_participant_id
+     WHERE settings.board_id = $1`,
+    [externalImport.board.id]
+  );
+  assert.deepEqual(importedProject.rows[0], {
+    project_name: 'Aplicativo web para la gestión de planes de trabajo, actividades y evidencias de docentes de la FISEI',
+    organization: 'Universidad Técnica de Ambato – FISEI',
+    currency: 'USD',
+    timezone: 'America/Guayaquil',
+    work_days: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
+    hours_per_workday: 8,
+    source_format: 'kanban_import_v1',
+    source_version: '1.1',
+    manager_external_id: 'member_steven',
+    reviewer_external_id: 'reviewer_paulo'
+  });
 
   await pool.query(`
     CREATE FUNCTION test_reject_imported_comment() RETURNS trigger AS $$

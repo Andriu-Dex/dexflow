@@ -19,6 +19,7 @@ const locationsService = require('../src/services/locations.service');
 const settingsService = require('../src/services/settings.service');
 const invitationsService = require('../src/services/invitations.service');
 const membersService = require('../src/services/members.service');
+const projectsService = require('../src/services/projects.service');
 const userRepository = require('../src/repositories/users.repository');
 const config = require('../src/config/env');
 const originalRegister = authService.register;
@@ -38,6 +39,9 @@ const originalCreateInvitation = invitationsService.createInvitation;
 const originalAcceptInvitation = invitationsService.acceptInvitation;
 const originalListMembers = membersService.listMembers;
 const originalUpdateMemberRole = membersService.updateMemberRole;
+const originalGetProject = projectsService.getProject;
+const originalListProjectParticipants = projectsService.listParticipants;
+const originalUpdateProject = projectsService.updateProject;
 const originalIsTokenRevoked = userRepository.isTokenRevoked;
 authService.register = async (input) => ({
   user: { id: 1, name: input.name, email: input.email, avatarUrl: null },
@@ -78,6 +82,9 @@ test.after(async () => {
   invitationsService.acceptInvitation = originalAcceptInvitation;
   membersService.listMembers = originalListMembers;
   membersService.updateMemberRole = originalUpdateMemberRole;
+  projectsService.getProject = originalGetProject;
+  projectsService.listParticipants = originalListProjectParticipants;
+  projectsService.updateProject = originalUpdateProject;
   userRepository.isTokenRevoked = originalIsTokenRevoked;
   await pool.end();
 });
@@ -594,5 +601,98 @@ test('member role updates reject owner assignment before calling the service', a
     assert.equal(response.status, 400);
     assert.equal(body.error.code, 'VALIDATION_ERROR');
     assert.equal(serviceCalled, false);
+  });
+});
+
+test('project profile route passes authenticated board context to the service', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  projectsService.getProject = async (userId, boardId) => {
+    serviceInput = { userId, boardId };
+    return { settings: { project_name: 'Proyecto académico' }, can_edit: true };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/project`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, { userId: 7, boardId: 12 });
+    assert.equal(body.data.settings.project_name, 'Proyecto académico');
+  });
+});
+
+test('project participant route normalizes bounded pagination', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  projectsService.listParticipants = async (userId, boardId, query) => {
+    serviceInput = { userId, boardId, query };
+    return { items: [], pagination: { ...query, has_more: false } };
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/project/participants?limit=25&offset=50`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(serviceInput, {
+      userId: 7,
+      boardId: 12,
+      query: { limit: 25, offset: 50 }
+    });
+    assert.deepEqual(body.data.pagination, { limit: 25, offset: 50, has_more: false });
+  });
+});
+
+test('project update validates and normalizes settings before the service', async () => {
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  projectsService.updateProject = async (userId, boardId, settings) => {
+    serviceInput = { userId, boardId, settings };
+    return settings;
+  };
+  const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/12/project`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        project_name: 'Proyecto académico',
+        organization: null,
+        course: null,
+        group_name: null,
+        methodology: 'Scrum',
+        project_start: '2026-09-01',
+        project_end: '2026-11-30',
+        currency: 'usd',
+        timezone: 'America/Guayaquil',
+        work_days: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
+        hours_per_workday: '8',
+        weekends_non_working: true,
+        status_snapshot_date: null,
+        status_snapshot_purpose: null,
+        project_manager_participant_id: '21',
+        reviewer_participant_id: null
+      })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(serviceInput.userId, 7);
+    assert.equal(serviceInput.boardId, 12);
+    assert.equal(serviceInput.settings.currency, 'USD');
+    assert.equal(serviceInput.settings.hours_per_workday, 8);
+    assert.equal(serviceInput.settings.project_manager_participant_id, 21);
+    assert.equal(body.data.project_name, 'Proyecto académico');
   });
 });
