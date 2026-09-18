@@ -1660,6 +1660,23 @@ button:disabled:hover {
 .board-import-modal .modal-header h2 { display: flex; align-items: center; gap: 10px; }
 .board-import-modal .modal-header h2 i { color: var(--accent); }
 .board-import-intro { margin: 0 0 16px; color: var(--text-secondary); line-height: 1.5; }
+.board-import-help {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.board-import-help > div { display: grid; gap: 3px; }
+.board-import-help strong { color: var(--text-primary); }
+.board-import-help a,
+.board-import-help summary { color: var(--accent); cursor: pointer; }
+.board-import-help ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
+.board-import-help code { color: var(--text-primary); }
 .board-import-dropzone {
   display: grid;
   place-items: center;
@@ -1701,6 +1718,7 @@ button:disabled:hover {
 .board-import-file-info { margin: 5px 0 0; color: var(--text-muted); font-size: 11px; }
 .board-import-eyebrow { color: var(--text-muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .board-import-version { padding: 4px 8px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 11px; white-space: nowrap; }
+.board-import-detection { margin: 14px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
 .board-import-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
 .board-import-counts > div { padding: 10px; border-radius: 8px; background: var(--bg-elevated); }
 .board-import-counts dt { color: var(--text-muted); font-size: 10px; }
@@ -1709,6 +1727,12 @@ button:disabled:hover {
 .board-import-warnings h4 { margin: 0 0 6px; color: #fdab3d; font-size: 12px; }
 .board-import-warnings ul,
 .board-import-result ul { margin: 5px 0 0; padding-left: 20px; font-size: 12px; }
+.board-import-decisions { display: grid; gap: 8px; margin-top: 12px; }
+.board-import-decisions > h4 { margin: 0; color: var(--text-primary); font-size: 13px; }
+.board-import-decision { padding: 11px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-elevated); }
+.board-import-decision strong { display: block; margin-bottom: 4px; color: var(--text-primary); font-size: 12px; }
+.board-import-decision p { margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+.board-import-decision span { display: block; margin-top: 5px; color: var(--text-muted); font-size: 10px; }
 .board-import-privacy { margin: 14px 0 0; color: var(--text-muted); font-size: 11px; }
 .board-import-result { display: flex; gap: 12px; padding: 16px; border-radius: 12px; background: color-mix(in srgb, var(--success) 12%, var(--bg-secondary)); }
 .board-import-result > i { color: var(--success); font-size: 24px; }

@@ -869,7 +869,22 @@
         <button class="modal-close" id="modal-board-import-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
-        <p class="board-import-intro">Selecciona una exportación JSON de DexFlow. Primero revisaremos su contenido; el tablero no se creará hasta que confirmes.</p>
+        <p class="board-import-intro">Importa una exportación JSON de DexFlow o revisa un formato externo compatible. El tablero no se creará hasta que confirmes.</p>
+        <div class="board-import-help" id="board-import-formats">
+          <div>
+            <strong>Formatos compatibles</strong>
+            <span>DexFlow 1.0 se puede importar. Proyecto externo 1.1 admite previsualización.</span>
+          </div>
+          <a href="examples/dexflow-board-v1.example.json" download>Descargar ejemplo de DexFlow</a>
+          <details>
+            <summary>Consultar requisitos del archivo</summary>
+            <ul>
+              <li><strong>DexFlow 1.0:</strong> encabezado <code>format: "dexflow-board"</code>.</li>
+              <li><strong>Proyecto externo 1.1:</strong> encabezado <code>schema.name: "kanban_import_v1"</code>.</li>
+              <li>Extensión JSON, máximo 10 MB y una versión expresamente compatible.</li>
+            </ul>
+          </details>
+        </div>
         <label class="board-import-dropzone" id="board-import-dropzone" for="board-import-file">
           <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
           <strong>Seleccionar archivo JSON</strong>
@@ -886,8 +901,10 @@
             </div>
             <span id="board-import-version" class="board-import-version"></span>
           </div>
+          <p id="board-import-detection" class="board-import-detection"></p>
           <dl id="board-import-counts" class="board-import-counts"></dl>
           <div id="board-import-warnings" class="board-import-warnings hidden"></div>
+          <div id="board-import-decisions" class="board-import-decisions hidden"></div>
           <p class="board-import-privacy"><i class="fas fa-lock" aria-hidden="true"></i> La importación siempre crea un tablero privado nuevo. No modifica el tablero actual.</p>
         </section>
         <section id="board-import-result" class="board-import-result hidden" aria-live="polite"></section>

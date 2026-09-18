@@ -739,9 +739,12 @@ function resetBoardImport() {
   document.getElementById('board-import-file').value = '';
   document.getElementById('board-import-status').textContent = '';
   document.getElementById('board-import-preview').classList.add('hidden');
+  document.getElementById('board-import-decisions').classList.add('hidden');
+  document.getElementById('board-import-decisions').replaceChildren();
   document.getElementById('board-import-result').classList.add('hidden');
   document.getElementById('board-import-result').replaceChildren();
   document.getElementById('modal-board-import-confirm').disabled = true;
+  document.getElementById('modal-board-import-confirm').title = '';
   document.getElementById('modal-board-import-confirm').classList.remove('hidden');
   document.getElementById('modal-board-import-close').disabled = false;
   document.getElementById('modal-board-import-cancel').disabled = false;
@@ -782,11 +785,19 @@ function renderBoardImportPreview(preview) {
     ['Checklists', preview.counts.checklists],
     ['Comentarios', preview.counts.comments],
     ['Adjuntos referenciados', preview.counts.attachmentsReferenced],
-    ['Dependencias', preview.counts.dependencies]
-  ];
+    ['Dependencias', preview.counts.dependencies],
+    ['Campos personalizados', preview.counts.customFields],
+    ['Recursos', preview.counts.resources],
+    ['Asignaciones de recursos', preview.counts.resourceAssignments],
+    ['Sprints', preview.counts.sprints],
+    ['Entregables', preview.counts.deliverables],
+    ['Tarjetas de control', preview.counts.controlCards],
+    ['Participantes sin correo', preview.counts.membersWithoutEmail]
+  ].filter(([, value]) => Number.isFinite(Number(value)));
   document.getElementById('board-import-preview-title').textContent = preview.proposedName;
-  document.getElementById('board-import-file-info').textContent = `${preview.file.name} · ${formatFileSize(preview.file.sizeBytes)} · exportado ${formatTimelineDate(preview.exportedAt)}`;
-  document.getElementById('board-import-version').textContent = `Formato ${preview.formatVersion}`;
+  document.getElementById('board-import-file-info').textContent = `${preview.file.name} · ${formatFileSize(preview.file.sizeBytes)} · ${preview.sourceDateLabel || 'Exportado'} ${formatTimelineDate(preview.exportedAt)}`;
+  document.getElementById('board-import-version').textContent = `${preview.formatLabel || 'Formato'} · ${preview.formatVersion}`;
+  document.getElementById('board-import-detection').textContent = preview.detectionMessage || '';
   document.getElementById('board-import-counts').innerHTML = countLabels.map(([label, value]) => (
     `<div><dt>${escapeHtml(label)}</dt><dd>${Number(value)}</dd></div>`
   )).join('');
@@ -794,6 +805,12 @@ function renderBoardImportPreview(preview) {
   warningContainer.classList.toggle('hidden', preview.warnings.length === 0);
   warningContainer.innerHTML = preview.warnings.length
     ? `<h4><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Revisa antes de importar</h4><ul>${preview.warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>`
+    : '';
+  const decisions = Array.isArray(preview.mappingDecisions) ? preview.mappingDecisions : [];
+  const decisionContainer = document.getElementById('board-import-decisions');
+  decisionContainer.classList.toggle('hidden', decisions.length === 0);
+  decisionContainer.innerHTML = decisions.length
+    ? `<h4>Decisiones pendientes de mapeo</h4>${decisions.map((decision) => `<div class="board-import-decision"><strong>${escapeHtml(decision.title)}</strong><p>${escapeHtml(decision.description)}</p><span>Opciones: ${decision.options.map((option) => escapeHtml(option)).join(' · ')}</span></div>`).join('')}`
     : '';
   document.getElementById('board-import-preview').classList.remove('hidden');
 }
@@ -823,13 +840,16 @@ async function previewBoardImportFile(file) {
     const rawDocument = await file.text();
     const preview = await window.api.previewBoardImport(board.workspace_id, rawDocument, file);
     if (!preview || previewSequence !== boardImportPreviewSequence) return;
-    boardImportState = { file, rawDocument, previewToken: preview.previewToken };
-    status.textContent = preview.warnings.length
-      ? 'Archivo válido con advertencias. Revisa el resumen antes de confirmar.'
-      : 'Archivo válido. Revisa el resumen antes de confirmar.';
+    boardImportState = { file, rawDocument, previewToken: preview.previewToken || null };
+    status.textContent = preview.canImport
+      ? (preview.warnings.length
+        ? 'Archivo válido con advertencias. Revisa el resumen antes de confirmar.'
+        : 'Archivo válido. Revisa el resumen antes de confirmar.')
+      : (preview.previewOnlyReason || 'Formato reconocido únicamente para previsualización.');
     status.dataset.type = preview.warnings.length ? 'warning' : 'success';
     renderBoardImportPreview(preview);
     confirmButton.disabled = !preview.canImport;
+    confirmButton.title = preview.canImport ? '' : (preview.previewOnlyReason || 'Importación no disponible');
   } catch (error) {
     if (previewSequence !== boardImportPreviewSequence) return;
     status.textContent = error.message || 'No se pudo analizar el archivo.';

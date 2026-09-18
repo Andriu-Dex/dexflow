@@ -7,6 +7,7 @@ process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:5432/dexflow_test';
 process.env.JWT_SECRET ||= 'test-secret-that-is-not-used-in-production';
 
 const service = require('../src/services/board-portability.service');
+const portabilityRepository = require('../src/repositories/board-portability.repository');
 const pool = require('../src/config/database');
 
 function exportFixture() {
@@ -163,6 +164,13 @@ test('parser rejects broken and incomplete JSON without modifying data', () => {
     () => service.parseImportDocument(JSON.stringify({ format: 'dexflow-board' })),
     /tablero compatible/
   );
+
+  let deeplyNested = { format: 'dexflow-board', formatVersion: '1.0' };
+  for (let level = 0; level < 60; level += 1) deeplyNested = { nested: deeplyNested };
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(deeplyNested)),
+    /profundidad permitida/
+  );
 });
 
 test('format accepts empty and multiple ordered lists, cards and checklists', () => {
@@ -215,12 +223,78 @@ test('file metadata only accepts JSON names and safe MIME types', () => {
   assert.throws(() => service.normalizeFileMetadata('tablero.json', 'text/html'), /tipo del archivo/);
 });
 
-test('documented version 1.0 example is accepted by the production parser', () => {
+test('documented external project example is detected and normalized without importing it', () => {
   const example = fs.readFileSync(
     path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
     'utf8'
   );
   const parsed = service.parseImportDocument(example);
-  assert.equal(parsed.document.board.name, 'Lanzamiento Ñandú');
-  assert.equal(parsed.counts.cardCount, 1);
+  assert.equal(parsed.kind, 'external_project');
+  assert.equal(parsed.format, 'kanban_import_v1');
+  assert.equal(parsed.formatVersion, '1.1');
+  assert.equal(parsed.normalized.counts.lists, 7);
+  assert.equal(parsed.normalized.counts.cards, 58);
+  assert.equal(parsed.normalized.counts.dependencies, 63);
+});
+
+test('external project parser rejects unsupported versions, unknown fields and broken references', () => {
+  const example = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    'utf8'
+  ));
+
+  const futureVersion = structuredClone(example);
+  futureVersion.schema.version = '2.0';
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(futureVersion)),
+    /versión 2.0.*kanban_import_v1/
+  );
+
+  const extraProperty = structuredClone(example);
+  extraProperty.members[0].is_admin = true;
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(extraProperty)),
+    /datos inválidos.*members.0/
+  );
+
+  const missingPhase = structuredClone(example);
+  missingPhase.cards[0].phase_id = 'missing_phase';
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(missingPhase)),
+    /fase inexistente/
+  );
+});
+
+test('external project preview reports mappings without invoking an import write', async () => {
+  const originalGetContext = portabilityRepository.getWorkspaceImportContext;
+  const originalFindName = portabilityRepository.findAvailableBoardName;
+  const originalCreateBoard = portabilityRepository.createImportedBoard;
+  let writeCalls = 0;
+  portabilityRepository.getWorkspaceImportContext = async () => ({ workspace: { id: 4 }, users: [] });
+  portabilityRepository.findAvailableBoardName = async () => 'Proyecto externo';
+  portabilityRepository.createImportedBoard = async () => {
+    writeCalls += 1;
+    throw new Error('La previsualización no debe escribir');
+  };
+
+  try {
+    const rawDocument = fs.readFileSync(
+      path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+      'utf8'
+    );
+    const preview = await service.previewImport(7, 4, rawDocument, {
+      fileName: 'proyecto.json',
+      mimeType: 'application/json'
+    });
+
+    assert.equal(preview.canImport, false);
+    assert.equal(preview.previewToken, null);
+    assert.equal(preview.counts.cards, 58);
+    assert.equal(preview.mappingDecisions.length, 4);
+    assert.equal(writeCalls, 0);
+  } finally {
+    portabilityRepository.getWorkspaceImportContext = originalGetContext;
+    portabilityRepository.findAvailableBoardName = originalFindName;
+    portabilityRepository.createImportedBoard = originalCreateBoard;
+  }
 });

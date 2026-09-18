@@ -46,8 +46,20 @@ dependencias usarán referencias entre tarjetas portables con validación de dup
 Estos cambios exigirán una versión posterior o una migración explícita del formato; no se agregarán
 claves opcionales ambiguas a 1.0.
 
-El archivo de ejemplo validado está en
-[`docs/examples/dexflow-board-v1.example.json`](examples/dexflow-board-v1.example.json).
+El ejemplo nativo que también puede descargarse desde la interfaz está en
+[`public/examples/dexflow-board-v1.example.json`](../public/examples/dexflow-board-v1.example.json).
+
+## Compatibilidad con `kanban_import_v1` 1.1
+
+DexFlow reconoce y valida el formato externo `kanban_import_v1` 1.1. Su archivo de referencia está
+en [`docs/examples/dexflow-board-v1.example.json`](examples/dexflow-board-v1.example.json). La
+previsualización muestra fases, tarjetas, participantes, etiquetas, checklists, dependencias,
+campos personalizados, recursos, sprints y entregables, además de las decisiones de mapeo.
+
+Por ahora este formato es de solo previsualización: no genera un token de confirmación ni escribe en
+la base de datos. La importación se habilitará después de decidir si las listas representan fases o
+estados y cómo tratar participantes sin cuenta, roles de proyecto y plantillas de checklist. Los
+roles y permisos incluidos en el documento nunca se convierten en permisos de DexFlow.
 
 ## Miembros, comentarios y adjuntos
 
@@ -84,5 +96,6 @@ Los dos `POST` reciben el JSON sin modificar en el cuerpo y los encabezados
 
 Para una futura versión del formato, se debe añadir un parser nuevo al registro de versiones y
 mantener el parser 1.0. Nunca se cambia retrospectivamente el significado de un documento 1.0.
-El esquema Zod de `src/validators/board-portability.schemas.js` es la fuente formal de verdad para
+Los esquemas Zod de `src/validators/board-portability.schemas.js` y
+`src/validators/external-board-import.schemas.js` son las fuentes formales de verdad para
 validación; no se mantiene un JSON Schema manual que pueda divergir.

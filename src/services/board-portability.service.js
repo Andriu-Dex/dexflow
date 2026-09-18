@@ -3,24 +3,72 @@ const packageDefinition = require('../../package.json');
 const config = require('../config/env');
 const portabilityRepository = require('../repositories/board-portability.repository');
 const boardAccessService = require('./board-access.service');
+const externalBoardImportService = require('./external-board-import.service');
 const logger = require('../utils/logger');
 const { NotFoundError, ValidationError } = require('../errors/AppError');
 const {
   BOARD_EXPORT_FORMAT,
   BOARD_EXPORT_VERSION,
+  EXTERNAL_PROJECT_FORMAT,
+  EXTERNAL_PROJECT_VERSION,
   BOARD_IMPORT_LIMITS,
   BOARD_IMPORT_TOKEN_LIFETIME_MS,
   MAX_BOARD_IMPORT_BYTES
 } = require('../constants/board-portability');
 const {
-  boardExportHeaderSchema,
   boardExportV1Schema,
   isSafePortableGradient
 } = require('../validators/board-portability.schemas');
+const { externalProjectHeaderSchema } = require('../validators/external-board-import.schemas');
 
-const versionParsers = new Map([
-  [BOARD_EXPORT_VERSION, (document) => boardExportV1Schema.parse(document)]
-]);
+const importFormats = [
+  {
+    kind: 'native',
+    name: BOARD_EXPORT_FORMAT,
+    supportedVersion: BOARD_EXPORT_VERSION,
+    detect(document) {
+      return document?.format === BOARD_EXPORT_FORMAT && typeof document.formatVersion === 'string'
+        ? document.formatVersion
+        : null;
+    },
+    parse(document) {
+      const parsedDocument = boardExportV1Schema.parse(document);
+      return {
+        document: parsedDocument,
+        counts: validatePortableReferences(parsedDocument),
+        normalized: null
+      };
+    }
+  },
+  {
+    kind: 'external_project',
+    name: EXTERNAL_PROJECT_FORMAT,
+    supportedVersion: EXTERNAL_PROJECT_VERSION,
+    detect(document) {
+      const header = externalProjectHeaderSchema.safeParse(document);
+      return header.success && header.data.schema.name === EXTERNAL_PROJECT_FORMAT
+        ? header.data.schema.version
+        : null;
+    },
+    parse(document) {
+      return externalBoardImportService.parseExternalProjectDocument(document);
+    }
+  }
+];
+
+function validateJsonComplexity(document) {
+  const stack = [{ value: document, depth: 0 }];
+  let visitedNodes = 0;
+  while (stack.length > 0) {
+    const { value, depth } = stack.pop();
+    visitedNodes += 1;
+    if (depth > 50) throw new ValidationError('El archivo JSON supera la profundidad permitida.');
+    if (visitedNodes > 200000) throw new ValidationError('El archivo JSON contiene demasiados elementos.');
+    if (!value || typeof value !== 'object') continue;
+    const children = Array.isArray(value) ? value : Object.values(value);
+    children.forEach((child) => stack.push({ value: child, depth: depth + 1 }));
+  }
+}
 
 function toIso(value) {
   return value ? new Date(value).toISOString() : null;
@@ -355,20 +403,27 @@ function parseImportDocument(rawDocument) {
   } catch {
     throw new ValidationError('El archivo está dañado o no contiene JSON válido.');
   }
-  const headerResult = boardExportHeaderSchema.safeParse(untrustedDocument);
-  if (!headerResult.success || headerResult.data.format !== BOARD_EXPORT_FORMAT) {
-    throw new ValidationError('El archivo seleccionado no contiene un tablero compatible con DexFlow.');
-  }
-  const parser = versionParsers.get(headerResult.data.formatVersion);
-  if (!parser) {
+  validateJsonComplexity(untrustedDocument);
+  const format = importFormats.find((candidate) => candidate.detect(untrustedDocument) !== null);
+  if (!format) {
     throw new ValidationError(
-      `Este archivo utiliza la versión ${headerResult.data.formatVersion} del formato de importación. `
-      + `Esta versión de DexFlow soporta hasta la versión ${BOARD_EXPORT_VERSION}.`
+      'El archivo seleccionado no contiene un tablero compatible con DexFlow ni corresponde a un formato JSON admitido.'
     );
   }
-  let document;
+  const detectedVersion = format.detect(untrustedDocument);
+  if (detectedVersion !== format.supportedVersion) {
+    throw new ValidationError(
+      `Este archivo utiliza la versión ${detectedVersion} del formato ${format.name}. `
+      + `La versión compatible es ${format.supportedVersion}.`
+    );
+  }
   try {
-    document = parser(untrustedDocument);
+    return {
+      kind: format.kind,
+      format: format.name,
+      formatVersion: detectedVersion,
+      ...format.parse(untrustedDocument)
+    };
   } catch (error) {
     if (error.name === 'ZodError') {
       const issue = error.issues[0];
@@ -377,8 +432,6 @@ function parseImportDocument(rawDocument) {
     }
     throw error;
   }
-  const counts = validatePortableReferences(document);
-  return { document, counts };
 }
 
 function normalizeFileMetadata(fileName, mimeType) {
@@ -512,7 +565,11 @@ async function exportBoard(userId, boardId) {
 
 async function previewImport(userId, workspaceId, rawDocument, fileMetadata) {
   const metadata = normalizeFileMetadata(fileMetadata.fileName, fileMetadata.mimeType);
-  const { document, counts: referenceCounts } = parseImportDocument(rawDocument);
+  const parsedImport = parseImportDocument(rawDocument);
+  if (parsedImport.kind === 'external_project') {
+    return previewExternalProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport);
+  }
+  const { document, counts: referenceCounts } = parsedImport;
   const context = await portabilityRepository.getWorkspaceImportContext(
     userId,
     workspaceId,
@@ -545,13 +602,67 @@ async function previewImport(userId, workspaceId, rawDocument, fileMetadata) {
     file: { name: metadata.fileName, sizeBytes: Buffer.byteLength(rawDocument, 'utf8') },
     format: document.format,
     formatVersion: document.formatVersion,
+    formatLabel: 'Exportación de DexFlow',
+    detectionMessage: 'Exportación de DexFlow detectada. Se conservarán todos los datos compatibles.',
     exportedAt: document.exportedAt,
+    sourceDateLabel: 'Exportado',
     boardName: document.board.name,
     proposedName,
     counts,
     warnings,
+    mappingDecisions: [],
     canImport: true,
     previewToken: signPreview(rawDocument, userId, workspaceId)
+  };
+}
+
+async function previewExternalProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport) {
+  const { normalized } = parsedImport;
+  const memberEmails = normalized.members.map((member) => member.email).filter(Boolean);
+  const context = await portabilityRepository.getWorkspaceImportContext(userId, workspaceId, memberEmails);
+  if (!context) {
+    throw new NotFoundError('Espacio de trabajo no encontrado o no puedes crear tableros en él.');
+  }
+  const resolvedEmails = new Set(context.users.map((user) => user.email));
+  const membersWithEmail = normalized.members.filter((member) => member.email);
+  const membersResolved = membersWithEmail.filter((member) => resolvedEmails.has(member.email)).length;
+  const membersWithoutEmail = normalized.members.length - membersWithEmail.length;
+  const membersUnresolved = membersWithEmail.length - membersResolved;
+  const proposedName = await portabilityRepository.findAvailableBoardName(workspaceId, normalized.board.name);
+  const counts = {
+    ...normalized.counts,
+    membersResolved,
+    membersUnresolved,
+    membersWithoutEmail,
+    nonPortableFiles: 0
+  };
+  const warnings = [
+    'Este formato puede previsualizarse, pero su importación todavía no está habilitada.',
+    'Las fases y los estados son dimensiones distintas; debes elegir cuál organizará las listas.',
+    'Los roles y permisos externos nunca se convertirán en permisos de acceso de DexFlow.'
+  ];
+  if (membersWithoutEmail > 0) {
+    warnings.push(`${membersWithoutEmail} participante(s) no tienen correo y no pueden vincularse automáticamente.`);
+  }
+  if (membersUnresolved > 0) {
+    warnings.push(`${membersUnresolved} participante(s) con correo no existen en el espacio seleccionado.`);
+  }
+  return {
+    file: { name: metadata.fileName, sizeBytes: Buffer.byteLength(rawDocument, 'utf8') },
+    format: normalized.format,
+    formatVersion: normalized.formatVersion,
+    formatLabel: 'Proyecto externo compatible',
+    detectionMessage: 'Formato de proyecto externo detectado. Revisa el mapeo y las advertencias.',
+    exportedAt: `${normalized.revisionDate}T00:00:00.000Z`,
+    sourceDateLabel: 'Revisión',
+    boardName: normalized.board.name,
+    proposedName,
+    counts,
+    warnings,
+    mappingDecisions: externalBoardImportService.getExternalMappingDecisions(),
+    canImport: false,
+    previewToken: null,
+    previewOnlyReason: 'La importación se habilitará cuando estén disponibles los mapeos de la fase 3.'
   };
 }
 
@@ -560,8 +671,11 @@ async function importBoard(userId, workspaceId, rawDocument, previewToken, fileM
   let document;
   try {
     metadata = normalizeFileMetadata(fileMetadata.fileName, fileMetadata.mimeType);
-    verifyPreviewToken(previewToken, rawDocument, userId, workspaceId);
     const parsedImport = parseImportDocument(rawDocument);
+    if (parsedImport.kind !== 'native') {
+      throw new ValidationError('Este formato solo admite previsualización por ahora; todavía no puede importarse.');
+    }
+    verifyPreviewToken(previewToken, rawDocument, userId, workspaceId);
     document = parsedImport.document;
     const referenceCounts = parsedImport.counts;
     const result = await portabilityRepository.createImportedBoard(userId, workspaceId, document, {
@@ -611,6 +725,8 @@ async function importBoard(userId, workspaceId, rawDocument, previewToken, fileM
 
 module.exports = {
   buildExportDocument,
+  importFormats,
+  validateJsonComplexity,
   parseImportDocument,
   validatePortableReferences,
   normalizeFileMetadata,

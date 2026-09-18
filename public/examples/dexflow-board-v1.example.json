@@ -1,0 +1,30 @@
+{
+  "format": "dexflow-board",
+  "formatVersion": "1.0",
+  "exportedAt": "2026-09-17T12:00:00.000Z",
+  "timezone": "UTC",
+  "application": {
+    "name": "DexFlow",
+    "version": "1.0.0"
+  },
+  "board": {
+    "externalId": "board_1",
+    "name": "Ejemplo de tablero",
+    "description": "Ejemplo mínimo compatible con DexFlow.",
+    "sourceCreatedAt": "2026-09-17T12:00:00.000Z",
+    "settings": {
+      "sourceVisibility": "private",
+      "backgroundType": "default",
+      "backgroundValue": null,
+      "backgroundOpacity": 85,
+      "colorRulesEnabled": false,
+      "lastView": "kanban",
+      "colorRules": []
+    },
+    "members": [],
+    "subjects": [],
+    "priorities": [],
+    "labels": [],
+    "lists": []
+  }
+}

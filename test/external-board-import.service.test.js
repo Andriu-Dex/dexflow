@@ -1,0 +1,38 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const externalImportService = require('../src/services/external-board-import.service');
+
+function readExample() {
+  return JSON.parse(fs.readFileSync(
+    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    'utf8'
+  ));
+}
+
+test('external project normalizer preserves project dimensions and normalizes label colors', () => {
+  const { normalized } = externalImportService.parseExternalProjectDocument(readExample());
+
+  assert.equal(normalized.phases.length, 7);
+  assert.equal(normalized.cards.filter((card) => card.source === 'control_card').length, 5);
+  assert.equal(normalized.cards.filter((card) => card.source === 'project_card').length, 53);
+  assert.match(normalized.labels[0].color, /^#[0-9a-f]{6}$/);
+  assert.equal(normalized.members.some((member) => member.email === null), true);
+});
+
+test('semantic and hexadecimal colors have deterministic portable values', () => {
+  assert.equal(externalImportService.normalizeColor('green'), '#00c875');
+  assert.equal(externalImportService.normalizeColor('#ABCDEF'), '#abcdef');
+  assert.equal(externalImportService.normalizeColor('unsupported-color'), '#808080');
+});
+
+test('external mapping decisions never propose importing access permissions', () => {
+  const decisions = externalImportService.getExternalMappingDecisions();
+  const roles = decisions.find((decision) => decision.id === 'project_roles');
+
+  assert.ok(roles);
+  assert.match(roles.description, /nunca otorgarán acceso/);
+  assert.equal(roles.options.some((option) => /administrador/i.test(option)), false);
+});
