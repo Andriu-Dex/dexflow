@@ -4,7 +4,8 @@
 
 Permitir que las personas entiendan qué archivos JSON acepta DexFlow e importar, de manera segura,
 exportaciones propias y formatos externos compatibles. La primera compatibilidad externa objetivo es
-`kanban_import_v1` versión `1.1`, presente en `docs/examples/dexflow-board-v1.example.json`.
+`kanban_import_v1` versión `1.1`; los proyectos generados por IA también pueden usar el modo flexible
+cuando no sigan ese contrato estricto.
 
 Este plan no reemplaza el formato portable propio `dexflow-board` 1.0. Ambos formatos deben convivir
 con parsers separados y contratos versionados.
@@ -17,6 +18,7 @@ con parsers separados y contratos versionados.
 - [x] Fase 4: modelo de proyecto en DexFlow.
 - [x] Fase 5: dependencias, recursos y costos.
 - [x] Fase 6: vistas, políticas y automatizaciones.
+- [x] Fase 7: importación flexible de JSON generado por IA.
 
 Las fases 1 y 2 se completaron el 17 de septiembre de 2026. La fase 3 se completó con un mapeo
 determinista: fases como listas, estados como etiquetas, participantes como referencias sin

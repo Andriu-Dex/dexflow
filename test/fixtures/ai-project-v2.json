@@ -1,0 +1,2455 @@
+{
+  "schema": {
+    "name": "kanban_import_v1",
+    "version": "2.0",
+    "format": "vendor_neutral_json"
+  },
+  "project": {
+    "name": "Aplicativo web para la gestión de planes de trabajo, actividades y evidencias de docentes de la FISEI",
+    "source_xml": "Cronograma_FISEI_Microsoft_Project_DEFINITIVO_SIN_RECURSOS.xml",
+    "start_date": "2026-08-12",
+    "end_date": "2026-11-04",
+    "governance_note": "Caso de Negocio, Acta de Constitución y Acta de Compromiso están fuera del cronograma operativo."
+  },
+  "members": [
+    {
+      "id": "m1",
+      "name": "Paredes Medina Steven Eduardo",
+      "email": null,
+      "role": "Director del proyecto / Líder"
+    },
+    {
+      "id": "m2",
+      "name": "Llerena Garcés Gabriel Stefano",
+      "email": "gabriel0llerena@gmail.com",
+      "role": "Base de datos"
+    },
+    {
+      "id": "m3",
+      "name": "Navarro Pazmiño Maybelline Estefania",
+      "email": "maybenavarro20@gmail.com",
+      "role": "Diseño UX/UI"
+    },
+    {
+      "id": "m4",
+      "name": "Aguilar Guillén Erick Mateo",
+      "email": "titoma1500@gmail.com",
+      "role": "Apoyo de desarrollo / QA"
+    },
+    {
+      "id": "m5",
+      "name": "Ing. Paulo Torres",
+      "email": "pc.torres@uta.edu.ec",
+      "role": "Docente revisor"
+    }
+  ],
+  "columns": [
+    {
+      "id": "control",
+      "name": "Control / Referencias",
+      "type": "control"
+    },
+    {
+      "id": "phase_1",
+      "name": "Fase 1 – Planificación y análisis de requisitos",
+      "type": "phase",
+      "phase_result": "Línea base de requisitos y planificación inicial consolidadas"
+    },
+    {
+      "id": "phase_2",
+      "name": "Fase 2 – Diseño del sistema",
+      "type": "phase",
+      "phase_result": "Línea base de diseño funcional y técnico consolidada"
+    },
+    {
+      "id": "phase_3",
+      "name": "Fase 3 – Desarrollo del sistema",
+      "type": "phase",
+      "phase_result": "Incremento funcional integrado listo para pruebas"
+    },
+    {
+      "id": "phase_4",
+      "name": "Fase 4 – Pruebas y aseguramiento de la calidad",
+      "type": "phase",
+      "phase_result": "Versión estabilizada y aprobada para implantación"
+    },
+    {
+      "id": "phase_5",
+      "name": "Fase 5 – Implantación y despliegue",
+      "type": "phase",
+      "phase_result": "Release Candidate desplegada y disponible para validación institucional"
+    },
+    {
+      "id": "phase_6",
+      "name": "Fase 6 – Capacitación, documentación y cierre",
+      "type": "phase",
+      "phase_result": "Sistema, código fuente, capacitación y cierre formal entregados"
+    }
+  ],
+  "sprints": [
+    {
+      "id": "sprint_1",
+      "name": "Sprint 1",
+      "start": "2026-08-12",
+      "end": "2026-08-28"
+    },
+    {
+      "id": "sprint_2",
+      "name": "Sprint 2",
+      "start": "2026-08-31",
+      "end": "2026-09-11"
+    },
+    {
+      "id": "sprint_3",
+      "name": "Sprint 3",
+      "start": "2026-09-14",
+      "end": "2026-10-02"
+    },
+    {
+      "id": "sprint_4",
+      "name": "Sprint 4",
+      "start": "2026-10-05",
+      "end": "2026-10-16"
+    },
+    {
+      "id": "sprint_5",
+      "name": "Sprint 5",
+      "start": "2026-10-19",
+      "end": "2026-11-04"
+    }
+  ],
+  "control_cards": [
+    {
+      "id": "control_1",
+      "column_id": "control",
+      "type": "reference",
+      "title": "Regla de modelado",
+      "description": "Cada actividad real del cronograma debe tener un entregable verificable. Los hitos son puntos de control y no se consideran entregables.",
+      "labels": [
+        "CONTROL"
+      ]
+    },
+    {
+      "id": "control_2",
+      "column_id": "control",
+      "type": "reference",
+      "title": "Documentos fuera del cronograma operativo",
+      "description": "Caso de Negocio, Acta de Constitución y Acta de Compromiso se gestionan aparte y no forman parte del cronograma operativo ni del Kanban de actividades.",
+      "labels": [
+        "CONTROL"
+      ]
+    },
+    {
+      "id": "control_3",
+      "column_id": "control",
+      "type": "reference",
+      "title": "Entregables finales del proyecto",
+      "description": "Sistema funcional, código fuente consolidado, material y registro de capacitación, acta de entrega/aceptación e informe final.",
+      "labels": [
+        "CONTROL"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "card_1_1",
+      "wbs": "1.1",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Levantamiento de información y análisis del proceso institucional actual",
+      "description": "Recopilar y documentar el proceso actual de elaboración, revisión, aprobación, ejecución y evidencias de los planes de trabajo.",
+      "start_date_planned": "2026-08-12",
+      "due_date_planned": "2026-08-14",
+      "duration_workdays": 3,
+      "predecessors_wbs": [],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Informe de levantamiento de información, descripción AS-IS y catálogo de formatos institucionales revisados",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_2",
+      "wbs": "1.2",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Identificación de actores, jerarquías y responsabilidades",
+      "description": "Identificar docentes, coordinadores, decano/subdecano, administradores, revisores, grupos institucionales y demás actores.",
+      "start_date_planned": "2026-08-12",
+      "due_date_planned": "2026-08-14",
+      "duration_workdays": 3,
+      "predecessors_wbs": [],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Mapa de actores, jerarquías y responsabilidades institucionales",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_3",
+      "wbs": "1.3",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Especificación de requerimientos funcionales",
+      "description": "Documentar las funcionalidades requeridas para el aplicativo.",
+      "start_date_planned": "2026-08-17",
+      "due_date_planned": "2026-08-19",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "1.1",
+        "1.2"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Especificación consolidada de requerimientos funcionales",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_4",
+      "wbs": "1.4",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Especificación de requerimientos no funcionales y seguridad",
+      "description": "Documentar calidad, seguridad, privacidad, disponibilidad, rendimiento, mantenibilidad y restricciones técnicas.",
+      "start_date_planned": "2026-08-17",
+      "due_date_planned": "2026-08-18",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "1.1",
+        "1.2"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Catálogo de requerimientos no funcionales y criterios de seguridad",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_5",
+      "wbs": "1.5",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Definición de reglas de negocio, permisos y criterios de aceptación",
+      "description": "Formalizar reglas institucionales y restricciones que gobiernan el comportamiento del sistema.",
+      "start_date_planned": "2026-08-20",
+      "due_date_planned": "2026-08-21",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "1.3",
+        "1.4"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Catálogo de reglas de negocio, matriz de permisos y criterios de aceptación",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_6",
+      "wbs": "1.6",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Elaboración de casos de uso y flujos funcionales",
+      "description": "Modelar las interacciones principales de los actores con el sistema.",
+      "start_date_planned": "2026-08-20",
+      "due_date_planned": "2026-08-24",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "1.3"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Documento de casos de uso y diagramas de flujo funcional",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_7",
+      "wbs": "1.7",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Consolidación de la especificación y trazabilidad de requisitos",
+      "description": "Consolidar requisitos y establecer trazabilidad entre necesidades, reglas y funcionalidades.",
+      "start_date_planned": "2026-08-25",
+      "due_date_planned": "2026-08-26",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "1.5",
+        "1.6"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Especificación de Requisitos de Software consolidada y matriz de trazabilidad",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_8",
+      "wbs": "1.8",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Elaboración de la planificación integrada del proyecto",
+      "description": "Consolidar la planificación operativa utilizada para controlar el proyecto.",
+      "start_date_planned": "2026-08-25",
+      "due_date_planned": "2026-08-27",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "1.5",
+        "1.6"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Plan integrado del proyecto con cronograma, hitos, riesgos, calidad, comunicaciones y adquisiciones",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_9",
+      "wbs": "1.9",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "activity",
+      "title": "Validación y consolidación de la línea base de requisitos",
+      "description": "Verificar consistencia, completitud y trazabilidad antes del diseño.",
+      "start_date_planned": "2026-08-28",
+      "due_date_planned": "2026-08-28",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "1.7",
+        "1.8"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Registro de validación y línea base de requisitos consolidada",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 1"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_1_10",
+      "wbs": "1.10",
+      "column_id": "phase_1",
+      "phase_id": "phase_1",
+      "sprint_id": "sprint_1",
+      "type": "milestone",
+      "title": "Hito 1 – Línea base de requisitos aprobada",
+      "description": "Hito 1 – Línea base de requisitos aprobada",
+      "start_date_planned": "2026-08-28",
+      "due_date_planned": "2026-08-28",
+      "duration_workdays": 0,
+      "predecessors_wbs": [
+        "1.9"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": null,
+        "required": false,
+        "counts_as_deliverable": false,
+        "classification": "milestone",
+        "acceptance_status": "not_applicable"
+      },
+      "evidence_required": [],
+      "labels": [
+        "HITO"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_1",
+      "wbs": "2.1",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Diseño de arquitectura del sistema",
+      "description": "Definir componentes, capas, comunicación, despliegue y dependencias técnicas.",
+      "start_date_planned": "2026-08-31",
+      "due_date_planned": "2026-09-02",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "1.10"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Documento y diagrama de arquitectura web on-premise/local",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_2",
+      "wbs": "2.2",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Diseño del modelo de datos PostgreSQL",
+      "description": "Diseñar entidades, relaciones, restricciones y nomenclatura de la base de datos local.",
+      "start_date_planned": "2026-08-31",
+      "due_date_planned": "2026-09-02",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "1.10"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Modelo entidad-relación, esquema lógico PostgreSQL y diccionario de datos",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_3",
+      "wbs": "2.3",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Diseño de navegación y flujos de usuario",
+      "description": "Diseñar la navegación y recorridos principales por tipo de usuario.",
+      "start_date_planned": "2026-08-31",
+      "due_date_planned": "2026-09-02",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "1.10"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Árbol de navegación y diagramas de flujo de usuario",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_4",
+      "wbs": "2.4",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Elaboración de prototipos UX/UI",
+      "description": "Construir las pantallas y flujos visuales principales del aplicativo.",
+      "start_date_planned": "2026-09-03",
+      "due_date_planned": "2026-09-07",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "2.3"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Prototipos y mockups navegables UX/UI",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_5",
+      "wbs": "2.5",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Diseño de roles, permisos y flujo de aprobación",
+      "description": "Diseñar visibilidad, permisos y orden configurable de revisión, rechazo y aprobación.",
+      "start_date_planned": "2026-09-03",
+      "due_date_planned": "2026-09-04",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "2.1",
+        "2.2"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Matriz de roles y permisos más diagrama del workflow institucional",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_6",
+      "wbs": "2.6",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Definición de contratos de datos y API",
+      "description": "Definir estructuras de datos y contratos de comunicación entre frontend, backend y servicios externos.",
+      "start_date_planned": "2026-09-03",
+      "due_date_planned": "2026-09-04",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "2.1",
+        "2.2"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Contratos iniciales de API y estructuras de intercambio de datos",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_7",
+      "wbs": "2.7",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Consolidación del diseño funcional y técnico",
+      "description": "Integrar arquitectura, datos, navegación, UX/UI, roles y contratos de integración.",
+      "start_date_planned": "2026-09-08",
+      "due_date_planned": "2026-09-10",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "2.4",
+        "2.5",
+        "2.6"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Documento consolidado de diseño funcional y técnico",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_8",
+      "wbs": "2.8",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "activity",
+      "title": "Validación de la línea base de diseño",
+      "description": "Revisar la coherencia y suficiencia del diseño antes de iniciar el desarrollo.",
+      "start_date_planned": "2026-09-11",
+      "due_date_planned": "2026-09-11",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "2.7"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": "Registro de validación del diseño funcional y técnico",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 2"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_2_9",
+      "wbs": "2.9",
+      "column_id": "phase_2",
+      "phase_id": "phase_2",
+      "sprint_id": "sprint_2",
+      "type": "milestone",
+      "title": "Hito 2 – Línea base de diseño aprobada",
+      "description": "Hito 2 – Línea base de diseño aprobada",
+      "start_date_planned": "2026-09-11",
+      "due_date_planned": "2026-09-11",
+      "duration_workdays": 0,
+      "predecessors_wbs": [
+        "2.8"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m3",
+      "support_member_ids": [
+        "m1",
+        "m2"
+      ],
+      "deliverable": {
+        "name": null,
+        "required": false,
+        "counts_as_deliverable": false,
+        "classification": "milestone",
+        "acceptance_status": "not_applicable"
+      },
+      "evidence_required": [],
+      "labels": [
+        "HITO"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_1",
+      "wbs": "3.1",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Configuración del proyecto, PostgreSQL local y entorno de integración",
+      "description": "Preparar la base técnica del proyecto para el desarrollo incremental.",
+      "start_date_planned": "2026-09-14",
+      "due_date_planned": "2026-09-15",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "2.9"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Repositorio y entorno reproducible configurados, con conexión y esquema base PostgreSQL",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_2",
+      "wbs": "3.2",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo de cuentas, autenticación y recuperación",
+      "description": "Implementar acceso, autenticación y recuperación de credenciales.",
+      "start_date_planned": "2026-09-16",
+      "due_date_planned": "2026-09-18",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "3.1"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Módulo funcional de cuentas, autenticación y recuperación de contraseña",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_3",
+      "wbs": "3.3",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo de roles, permisos, períodos y grupos institucionales",
+      "description": "Implementar configuración institucional y control de autorización.",
+      "start_date_planned": "2026-09-16",
+      "due_date_planned": "2026-09-18",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "3.1"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Módulo funcional de roles, permisos, períodos académicos y grupos institucionales",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_4",
+      "wbs": "3.4",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo de estructura visual base y paneles",
+      "description": "Construir la estructura visual y navegación base del frontend.",
+      "start_date_planned": "2026-09-14",
+      "due_date_planned": "2026-09-18",
+      "duration_workdays": 5,
+      "predecessors_wbs": [
+        "2.9"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Shell visual del aplicativo, navegación base y paneles principales",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_5",
+      "wbs": "3.5",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo de catálogos administrativos",
+      "description": "Implementar catálogos configurables utilizados por los planes de trabajo.",
+      "start_date_planned": "2026-09-21",
+      "due_date_planned": "2026-09-22",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "3.3"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Módulo funcional de catálogos de actividades, recursos y medios de verificación",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_6",
+      "wbs": "3.6",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo del módulo Plan de Trabajo",
+      "description": "Implementar la elaboración estructurada del Plan de Trabajo docente.",
+      "start_date_planned": "2026-09-21",
+      "due_date_planned": "2026-09-23",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "3.2",
+        "3.4"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Módulo funcional para crear, editar y mantener Planes de Trabajo",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_7",
+      "wbs": "3.7",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo de la matriz de actividades y responsables",
+      "description": "Implementar la administración detallada de las actividades del Plan de Trabajo.",
+      "start_date_planned": "2026-09-24",
+      "due_date_planned": "2026-09-28",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "3.5",
+        "3.6"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Matriz funcional de actividades con fechas Desde/Hasta, responsables, recursos y medios de verificación",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_8",
+      "wbs": "3.8",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo de generación y previsualización PDF",
+      "description": "Generar el documento institucional del Plan de Trabajo en PDF.",
+      "start_date_planned": "2026-09-29",
+      "due_date_planned": "2026-09-30",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "3.7"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Generador y previsualizador de PDF institucional",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_9",
+      "wbs": "3.9",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Desarrollo del flujo secuencial de revisión",
+      "description": "Implementar el envío ordenado a revisores autorizados.",
+      "start_date_planned": "2026-09-29",
+      "due_date_planned": "2026-10-02",
+      "duration_workdays": 4,
+      "predecessors_wbs": [
+        "3.7"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Workflow funcional de revisión secuencial configurable",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_10",
+      "wbs": "3.10",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Desarrollo de observaciones y bandeja de revisores",
+      "description": "Implementar la bandeja de trabajo y observaciones de revisión.",
+      "start_date_planned": "2026-10-05",
+      "due_date_planned": "2026-10-06",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "3.9"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Bandeja de revisores y funcionalidad de registro de observaciones",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_11",
+      "wbs": "3.11",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_3",
+      "type": "activity",
+      "title": "Integración de firma electrónica",
+      "description": "Integrar la firma electrónica al proceso de aprobación documental.",
+      "start_date_planned": "2026-10-01",
+      "due_date_planned": "2026-10-02",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "3.8"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Funcionalidad de firma electrónica integrada al flujo documental",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_12",
+      "wbs": "3.12",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Desarrollo de aprobación, rechazo y reinicio del flujo",
+      "description": "Implementar la lógica completa de aprobación y corrección.",
+      "start_date_planned": "2026-10-07",
+      "due_date_planned": "2026-10-09",
+      "duration_workdays": 3,
+      "predecessors_wbs": [
+        "3.10",
+        "3.11"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Flujo funcional de aprobación, rechazo y reinicio de revisiones",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_13",
+      "wbs": "3.13",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Desarrollo de versionamiento e inmutabilidad",
+      "description": "Implementar control de versiones y preservación de versiones anteriores.",
+      "start_date_planned": "2026-10-12",
+      "due_date_planned": "2026-10-12",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "3.12"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Módulo de versionamiento, historial e inmutabilidad de documentos aprobados",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_14",
+      "wbs": "3.14",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Desarrollo de seguimiento y gestión de evidencias",
+      "description": "Implementar ejecución de actividades y gestión de evidencias.",
+      "start_date_planned": "2026-10-13",
+      "due_date_planned": "2026-10-14",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "3.13"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Módulo de seguimiento, carga, reemplazo y validación de evidencias",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_15",
+      "wbs": "3.15",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Desarrollo de auditoría y trazabilidad",
+      "description": "Registrar las acciones relevantes realizadas por los usuarios.",
+      "start_date_planned": "2026-10-13",
+      "due_date_planned": "2026-10-14",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "3.13"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Bitácora de auditoría y trazabilidad de acciones relevantes",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_16",
+      "wbs": "3.16",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Desarrollo de ampliaciones y notificaciones",
+      "description": "Implementar solicitudes de ampliación y avisos del flujo.",
+      "start_date_planned": "2026-10-15",
+      "due_date_planned": "2026-10-15",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "3.14"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Módulo de solicitudes de ampliación y servicio de notificaciones",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_17",
+      "wbs": "3.17",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Integración del asistente de redacción mediante OpenAI API",
+      "description": "Integrar asistencia de redacción sin convertir la API en dependencia crítica del funcionamiento principal.",
+      "start_date_planned": "2026-10-13",
+      "due_date_planned": "2026-10-14",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "3.13"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Asistente de redacción institucional integrado mediante OpenAI API",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_18",
+      "wbs": "3.18",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "activity",
+      "title": "Integración completa del incremento funcional",
+      "description": "Integrar los módulos desarrollados y resolver incompatibilidades de integración.",
+      "start_date_planned": "2026-10-16",
+      "due_date_planned": "2026-10-16",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "3.15",
+        "3.16",
+        "3.17"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Versión integrada del aplicativo lista para pruebas",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 3"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_3_19",
+      "wbs": "3.19",
+      "column_id": "phase_3",
+      "phase_id": "phase_3",
+      "sprint_id": "sprint_4",
+      "type": "milestone",
+      "title": "Hito 3 – Incremento funcional integrado",
+      "description": "Hito 3 – Incremento funcional integrado",
+      "start_date_planned": "2026-10-16",
+      "due_date_planned": "2026-10-16",
+      "duration_workdays": 0,
+      "predecessors_wbs": [
+        "3.18"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": null,
+        "required": false,
+        "counts_as_deliverable": false,
+        "classification": "milestone",
+        "acceptance_status": "not_applicable"
+      },
+      "evidence_required": [],
+      "labels": [
+        "HITO"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_1",
+      "wbs": "4.1",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Elaboración del plan y casos de prueba",
+      "description": "Preparar casos, datos, criterios y evidencias esperadas.",
+      "start_date_planned": "2026-10-19",
+      "due_date_planned": "2026-10-19",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "3.19"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": "Plan de pruebas y matriz de casos de prueba",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_2",
+      "wbs": "4.2",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Ejecución de pruebas funcionales e integración",
+      "description": "Verificar comportamiento funcional e integración de módulos.",
+      "start_date_planned": "2026-10-20",
+      "due_date_planned": "2026-10-21",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "4.1"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": "Informe de pruebas funcionales e integración con evidencias de ejecución",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_3",
+      "wbs": "4.3",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Ejecución de pruebas de permisos y seguridad",
+      "description": "Verificar controles de acceso, visibilidad y restricciones por rol.",
+      "start_date_planned": "2026-10-20",
+      "due_date_planned": "2026-10-21",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "4.1"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": "Informe de pruebas de permisos, autorización y seguridad",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_4",
+      "wbs": "4.4",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Ejecución de pruebas de usabilidad",
+      "description": "Evaluar comprensión, navegación y facilidad de uso.",
+      "start_date_planned": "2026-10-22",
+      "due_date_planned": "2026-10-22",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "4.2"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": "Informe de pruebas de usabilidad",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_5",
+      "wbs": "4.5",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Ejecución de pruebas de rendimiento en entorno local",
+      "description": "Medir el comportamiento del sistema bajo el escenario de despliegue definido.",
+      "start_date_planned": "2026-10-22",
+      "due_date_planned": "2026-10-22",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "4.2"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": "Informe de pruebas de rendimiento en entorno local",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_6",
+      "wbs": "4.6",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Corrección de incidencias y estabilización",
+      "description": "Corregir defectos críticos y ejecutar regresión.",
+      "start_date_planned": "2026-10-23",
+      "due_date_planned": "2026-10-26",
+      "duration_workdays": 2,
+      "predecessors_wbs": [
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": "Registro de incidencias corregidas y versión estabilizada",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_7",
+      "wbs": "4.7",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Validación final de calidad",
+      "description": "Consolidar resultados y autorizar el paso a implantación.",
+      "start_date_planned": "2026-10-27",
+      "due_date_planned": "2026-10-27",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "4.6"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": "Informe consolidado de aseguramiento de la calidad",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 4"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_4_8",
+      "wbs": "4.8",
+      "column_id": "phase_4",
+      "phase_id": "phase_4",
+      "sprint_id": "sprint_5",
+      "type": "milestone",
+      "title": "Hito 4 – Versión aprobada para implantación",
+      "description": "Hito 4 – Versión aprobada para implantación",
+      "start_date_planned": "2026-10-27",
+      "due_date_planned": "2026-10-27",
+      "duration_workdays": 0,
+      "predecessors_wbs": [
+        "4.7"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m4",
+      "support_member_ids": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "deliverable": {
+        "name": null,
+        "required": false,
+        "counts_as_deliverable": false,
+        "classification": "milestone",
+        "acceptance_status": "not_applicable"
+      },
+      "evidence_required": [],
+      "labels": [
+        "HITO"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_5_1",
+      "wbs": "5.1",
+      "column_id": "phase_5",
+      "phase_id": "phase_5",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Preparación del paquete de despliegue",
+      "description": "Preparar artefactos necesarios para el despliegue local.",
+      "start_date_planned": "2026-10-28",
+      "due_date_planned": "2026-10-28",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "4.8"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Paquete de despliegue y guía de instalación",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 5"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_5_2",
+      "wbs": "5.2",
+      "column_id": "phase_5",
+      "phase_id": "phase_5",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Configuración de servidor y PostgreSQL local",
+      "description": "Configurar infraestructura, base de datos y parámetros del sistema.",
+      "start_date_planned": "2026-10-28",
+      "due_date_planned": "2026-10-28",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "4.8"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Entorno local/institucional configurado con PostgreSQL",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 5"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_5_3",
+      "wbs": "5.3",
+      "column_id": "phase_5",
+      "phase_id": "phase_5",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Implementación de respaldo y recuperación",
+      "description": "Implementar y comprobar backup y restauración.",
+      "start_date_planned": "2026-10-29",
+      "due_date_planned": "2026-10-29",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "5.2"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Procedimiento probado de respaldo y recuperación",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 5"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_5_4",
+      "wbs": "5.4",
+      "column_id": "phase_5",
+      "phase_id": "phase_5",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Validación de instalación en entorno limpio",
+      "description": "Comprobar que la instalación sea reproducible.",
+      "start_date_planned": "2026-10-29",
+      "due_date_planned": "2026-10-29",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "5.1",
+        "5.2"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Informe de validación de instalación en entorno limpio",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 5"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_5_5",
+      "wbs": "5.5",
+      "column_id": "phase_5",
+      "phase_id": "phase_5",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Despliegue de versión candidata",
+      "description": "Desplegar la versión candidata en el entorno previsto.",
+      "start_date_planned": "2026-10-30",
+      "due_date_planned": "2026-10-30",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "5.3",
+        "5.4"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Release Candidate desplegada y disponible",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 5"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_5_6",
+      "wbs": "5.6",
+      "column_id": "phase_5",
+      "phase_id": "phase_5",
+      "sprint_id": "sprint_5",
+      "type": "milestone",
+      "title": "Hito 5 – Despliegue completado",
+      "description": "Hito 5 – Despliegue completado",
+      "start_date_planned": "2026-10-30",
+      "due_date_planned": "2026-10-30",
+      "duration_workdays": 0,
+      "predecessors_wbs": [
+        "5.5"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m2",
+      "support_member_ids": [
+        "m1",
+        "m4"
+      ],
+      "deliverable": {
+        "name": null,
+        "required": false,
+        "counts_as_deliverable": false,
+        "classification": "milestone",
+        "acceptance_status": "not_applicable"
+      },
+      "evidence_required": [],
+      "labels": [
+        "HITO"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_6_1",
+      "wbs": "6.1",
+      "column_id": "phase_6",
+      "phase_id": "phase_6",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Consolidación de manuales de usuario y administración",
+      "description": "Consolidar la documentación de operación del sistema.",
+      "start_date_planned": "2026-11-02",
+      "due_date_planned": "2026-11-02",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "5.6"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Manual de Usuario y Manual de Administrador",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_6_2",
+      "wbs": "6.2",
+      "column_id": "phase_6",
+      "phase_id": "phase_6",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Consolidación de documentación técnica y código fuente",
+      "description": "Preparar la entrega técnica completa del aplicativo.",
+      "start_date_planned": "2026-11-02",
+      "due_date_planned": "2026-11-02",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "5.6"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Código fuente consolidado y documentación técnica de arquitectura, base de datos, API y despliegue",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_6_3",
+      "wbs": "6.3",
+      "column_id": "phase_6",
+      "phase_id": "phase_6",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Capacitación a usuarios designados",
+      "description": "Ejecutar la capacitación sobre operación y uso del aplicativo.",
+      "start_date_planned": "2026-11-03",
+      "due_date_planned": "2026-11-03",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "6.1"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Material de capacitación y registro de usuarios capacitados",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_6_4",
+      "wbs": "6.4",
+      "column_id": "phase_6",
+      "phase_id": "phase_6",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Validación institucional final",
+      "description": "Verificar el producto frente al alcance aprobado.",
+      "start_date_planned": "2026-11-03",
+      "due_date_planned": "2026-11-03",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "6.2"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Registro de validación institucional final",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_6_5",
+      "wbs": "6.5",
+      "column_id": "phase_6",
+      "phase_id": "phase_6",
+      "sprint_id": "sprint_5",
+      "type": "activity",
+      "title": "Entrega final, aceptación y lecciones aprendidas",
+      "description": "Realizar la entrega formal del producto y cerrar administrativamente el proyecto.",
+      "start_date_planned": "2026-11-04",
+      "due_date_planned": "2026-11-04",
+      "duration_workdays": 1,
+      "predecessors_wbs": [
+        "6.3",
+        "6.4"
+      ],
+      "execution_mode": "sequential_after_multiple",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": "Sistema funcional, código fuente, acta de entrega/aceptación, informe final y documento de lecciones aprendidas",
+        "required": true,
+        "counts_as_deliverable": true,
+        "classification": "activity_deliverable",
+        "acceptance_status": "pending_review"
+      },
+      "evidence_required": [
+        "archivo_principal_del_entregable",
+        "captura_o_diagrama_si_aplica",
+        "registro_de_revision"
+      ],
+      "labels": [
+        "ENTREGABLE",
+        "FASE 6"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "card_6_6",
+      "wbs": "6.6",
+      "column_id": "phase_6",
+      "phase_id": "phase_6",
+      "sprint_id": "sprint_5",
+      "type": "milestone",
+      "title": "Hito 6 – Proyecto cerrado",
+      "description": "Hito 6 – Proyecto cerrado",
+      "start_date_planned": "2026-11-04",
+      "due_date_planned": "2026-11-04",
+      "duration_workdays": 0,
+      "predecessors_wbs": [
+        "6.5"
+      ],
+      "execution_mode": "parallel",
+      "owner_member_id": "m1",
+      "support_member_ids": [
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "deliverable": {
+        "name": null,
+        "required": false,
+        "counts_as_deliverable": false,
+        "classification": "milestone",
+        "acceptance_status": "not_applicable"
+      },
+      "evidence_required": [],
+      "labels": [
+        "HITO"
+      ],
+      "status": "pending"
+    }
+  ],
+  "validation_summary": {
+    "activity_cards": 52,
+    "milestone_cards": 6,
+    "activity_cards_without_deliverable": [],
+    "contains_business_case_task": false,
+    "contains_project_charter_task": false,
+    "contains_commitment_record_task": false
+  }
+}

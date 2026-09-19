@@ -7,7 +7,7 @@ const externalImportService = require('../src/services/external-board-import.ser
 
 function readExample() {
   return JSON.parse(fs.readFileSync(
-    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    path.join(__dirname, 'fixtures', 'kanban-import-v1.1.json'),
     'utf8'
   ));
 }

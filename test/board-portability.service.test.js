@@ -225,7 +225,7 @@ test('file metadata only accepts JSON names and safe MIME types', () => {
 
 test('documented external project example is detected and normalized without importing it', () => {
   const example = fs.readFileSync(
-    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    path.join(__dirname, 'fixtures', 'kanban-import-v1.1.json'),
     'utf8'
   );
   const parsed = service.parseImportDocument(example);
@@ -237,18 +237,17 @@ test('documented external project example is detected and normalized without imp
   assert.equal(parsed.normalized.counts.dependencies, 63);
 });
 
-test('external project parser rejects unsupported versions, unknown fields and broken references', () => {
+test('external strict parser rejects unknown fields and broken references', () => {
   const example = JSON.parse(fs.readFileSync(
-    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    path.join(__dirname, 'fixtures', 'kanban-import-v1.1.json'),
     'utf8'
   ));
 
   const futureVersion = structuredClone(example);
   futureVersion.schema.version = '2.0';
-  assert.throws(
-    () => service.parseImportDocument(JSON.stringify(futureVersion)),
-    /versión 2.0.*kanban_import_v1/
-  );
+  const flexibleVersion = service.parseImportDocument(JSON.stringify(futureVersion));
+  assert.equal(flexibleVersion.kind, 'flexible_project');
+  assert.equal(flexibleVersion.formatVersion, '2.0');
 
   const extraProperty = structuredClone(example);
   extraProperty.members[0].is_admin = true;
@@ -286,7 +285,7 @@ test('external project preview enables a signed import without invoking a write'
 
   try {
     const rawDocument = fs.readFileSync(
-      path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+      path.join(__dirname, 'fixtures', 'kanban-import-v1.1.json'),
       'utf8'
     );
     const preview = await service.previewImport(7, 4, rawDocument, {
@@ -332,7 +331,7 @@ test('confirmed external project import converts data and passes safe project re
 
   try {
     const rawDocument = fs.readFileSync(
-      path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+      path.join(__dirname, 'fixtures', 'kanban-import-v1.1.json'),
       'utf8'
     );
     const previewToken = service.signPreview(rawDocument, 7, 4);

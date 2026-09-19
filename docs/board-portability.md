@@ -52,8 +52,8 @@ El ejemplo nativo que también puede descargarse desde la interfaz está en
 
 ## Compatibilidad con `kanban_import_v1` 1.1
 
-DexFlow reconoce, valida e importa el formato externo `kanban_import_v1` 1.1. Su archivo de referencia está
-en [`docs/examples/dexflow-board-v1.example.json`](examples/dexflow-board-v1.example.json). La
+DexFlow reconoce, valida e importa el formato externo `kanban_import_v1` 1.1. Su contrato se
+mantiene como una compatibilidad estricta y se verifica con una fixture de regresión. La
 previsualización muestra fases, tarjetas, participantes, etiquetas, checklists, dependencias,
 campos personalizados, recursos, sprints y entregables, además de las decisiones de mapeo.
 
@@ -79,14 +79,25 @@ de tarjeta y los entregables. Evidencia, clasificación, revisión y aceptación
 datos estructurados. La aceptación del entregable es independiente de la finalización de la tarjeta:
 una tarjeta completada puede continuar pendiente de revisión. Las dependencias `finish_to_start`
 también se importan después de convertir las referencias EDT/WBS en IDs internos, con validación de
-autorreferencias, duplicados y ciclos. La previsualización informa de forma exacta los datos que
-Los recursos se convierten a un catálogo independiente de usuarios y se vinculan con sus tarjetas.
-Los costos por tarjeta y el resumen financiero disponible por sprint se conservan con su moneda;
-las variaciones se calculan desde los importes planificados y reales. La previsualización informa de
-Las vistas recomendadas se crean sobre tarjetas autorizadas. Las políticas se conservan con la
-aplicación automática desactivada y las automatizaciones se importan exclusivamente como borradores
-que DexFlow no ejecuta.
+autorreferencias, duplicados y ciclos. Los recursos se convierten a un catálogo independiente de
+usuarios y se vinculan con sus tarjetas. Los costos por tarjeta y el resumen financiero disponible
+por sprint se conservan con su moneda; las variaciones se calculan desde los importes planificados y
+reales. Las vistas recomendadas se crean sobre tarjetas autorizadas. Las políticas se conservan con
+la aplicación automática desactivada y las automatizaciones se importan exclusivamente como
+borradores que DexFlow no ejecuta.
 La importación usa el mismo token temporal y la misma transacción atómica que el formato nativo.
+
+## Proyecto JSON flexible generado por IA
+
+DexFlow también puede importar un proyecto JSON que no use una versión fija. El objeto `schema` es
+opcional y sus valores son informativos. Para reconocerlo, el documento debe incluir un
+proyecto/tablero con nombre, al menos una colección de `columns`, `lists` o `phases`, y una colección
+de `cards` o `tasks`. Se aceptan esos aliases para facilitar la generación mediante IA.
+
+Solo se conservan campos conocidos: listas, tarjetas, descripciones, fechas, etiquetas, participantes
+como referencias, checklists simples, sprints y dependencias `finish_to_start`. Permisos,
+automatizaciones, adjuntos locales y campos desconocidos no se ejecutan ni otorgan acceso; la
+previsualización los advierte antes de crear un tablero privado nuevo.
 
 ## Miembros, comentarios y adjuntos
 

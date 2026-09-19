@@ -1058,11 +1058,11 @@
         <button class="modal-close" id="modal-board-import-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
-        <p class="board-import-intro">Importa una exportación JSON de DexFlow o revisa un formato externo compatible. El tablero no se creará hasta que confirmes.</p>
+        <p class="board-import-intro">Importa una exportación JSON de DexFlow, un formato externo estricto o un proyecto generado por IA. El tablero no se creará hasta que confirmes.</p>
         <div class="board-import-help" id="board-import-formats">
           <div>
             <strong>Formatos compatibles</strong>
-            <span>DexFlow 1.0 y Proyecto externo 1.1 se pueden revisar e importar.</span>
+            <span>DexFlow 1.0, Proyecto externo 1.1 y proyectos JSON flexibles generados por IA se pueden revisar e importar.</span>
           </div>
           <a href="examples/dexflow-board-v1.example.json" download>Descargar ejemplo de DexFlow</a>
           <details>
@@ -1070,7 +1070,8 @@
             <ul>
               <li><strong>DexFlow 1.0:</strong> encabezado <code>format: "dexflow-board"</code>.</li>
               <li><strong>Proyecto externo 1.1:</strong> encabezado <code>schema.name: "kanban_import_v1"</code>.</li>
-              <li>Extensión JSON, máximo 10 MB y una versión expresamente compatible.</li>
+              <li><strong>Proyecto JSON flexible:</strong> proyecto, al menos una lista o fase y una tarjeta o tarea. La versión del esquema es informativa.</li>
+              <li>Extensión JSON, máximo 10 MB. La previsualización indica los campos que DexFlow omitirá.</li>
             </ul>
           </details>
         </div>

@@ -227,7 +227,7 @@ test('board export/import round trip is complete, safe and atomic', {
   assert.equal(roundTripCard.comments[0].createdAt, '2026-09-10T10:00:00.000Z');
 
   const externalContents = fs.readFileSync(
-    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    path.join(__dirname, 'fixtures', 'kanban-import-v1.1.json'),
     'utf8'
   );
   const externalPreview = await portabilityService.previewImport(
@@ -308,6 +308,42 @@ test('board export/import round trip is complete, safe and atomic', {
     completed_pending_review: 17,
     members: 1,
     audited_imports: 1
+  });
+  const flexibleContents = fs.readFileSync(
+    path.join(__dirname, 'fixtures', 'ai-project-v2.json'),
+    'utf8'
+  );
+  const flexiblePreview = await portabilityService.previewImport(
+    owner.id,
+    owner.workspace_id,
+    flexibleContents,
+    { fileName: 'proyecto-ia.json', mimeType: 'application/json' }
+  );
+  assert.equal(flexiblePreview.formatLabel, 'Proyecto JSON flexible');
+  const flexibleImport = await portabilityService.importBoard(
+    owner.id,
+    owner.workspace_id,
+    flexibleContents,
+    flexiblePreview.previewToken,
+    { fileName: 'proyecto-ia.json', mimeType: 'application/json' }
+  );
+  const flexibleData = await pool.query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM tasks WHERE board_id = $1) AS cards,
+       (SELECT COUNT(*)::int FROM columns WHERE board_id = $1) AS lists,
+       (SELECT COUNT(*)::int FROM project_participants WHERE board_id = $1) AS participants,
+       (SELECT COUNT(*)::int FROM project_sprints WHERE board_id = $1) AS sprints,
+       (SELECT COUNT(*)::int FROM card_dependencies WHERE board_id = $1) AS dependencies,
+       (SELECT source_version FROM board_project_settings WHERE board_id = $1) AS source_version`,
+    [flexibleImport.board.id]
+  );
+  assert.deepEqual(flexibleData.rows[0], {
+    cards: 61,
+    lists: 7,
+    participants: 5,
+    sprints: 5,
+    dependencies: 77,
+    source_version: '2.0'
   });
   const importedProjectTools = await projectToolsService.listTools(
     owner.id,

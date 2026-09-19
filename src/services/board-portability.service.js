@@ -4,6 +4,7 @@ const config = require('../config/env');
 const portabilityRepository = require('../repositories/board-portability.repository');
 const boardAccessService = require('./board-access.service');
 const externalBoardImportService = require('./external-board-import.service');
+const flexibleProjectImportService = require('./flexible-project-import.service');
 const logger = require('../utils/logger');
 const { NotFoundError, ValidationError } = require('../errors/AppError');
 const {
@@ -47,11 +48,24 @@ const importFormats = [
     detect(document) {
       const header = externalProjectHeaderSchema.safeParse(document);
       return header.success && header.data.schema.name === EXTERNAL_PROJECT_FORMAT
+        && header.data.schema.version === EXTERNAL_PROJECT_VERSION
         ? header.data.schema.version
         : null;
     },
     parse(document) {
       return externalBoardImportService.parseExternalProjectDocument(document);
+    }
+  },
+  {
+    kind: 'flexible_project',
+    name: 'ai-project-json',
+    supportedVersion: null,
+    detect(document) {
+      if (!flexibleProjectImportService.isFlexibleProjectDocument(document)) return null;
+      return typeof document.schema?.version === 'string' ? document.schema.version : 'sin versión';
+    },
+    parse(document) {
+      return flexibleProjectImportService.parseFlexibleProjectDocument(document);
     }
   }
 ];
@@ -411,7 +425,7 @@ function parseImportDocument(rawDocument) {
     );
   }
   const detectedVersion = format.detect(untrustedDocument);
-  if (detectedVersion !== format.supportedVersion) {
+  if (format.supportedVersion && detectedVersion !== format.supportedVersion) {
     throw new ValidationError(
       `Este archivo utiliza la versión ${detectedVersion} del formato ${format.name}. `
       + `La versión compatible es ${format.supportedVersion}.`
@@ -571,6 +585,9 @@ async function previewImport(userId, workspaceId, rawDocument, fileMetadata) {
   if (parsedImport.kind === 'external_project') {
     return previewExternalProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport);
   }
+  if (parsedImport.kind === 'flexible_project') {
+    return previewFlexibleProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport);
+  }
   const { document, counts: referenceCounts } = parsedImport;
   const context = await portabilityRepository.getWorkspaceImportContext(
     userId,
@@ -608,6 +625,48 @@ async function previewImport(userId, workspaceId, rawDocument, fileMetadata) {
     detectionMessage: 'Exportación de DexFlow detectada. Se conservarán todos los datos compatibles.',
     exportedAt: document.exportedAt,
     sourceDateLabel: 'Exportado',
+    boardName: document.board.name,
+    proposedName,
+    counts,
+    warnings,
+    mappingDecisions: [],
+    canImport: true,
+    previewToken: signPreview(rawDocument, userId, workspaceId)
+  };
+}
+
+async function previewFlexibleProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport) {
+  const { document, counts: referenceCounts, warnings: importWarnings, normalized } = parsedImport;
+  const context = await portabilityRepository.getWorkspaceImportContext(
+    userId,
+    workspaceId,
+    document.board.members.map((member) => member.email)
+  );
+  if (!context) {
+    throw new NotFoundError('Espacio de trabajo no encontrado o no puedes crear tableros en él.');
+  }
+  const resolvedEmails = new Set(context.users.map((user) => user.email));
+  const unresolvedMembers = document.board.members.filter(
+    (member) => !resolvedEmails.has(member.email.toLowerCase())
+  );
+  const proposedName = await portabilityRepository.findAvailableBoardName(workspaceId, document.board.name);
+  const counts = {
+    ...getPreviewCounts(document, referenceCounts),
+    membersResolved: document.board.members.length - unresolvedMembers.length,
+    membersUnresolved: unresolvedMembers.length
+  };
+  const warnings = [...importWarnings];
+  if (unresolvedMembers.length > 0) {
+    warnings.push(`${unresolvedMembers.length} participante(s) con correo no existen en el espacio seleccionado.`);
+  }
+  return {
+    file: { name: metadata.fileName, sizeBytes: Buffer.byteLength(rawDocument, 'utf8') },
+    format: normalized.format,
+    formatVersion: normalized.formatVersion,
+    formatLabel: 'Proyecto JSON flexible',
+    detectionMessage: 'Proyecto generado por IA detectado. Revisa los campos que DexFlow podrá importar.',
+    exportedAt: document.exportedAt,
+    sourceDateLabel: 'Fecha de inicio',
     boardName: document.board.name,
     proposedName,
     counts,
@@ -690,7 +749,13 @@ async function importBoard(userId, workspaceId, rawDocument, previewToken, fileM
     verifyPreviewToken(previewToken, rawDocument, userId, workspaceId);
     const conversion = parsedImport.kind === 'external_project'
       ? externalBoardImportService.buildNativeImportDocument(parsedImport.document)
-      : null;
+      : parsedImport.kind === 'flexible_project'
+        ? {
+          document: parsedImport.document,
+          projectReferences: parsedImport.projectReferences,
+          warnings: parsedImport.warnings
+        }
+        : null;
     document = conversion?.document || parsedImport.document;
     const referenceCounts = conversion
       ? validatePortableReferences(document)
