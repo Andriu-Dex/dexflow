@@ -8,6 +8,7 @@ process.env.JWT_SECRET ||= 'test-secret-that-is-not-used-in-production';
 const rateLimitAdapter = require('../src/integrations/rate-limit.adapter');
 const userRepository = require('../src/repositories/users.repository');
 const portabilityService = require('../src/services/board-portability.service');
+const { ValidationError } = require('../src/errors/AppError');
 const config = require('../src/config/env');
 const pool = require('../src/config/database');
 
@@ -124,5 +125,31 @@ test('confirmed import passes the preview token and returns 201', async () => {
       { fileName: 'tablero.json', mimeType: 'application/json' }
     ]);
     assert.equal(body.data.board.id, 33);
+  });
+});
+
+test('import validation responses provide a safe correction topic without technical paths', async () => {
+  portabilityService.previewImport = async () => {
+    throw new ValidationError(
+      'El correo electrónico de “Responsable del proyecto” no es válido. Usa un correo válido o déjalo como null.',
+      'members'
+    );
+  };
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/boards/import/preview?workspace_id=15`, {
+      method: 'POST',
+      headers: {
+        Authorization: authenticationHeader(),
+        'Content-Type': 'application/json',
+        'X-Import-Filename': 'proyecto.json',
+        'X-Import-Mime': 'application/json'
+      },
+      body: '{"project":"Ejemplo"}'
+    });
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.help_topic, 'members');
+    assert.doesNotMatch(body.error.message, /board\.members|expected string/);
   });
 });

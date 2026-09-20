@@ -324,7 +324,10 @@ function validatePortableReferences(document) {
   const subjects = new Set(board.subjects.map((subject) => subject.externalId));
   const priorities = new Set(board.priorities.map((priority) => priority.externalId));
   const labels = new Set(board.labels.map((label) => label.externalId));
-  ensureUnique(board.members.map((member) => member.email), 'La lista de miembros');
+  ensureUnique(
+    board.members.map((member) => member.email).filter(Boolean),
+    'La lista de miembros'
+  );
   ensureUnique(board.subjects.map((subject) => subject.name), 'Las materias');
   ensureUnique(board.priorities.map((priority) => priority.name), 'Las prioridades');
   ensureUnique(board.labels.map((label) => label.name), 'Las etiquetas');
@@ -407,28 +410,90 @@ function validatePortableReferences(document) {
   return { cardCount, checklistCount, checklistItemCount, attachmentCount, commentCount };
 }
 
+function getNativeCardForPath(document, path) {
+  if (path[0] !== 'board' || path[1] !== 'lists' || path[3] !== 'cards') return null;
+  return document?.board?.lists?.[path[2]]?.cards?.[path[4]] || null;
+}
+
+function getImportValidationMessage(issue, document) {
+  const path = issue.path || [];
+  if (path[0] === 'board' && path[1] === 'members' && Number.isInteger(path[2]) && path[3] === 'email') {
+    const member = document?.board?.members?.[path[2]];
+    const memberName = typeof member?.displayName === 'string' ? ` de “${member.displayName}”` : '';
+    return {
+      message: `El correo electrónico${memberName} no es válido. Usa un correo válido o deja el valor como null si solo es una persona de referencia.`,
+      helpTopic: 'members'
+    };
+  }
+
+  const card = getNativeCardForPath(document, path);
+  if (card && ['startAt', 'dueAt', 'completedAt'].includes(path.at(-1))) {
+    return {
+      message: `Revisa las fechas de la tarjeta “${card.name}”. Deben usar fecha y hora completas con zona horaria, por ejemplo 2026-09-19T14:00:00.000Z.`,
+      helpTopic: 'dates'
+    };
+  }
+  if (card && path.at(-1) === 'name') {
+    return {
+      message: 'Una tarjeta necesita un nombre. Corrige el nombre vacío y vuelve a importar el archivo.',
+      helpTopic: 'basics'
+    };
+  }
+  if (path.includes('lists')) {
+    return {
+      message: 'Revisa una de las listas o tarjetas del archivo. Cada lista necesita un nombre y cada tarjeta debe tener los datos básicos completos.',
+      helpTopic: 'basics'
+    };
+  }
+  if (path[0] === 'board' && path[1] === 'settings' && path[2] === 'backgroundValue') {
+    return {
+      message: 'El fondo del tablero no es válido. Usa un color hexadecimal o un degradado de DexFlow, sin enlaces externos.',
+      helpTopic: 'basics'
+    };
+  }
+  if (path[0] === 'board') {
+    return {
+      message: 'Revisa la información principal del tablero. Corrige el dato señalado en la guía y vuelve a intentarlo.',
+      helpTopic: 'basics'
+    };
+  }
+  return {
+    message: 'El archivo tiene un dato que DexFlow no puede usar. Revisa la guía y vuelve a intentarlo.',
+    helpTopic: 'basics'
+  };
+}
+
+function getImportHelpTopic(message) {
+  const normalizedMessage = String(message || '').toLocaleLowerCase('es');
+  if (/correo|miembro|participante|responsable/.test(normalizedMessage)) return 'members';
+  if (/fecha|vencimiento|inicio|zona horaria/.test(normalizedMessage)) return 'dates';
+  return 'basics';
+}
+
 function parseImportDocument(rawDocument) {
   if (Buffer.byteLength(rawDocument, 'utf8') > MAX_BOARD_IMPORT_BYTES) {
-    throw new ValidationError('El archivo supera el límite de 10 MB.');
+    throw new ValidationError('El archivo supera el límite de 10 MB.', 'basics');
   }
   let untrustedDocument;
   try {
     untrustedDocument = JSON.parse(rawDocument);
   } catch {
-    throw new ValidationError('El archivo está dañado o no contiene JSON válido.');
+    throw new ValidationError('El archivo está dañado o no contiene JSON válido. Revisa las comas, llaves y comillas antes de intentarlo de nuevo.', 'basics');
   }
   validateJsonComplexity(untrustedDocument);
   const format = importFormats.find((candidate) => candidate.detect(untrustedDocument) !== null);
   if (!format) {
     throw new ValidationError(
-      'El archivo seleccionado no contiene un tablero compatible con DexFlow ni corresponde a un formato JSON admitido.'
+      'El archivo no tiene un proyecto que DexFlow pueda reconocer. Incluye un nombre, al menos una lista o fase y una tarjeta o tarea.',
+      'basics'
     );
   }
   const detectedVersion = format.detect(untrustedDocument);
   if (format.supportedVersion && detectedVersion !== format.supportedVersion) {
     throw new ValidationError(
       `Este archivo utiliza la versión ${detectedVersion} del formato ${format.name}. `
-      + `La versión compatible es ${format.supportedVersion}.`
+      + `La versión compatible es ${format.supportedVersion}.`,
+      'basics'
     );
   }
   try {
@@ -441,8 +506,11 @@ function parseImportDocument(rawDocument) {
   } catch (error) {
     if (error.name === 'ZodError') {
       const issue = error.issues[0];
-      const path = issue.path.length ? ` en ${issue.path.join('.')}` : '';
-      throw new ValidationError(`El archivo contiene datos inválidos${path}: ${issue.message}`);
+      const translated = getImportValidationMessage(issue, untrustedDocument);
+      throw new ValidationError(translated.message, translated.helpTopic);
+    }
+    if (error instanceof ValidationError && !error.helpTopic) {
+      error.helpTopic = getImportHelpTopic(error.message);
     }
     throw error;
   }
@@ -589,24 +657,30 @@ async function previewImport(userId, workspaceId, rawDocument, fileMetadata) {
     return previewFlexibleProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport);
   }
   const { document, counts: referenceCounts } = parsedImport;
+  const membersWithEmail = document.board.members.filter((member) => member.email);
   const context = await portabilityRepository.getWorkspaceImportContext(
     userId,
     workspaceId,
-    document.board.members.map((member) => member.email)
+    membersWithEmail.map((member) => member.email)
   );
   if (!context) {
     throw new NotFoundError('Espacio de trabajo no encontrado o no puedes crear tableros en él.');
   }
   const resolvedEmails = new Set(context.users.map((user) => user.email));
-  const unresolvedMembers = document.board.members.filter(
+  const unresolvedMembers = membersWithEmail.filter(
     (member) => !resolvedEmails.has(member.email.toLowerCase())
   );
+  const membersWithoutEmail = document.board.members.length - membersWithEmail.length;
   const counts = {
     ...getPreviewCounts(document, referenceCounts),
-    membersResolved: document.board.members.length - unresolvedMembers.length,
-    membersUnresolved: unresolvedMembers.length
+    membersResolved: membersWithEmail.length - unresolvedMembers.length,
+    membersUnresolved: unresolvedMembers.length,
+    membersWithoutEmail
   };
   const warnings = [];
+  if (membersWithoutEmail > 0) {
+    warnings.push(`${membersWithoutEmail} persona(s) no tienen correo. Se conservarán como referencia, pero no recibirán acceso al tablero.`);
+  }
   if (unresolvedMembers.length > 0) {
     warnings.push(`${unresolvedMembers.length} miembro(s) no existen en el espacio y no serán asignados.`);
   }
@@ -637,25 +711,30 @@ async function previewImport(userId, workspaceId, rawDocument, fileMetadata) {
 
 async function previewFlexibleProjectImport(userId, workspaceId, rawDocument, metadata, parsedImport) {
   const { document, counts: referenceCounts, warnings: importWarnings, normalized } = parsedImport;
+  const membersWithEmail = document.board.members.filter((member) => member.email);
   const context = await portabilityRepository.getWorkspaceImportContext(
     userId,
     workspaceId,
-    document.board.members.map((member) => member.email)
+    membersWithEmail.map((member) => member.email)
   );
   if (!context) {
     throw new NotFoundError('Espacio de trabajo no encontrado o no puedes crear tableros en él.');
   }
   const resolvedEmails = new Set(context.users.map((user) => user.email));
-  const unresolvedMembers = document.board.members.filter(
+  const unresolvedMembers = membersWithEmail.filter(
     (member) => !resolvedEmails.has(member.email.toLowerCase())
   );
   const proposedName = await portabilityRepository.findAvailableBoardName(workspaceId, document.board.name);
   const counts = {
     ...getPreviewCounts(document, referenceCounts),
-    membersResolved: document.board.members.length - unresolvedMembers.length,
-    membersUnresolved: unresolvedMembers.length
+    membersResolved: membersWithEmail.length - unresolvedMembers.length,
+    membersUnresolved: unresolvedMembers.length,
+    membersWithoutEmail: document.board.members.length - membersWithEmail.length
   };
   const warnings = [...importWarnings];
+  if (counts.membersWithoutEmail > 0) {
+    warnings.push(`${counts.membersWithoutEmail} participante(s) no tienen correo y se conservarán solo como referencia.`);
+  }
   if (unresolvedMembers.length > 0) {
     warnings.push(`${unresolvedMembers.length} participante(s) con correo no existen en el espacio seleccionado.`);
   }
@@ -770,13 +849,17 @@ async function importBoard(userId, workspaceId, rawDocument, previewToken, fileM
       throw new NotFoundError('Espacio de trabajo no encontrado o no puedes crear tableros en él.');
     }
     const resolvedReferences = new Set(result.resolvedMemberReferenceIds);
+    const membersWithoutEmail = document.board.members.filter((member) => !member.email);
     const unresolvedMembers = document.board.members.filter(
-      (member) => !resolvedReferences.has(member.externalId)
+      (member) => member.email && !resolvedReferences.has(member.externalId)
     );
     const counts = getPreviewCounts(document, referenceCounts);
     const warnings = [...(conversion?.warnings || [])];
     if (unresolvedMembers.length > 0) {
       warnings.push(`${unresolvedMembers.length} miembro(s) no pudieron vincularse y se omitieron.`);
+    }
+    if (membersWithoutEmail.length > 0) {
+      warnings.push(`${membersWithoutEmail.length} persona(s) sin correo se conservaron como referencia y no recibieron acceso al tablero.`);
     }
     if (counts.nonPortableFiles > 0) {
       warnings.push(`${counts.nonPortableFiles} archivo(s) privado(s) no se recrearon.`);
@@ -786,7 +869,7 @@ async function importBoard(userId, workspaceId, rawDocument, previewToken, fileM
       counts: {
         ...result.counts,
         membersLinked: result.resolvedMemberReferenceIds.length,
-        membersSkipped: unresolvedMembers.length,
+        membersSkipped: unresolvedMembers.length + membersWithoutEmail.length,
         privateFilesSkipped: counts.nonPortableFiles
       },
       warnings

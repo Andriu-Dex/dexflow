@@ -52,7 +52,7 @@ test('flexible project import accepts aliases and an arbitrary schema version', 
 test('flexible project import rejects missing structure, foreign lists and cycles', () => {
   assert.throws(
     () => portabilityService.parseImportDocument(JSON.stringify({ project: { name: 'Vacío' } })),
-    /no contiene un tablero compatible/
+    /proyecto que DexFlow pueda reconocer/
   );
 
   const foreignList = {

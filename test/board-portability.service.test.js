@@ -146,12 +146,15 @@ test('parser validates references, duplicates, unknown fields and versions', () 
 
   const extraProperty = structuredClone(valid);
   extraProperty.board.lists[0].cards[0].databaseId = 123;
-  assert.throws(() => service.parseImportDocument(JSON.stringify(extraProperty)), /datos inválidos/);
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(extraProperty)),
+    /Revisa una de las listas o tarjetas/
+  );
 
   const unsafeBackground = structuredClone(valid);
   unsafeBackground.board.settings.backgroundType = 'gradient';
   unsafeBackground.board.settings.backgroundValue = 'url(https://tracker.example/pixel)';
-  assert.throws(() => service.parseImportDocument(JSON.stringify(unsafeBackground)), /fondo portable/);
+  assert.throws(() => service.parseImportDocument(JSON.stringify(unsafeBackground)), /fondo del tablero no es válido/);
 
   const futureVersion = structuredClone(valid);
   futureVersion.formatVersion = '2.0';
@@ -162,7 +165,7 @@ test('parser rejects broken and incomplete JSON without modifying data', () => {
   assert.throws(() => service.parseImportDocument('{"format":'), /JSON válido/);
   assert.throws(
     () => service.parseImportDocument(JSON.stringify({ format: 'dexflow-board' })),
-    /tablero compatible/
+    /proyecto que DexFlow pueda reconocer/
   );
 
   let deeplyNested = { format: 'dexflow-board', formatVersion: '1.0' };
@@ -198,7 +201,45 @@ test('format accepts empty and multiple ordered lists, cards and checklists', ()
 
   const longDescription = structuredClone(base);
   longDescription.board.lists[0].cards[0].description = 'x'.repeat(20001);
-  assert.throws(() => service.parseImportDocument(JSON.stringify(longDescription)), /datos inválidos/);
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(longDescription)),
+    /Revisa una de las listas o tarjetas/
+  );
+});
+
+test('native imports retain people without email as references and explain malformed member emails', async () => {
+  const document = service.buildExportDocument(exportFixture(), new Date('2026-09-17T10:00:00.000Z'));
+  document.board.members[0].email = null;
+  assert.doesNotThrow(() => service.parseImportDocument(JSON.stringify(document)));
+
+  const originalGetContext = portabilityRepository.getWorkspaceImportContext;
+  const originalFindName = portabilityRepository.findAvailableBoardName;
+  portabilityRepository.getWorkspaceImportContext = async (_userId, _workspaceId, emails) => {
+    assert.deepEqual(emails, ['bea@example.test']);
+    return { workspace: { id: 4 }, users: [] };
+  };
+  portabilityRepository.findAvailableBoardName = async () => 'Proyecto importado';
+  try {
+    const preview = await service.previewImport(7, 4, JSON.stringify(document), {
+      fileName: 'proyecto.json',
+      mimeType: 'application/json'
+    });
+    assert.equal(preview.counts.membersWithoutEmail, 1);
+    assert.match(preview.warnings.join(' '), /como referencia/);
+  } finally {
+    portabilityRepository.getWorkspaceImportContext = originalGetContext;
+    portabilityRepository.findAvailableBoardName = originalFindName;
+  }
+
+  const invalidEmail = structuredClone(document);
+  invalidEmail.board.members[0].email = 'correo-invalido';
+  assert.throws(
+    () => service.parseImportDocument(JSON.stringify(invalidEmail)),
+    (error) => error.helpTopic === 'members'
+      && /correo electrónico.*no es válido/.test(error.message)
+      && !error.message.includes('board.members')
+      && !error.message.includes('expected string')
+  );
 });
 
 test('preview tokens are bound to the exact file, user and workspace', () => {
@@ -237,6 +278,17 @@ test('documented external project example is detected and normalized without imp
   assert.equal(parsed.normalized.counts.dependencies, 63);
 });
 
+test('the DexFlow example file is a valid native import with reference-only members', () => {
+  const example = fs.readFileSync(
+    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    'utf8'
+  );
+  const parsed = service.parseImportDocument(example);
+  assert.equal(parsed.kind, 'native');
+  assert.equal(parsed.counts.cardCount, 66);
+  assert.equal(parsed.document.board.members.some((member) => member.email === null), true);
+});
+
 test('external strict parser rejects unknown fields and broken references', () => {
   const example = JSON.parse(fs.readFileSync(
     path.join(__dirname, 'fixtures', 'kanban-import-v1.1.json'),
@@ -253,7 +305,7 @@ test('external strict parser rejects unknown fields and broken references', () =
   extraProperty.members[0].is_admin = true;
   assert.throws(
     () => service.parseImportDocument(JSON.stringify(extraProperty)),
-    /datos inválidos.*members.0/
+    /El archivo tiene un dato que DexFlow no puede usar/
   );
 
   const missingPhase = structuredClone(example);

@@ -63,7 +63,7 @@ const boardSettingsSchema = z.object({
 const memberSchema = z.object({
   externalId: externalIdSchema,
   displayName: z.string().trim().min(1).max(100),
-  email: z.string().trim().toLowerCase().email().max(255)
+  email: z.string().trim().toLowerCase().email().max(255).nullable()
 }).strict();
 
 const catalogSchema = z.object({
@@ -156,7 +156,7 @@ const cardSchema = z.object({
   priorityId: nullableReferenceSchema,
   labelIds: z.array(externalIdSchema).max(BOARD_IMPORT_LIMITS.cardLabels),
   memberReferenceIds: z.array(externalIdSchema).max(BOARD_IMPORT_LIMITS.cardMembers),
-  legacyAssignee: z.string().max(100),
+  legacyAssignee: z.string().max(255),
   startAt: nullableDateTimeSchema,
   dueAt: nullableDateTimeSchema,
   timezone: z.string().trim().min(1).max(64).nullable(),

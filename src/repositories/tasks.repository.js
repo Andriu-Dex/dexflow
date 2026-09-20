@@ -83,6 +83,20 @@ const commentCountJoin = `
   ) comment_summary ON TRUE
 `;
 
+const attachmentCountSelection = `
+  COALESCE(attachment_summary.total, 0)::int AS attachment_count
+`;
+
+const attachmentCountJoin = `
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*) AS total
+    FROM attachments attachment
+    WHERE attachment.task_id = t.id
+      AND attachment.board_id = t.board_id
+      AND attachment.status = 'ready'
+  ) attachment_summary ON TRUE
+`;
+
 const coverSelection = `
   cover_attachment.provider_key AS cover_provider_key,
   cover_attachment.extension AS cover_extension,
@@ -106,7 +120,7 @@ async function findAllActive(userId, boardId, database = pool) {
   const result = await database.query(`
     SELECT t.*, c.name as column_name, s.name as subject_name, s.color as subject_color,
       p.name as priority_name, p.color as priority_color, p.icon as priority_icon,
-      ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}, ${commentCountSelection},
+      ${memberSelection}, ${labelSelection}, ${checklistProgressSelection}, ${commentCountSelection}, ${attachmentCountSelection},
       ${coverSelection}
     FROM tasks t
     LEFT JOIN columns c ON t.column_id = c.id
@@ -116,6 +130,7 @@ async function findAllActive(userId, boardId, database = pool) {
     ${labelJoin}
     ${checklistProgressJoin}
     ${commentCountJoin}
+    ${attachmentCountJoin}
     ${coverJoin}
     WHERE t.${scope.column} = $1 AND t.deleted_at IS NULL
     ORDER BY c.position_order ASC, c.id ASC, t.position_order ASC, t.created_at ASC, t.id ASC

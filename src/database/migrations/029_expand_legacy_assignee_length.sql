@@ -1,0 +1,2 @@
+ALTER TABLE tasks
+  ALTER COLUMN assignee TYPE VARCHAR(255);

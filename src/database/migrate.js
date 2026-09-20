@@ -116,6 +116,10 @@ const migrations = [
   {
     name: '028_add_project_views_and_rules',
     path: path.join(__dirname, 'migrations', '028_add_project_views_and_rules.sql')
+  },
+  {
+    name: '029_expand_legacy_assignee_length',
+    path: path.join(__dirname, 'migrations', '029_expand_legacy_assignee_length.sql')
   }
 ];
 

@@ -1058,19 +1058,19 @@
         <button class="modal-close" id="modal-board-import-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
-        <p class="board-import-intro">Importa una exportación JSON de DexFlow, un formato externo estricto o un proyecto generado por IA. El tablero no se creará hasta que confirmes.</p>
+        <p class="board-import-intro">Importa una exportación de DexFlow o un proyecto JSON creado con IA. Revisarás el resultado antes de crear un tablero nuevo.</p>
         <div class="board-import-help" id="board-import-formats">
           <div>
-            <strong>Formatos compatibles</strong>
-            <span>DexFlow 1.0, Proyecto externo 1.1 y proyectos JSON flexibles generados por IA se pueden revisar e importar.</span>
+            <strong>¿Qué puedo importar?</strong>
+            <span>Una exportación de DexFlow o un proyecto con nombre, listas o fases y tareas. Para un proyecto creado con IA no necesitas usar un nombre o versión de esquema específicos.</span>
           </div>
+          <button class="btn btn-ghost btn-sm board-import-guide-button" id="board-import-guide-open" type="button"><i class="fas fa-circle-question" aria-hidden="true"></i> ¿Cómo preparar mi archivo JSON?</button>
           <a href="examples/dexflow-board-v1.example.json" download>Descargar ejemplo de DexFlow</a>
           <details>
-            <summary>Consultar requisitos del archivo</summary>
+            <summary>Compatibilidad avanzada</summary>
             <ul>
-              <li><strong>DexFlow 1.0:</strong> encabezado <code>format: "dexflow-board"</code>.</li>
-              <li><strong>Proyecto externo 1.1:</strong> encabezado <code>schema.name: "kanban_import_v1"</code>.</li>
-              <li><strong>Proyecto JSON flexible:</strong> proyecto, al menos una lista o fase y una tarjeta o tarea. La versión del esquema es informativa.</li>
+              <li><strong>Exportación DexFlow 1.0:</strong> conserva el encabezado <code>format: "dexflow-board"</code>.</li>
+              <li><strong>Proyecto externo 1.1:</strong> es una compatibilidad para integraciones que ya usan <code>schema.name: "kanban_import_v1"</code>.</li>
               <li>Extensión JSON, máximo 10 MB. La previsualización indica los campos que DexFlow omitirá.</li>
             </ul>
           </details>
@@ -1082,6 +1082,7 @@
           <input id="board-import-file" type="file" accept=".json,application/json,text/json" hidden>
         </label>
         <div id="board-import-status" class="board-import-status" role="status" aria-live="polite"></div>
+        <button id="board-import-error-help" class="btn btn-ghost btn-sm board-import-error-help hidden" type="button"><i class="fas fa-book-open" aria-hidden="true"></i> Ver cómo corregirlo</button>
         <section id="board-import-preview" class="board-import-preview hidden" aria-labelledby="board-import-preview-title">
           <div class="board-import-preview-heading">
             <div>
@@ -1102,6 +1103,69 @@
       <div class="modal-footer">
         <button class="btn btn-ghost" id="modal-board-import-cancel" type="button">Cancelar</button>
         <button class="btn btn-accent" id="modal-board-import-confirm" type="button" disabled><i class="fas fa-file-import"></i> Importar tablero</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-board-import-guide" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="board-import-guide-title">
+    <div class="modal board-import-guide-modal">
+      <div class="modal-header">
+        <h2 id="board-import-guide-title"><i class="fas fa-book-open" aria-hidden="true"></i> Preparar un archivo JSON</h2>
+        <button class="modal-close" id="modal-board-import-guide-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body board-import-guide-content">
+        <section id="board-import-guide-basics">
+          <h3>Lo mínimo que necesita tu proyecto</h3>
+          <p>Incluye un nombre de proyecto, al menos una lista o fase y una tarea. Puedes usar nombres comunes como <code>project</code>, <code>phases</code>, <code>lists</code>, <code>tasks</code> o <code>cards</code>.</p>
+        </section>
+        <section id="board-import-guide-members">
+          <h3>Personas y responsables</h3>
+          <p>Usa un correo válido solo si quieres vincular a una persona existente y darle acceso al tablero. Si no tienes su correo, déjalo como <code>null</code>: DexFlow conservará su nombre como referencia, sin otorgarle acceso.</p>
+          <pre><code>{ "displayName": "Responsable del proyecto", "email": null }</code></pre>
+        </section>
+        <section id="board-import-guide-dates">
+          <h3>Fechas</h3>
+          <p>Para horas exactas, usa fecha, hora y zona horaria: <code>2026-09-19T14:00:00.000Z</code>. Si una tarea no tiene fecha, puedes omitirla o usar <code>null</code>.</p>
+        </section>
+        <section>
+          <h3>Qué se conserva</h3>
+          <p>DexFlow importa listas, tarjetas, descripciones, etiquetas, fechas, responsables reconocidos y enlaces. Los archivos locales, automatizaciones ejecutables y campos que el sistema no reconoce se muestran como advertencia y no se ejecutan.</p>
+        </section>
+        <section id="board-import-guide-ai-prompt">
+          <h3>Prompt para tu asistente de IA</h3>
+          <p>Pídele un JSON de proyecto con nombre, fases o listas y tareas. No le exijas un nombre o versión fija de esquema. Incluye correos únicamente cuando quieras dar acceso a usuarios existentes de DexFlow; en los demás casos usa <code>null</code>.</p>
+          <pre><code id="board-import-guide-prompt">Genera un JSON de proyecto con nombre, fases o listas y tareas. Incluye responsables con displayName y email solo si existe y debe recibir acceso a DexFlow; si no, usa email: null. No uses una versión de esquema fija.</code></pre>
+          <button id="board-import-guide-copy-prompt" class="btn btn-ghost btn-sm" type="button"><i class="fas fa-copy" aria-hidden="true"></i> Copiar prompt</button>
+        </section>
+      </div>
+      <div class="modal-footer"><button class="btn btn-accent" id="modal-board-import-guide-done" type="button">Entendido</button></div>
+    </div>
+  </div>
+
+  <div id="modal-card-attachments" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="card-attachments-title">
+    <div class="modal card-attachments-modal">
+      <div class="modal-header">
+        <h2 id="card-attachments-title"><i class="fas fa-paperclip" aria-hidden="true"></i> Adjuntos</h2>
+        <button class="modal-close" id="modal-card-attachments-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <p id="card-attachments-description" class="form-help"></p>
+        <div id="card-attachments-list" class="card-attachments-list" aria-live="polite"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-ghost" id="modal-card-attachments-done" type="button">Cerrar</button></div>
+    </div>
+  </div>
+
+  <div id="modal-attachment-viewer" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="attachment-viewer-title">
+    <div class="modal attachment-viewer-modal">
+      <div class="modal-header">
+        <h2 id="attachment-viewer-title">Previsualizar adjunto</h2>
+        <button class="modal-close" id="modal-attachment-viewer-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div id="attachment-viewer-content" class="modal-body attachment-viewer-content" aria-live="polite"></div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="attachment-viewer-download" type="button"><i class="fas fa-download" aria-hidden="true"></i> Descargar</button>
+        <button class="btn btn-accent" id="modal-attachment-viewer-done" type="button">Cerrar</button>
       </div>
     </div>
   </div>

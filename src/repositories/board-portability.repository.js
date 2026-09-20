@@ -156,7 +156,9 @@ async function getWorkspaceImportContext(userId, workspaceId, memberEmails, data
     [userId, workspaceId]
   );
   if (accessResult.rowCount === 0) return null;
-  const normalizedEmails = [...new Set(memberEmails.map((email) => email.toLowerCase()))];
+  const normalizedEmails = [...new Set(
+    memberEmails.filter((email) => typeof email === 'string' && email).map((email) => email.toLowerCase())
+  )];
   const usersResult = normalizedEmails.length === 0
     ? { rows: [] }
     : await database.query(
@@ -227,6 +229,7 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
     const usersByEmail = new Map(context.users.map((user) => [user.email, user]));
     const memberIdMap = new Map();
     for (const member of document.board.members) {
+      if (!member.email) continue;
       const matchedUser = usersByEmail.get(member.email.toLowerCase());
       if (!matchedUser) continue;
       memberIdMap.set(member.externalId, matchedUser.id);

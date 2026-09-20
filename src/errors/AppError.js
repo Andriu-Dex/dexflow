@@ -9,8 +9,9 @@ class AppError extends Error {
 }
 
 class ValidationError extends AppError {
-  constructor(message = 'Validation failed') {
+  constructor(message = 'Validation failed', helpTopic = null) {
     super(message, 400, 'VALIDATION_ERROR');
+    this.helpTopic = helpTopic;
   }
 }
 

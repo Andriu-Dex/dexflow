@@ -34,7 +34,9 @@ class ApiClient {
       
       if (!res.ok) {
         const errorMsg = json.error?.message || json.error || 'API Error';
-        throw new Error(errorMsg);
+        const error = new Error(errorMsg);
+        if (json.error?.help_topic) error.helpTopic = json.error.help_topic;
+        throw error;
       }
       
       return json.data !== undefined ? json.data : json;

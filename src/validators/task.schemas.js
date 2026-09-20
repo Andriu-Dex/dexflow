@@ -39,7 +39,7 @@ const taskSchema = z.object({
     reminder_minutes_before: z.number().int().min(0).max(525600).nullable().optional(),
     is_completed: z.boolean().optional(),
     cover_color: nullableCoverColorSchema,
-    assignee: z.string().max(100).optional(),
+    assignee: z.string().max(255).optional(),
     member_ids: memberIdsSchema.optional(),
     label_ids: labelIdsSchema.optional(),
     column_id: z.number().int().positive('La columna es obligatoria'),

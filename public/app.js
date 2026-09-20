@@ -1266,11 +1266,37 @@ const BOARD_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 let boardImportState = { file: null, rawDocument: '', previewToken: null };
 let boardImportPreviewSequence = 0;
 
+function closeBoardImportGuide() {
+  document.getElementById('modal-board-import-guide').classList.add('hidden');
+  document.getElementById('board-import-guide-open').focus();
+}
+
+function openBoardImportGuide(topic = 'basics') {
+  const guide = document.getElementById('modal-board-import-guide');
+  guide.classList.remove('hidden');
+  const section = document.getElementById(`board-import-guide-${topic}`)
+    || document.getElementById('board-import-guide-basics');
+  section?.scrollIntoView({ block: 'start' });
+  document.getElementById('modal-board-import-guide-close').focus();
+}
+
+function showBoardImportError(error, fallbackMessage) {
+  const status = document.getElementById('board-import-status');
+  const helpButton = document.getElementById('board-import-error-help');
+  status.textContent = error?.message || fallbackMessage;
+  status.dataset.type = 'error';
+  const topic = error?.helpTopic;
+  helpButton.dataset.helpTopic = topic || '';
+  helpButton.classList.toggle('hidden', !topic);
+}
+
 function resetBoardImport() {
   boardImportPreviewSequence += 1;
   boardImportState = { file: null, rawDocument: '', previewToken: null };
   document.getElementById('board-import-file').value = '';
   document.getElementById('board-import-status').textContent = '';
+  document.getElementById('board-import-error-help').classList.add('hidden');
+  document.getElementById('board-import-error-help').dataset.helpTopic = '';
   document.getElementById('board-import-preview').classList.add('hidden');
   document.getElementById('board-import-decisions').classList.add('hidden');
   document.getElementById('board-import-decisions').replaceChildren();
@@ -1355,6 +1381,7 @@ async function previewBoardImportFile(file) {
   const confirmButton = document.getElementById('modal-board-import-confirm');
   boardImportState = { file: null, rawDocument: '', previewToken: null };
   document.getElementById('board-import-preview').classList.add('hidden');
+  document.getElementById('board-import-error-help').classList.add('hidden');
   confirmButton.disabled = true;
   if (!file) return;
   if (!file.name.toLowerCase().endsWith('.json')) {
@@ -1385,8 +1412,7 @@ async function previewBoardImportFile(file) {
     confirmButton.title = preview.canImport ? '' : (preview.previewOnlyReason || 'Importación no disponible');
   } catch (error) {
     if (previewSequence !== boardImportPreviewSequence) return;
-    status.textContent = error.message || 'No se pudo analizar el archivo.';
-    status.dataset.type = 'error';
+    showBoardImportError(error, 'No se pudo analizar el archivo.');
   }
 }
 
@@ -1468,8 +1494,7 @@ async function confirmBoardImport() {
       showToast('Tablero importado y abierto.', 'success');
     });
   } catch (error) {
-    status.textContent = error.message || 'No se pudo importar el tablero.';
-    status.dataset.type = 'error';
+    showBoardImportError(error, 'No se pudo importar el tablero.');
     confirmButton.disabled = false;
     cancelButton.disabled = false;
     closeButton.disabled = false;
@@ -1562,6 +1587,7 @@ async function loadState() {
       checklistTotal: Number(t.checklist_total) || 0,
       checklistCompleted: Number(t.checklist_completed) || 0,
       commentCount: Number(t.comment_count) || 0,
+      attachmentCount: Number(t.attachment_count) || 0,
       legacyAssignee: t.assignee || '',
       designado: Array.isArray(t.members) && t.members.length
         ? t.members.map((member) => member.name).join(', ')
@@ -1958,7 +1984,7 @@ function renderKanban() {
               ${renderCommentCountBadge(task)}
               ${task.addressText ? `<i class="fas fa-map-marker-alt task-location-indicator" title="${escapeAttribute(task.addressText)}" aria-label="Tiene ubicación"></i>` : ''}
               <i class="far fa-file-alt notes-btn ${hasDescription ? 'has-notes' : ''}" data-action="notes" data-id="${task.id}" title="${hasDescription ? 'Ver o editar descripción' : 'Agregar descripción'}"></i>
-              <i class="fas fa-paperclip"></i>
+              <button class="card-attachment-btn" type="button" data-id="${task.id}" title="${task.attachmentCount ? `Ver ${task.attachmentCount} adjunto(s)` : 'Ver adjuntos'}" aria-label="Ver adjuntos de ${escapeAttribute(task.name)}"><i class="fas fa-paperclip" aria-hidden="true"></i>${task.attachmentCount ? `<span class="card-attachment-count" aria-hidden="true">${task.attachmentCount}</span>` : ''}</button>
             </span>
           </div>
         </div>`;
@@ -3526,6 +3552,111 @@ async function openAttachment(taskId, attachment, preview = false) {
   }
 }
 
+let cardAttachmentReturnFocus = null;
+let attachmentViewerTaskId = null;
+let attachmentViewerAttachment = null;
+
+function isPreviewableAttachment(attachment) {
+  return attachment.kind === 'file'
+    && (attachment.mime_type?.startsWith('image/') || attachment.mime_type === 'application/pdf');
+}
+
+function closeCardAttachmentsModal() {
+  document.getElementById('modal-card-attachments').classList.add('hidden');
+  document.getElementById('card-attachments-list').replaceChildren();
+  cardAttachmentReturnFocus?.focus();
+}
+
+function closeAttachmentViewer() {
+  document.getElementById('modal-attachment-viewer').classList.add('hidden');
+  document.getElementById('attachment-viewer-content').replaceChildren();
+  attachmentViewerTaskId = null;
+  attachmentViewerAttachment = null;
+  cardAttachmentReturnFocus?.focus();
+}
+
+async function openAttachmentViewer(taskId, attachment) {
+  const content = document.getElementById('attachment-viewer-content');
+  const title = document.getElementById('attachment-viewer-title');
+  content.textContent = 'Cargando previsualización…';
+  title.textContent = attachment.display_name;
+  document.getElementById('modal-attachment-viewer').classList.remove('hidden');
+  document.getElementById('modal-attachment-viewer-close').focus();
+  try {
+    const access = await window.api.getAttachmentAccess(state.currentBoardId, taskId, attachment.id, true);
+    if (attachmentViewerTaskId !== taskId || attachmentViewerAttachment?.id !== attachment.id) return;
+    const preview = attachment.mime_type?.startsWith('image/')
+      ? document.createElement('img')
+      : document.createElement('iframe');
+    preview.src = access.url;
+    if (preview.tagName === 'IMG') preview.alt = attachment.display_name;
+    else preview.title = `Previsualización de ${attachment.display_name}`;
+    content.replaceChildren(preview);
+  } catch (error) {
+    closeAttachmentViewer();
+    showToast(error.message || 'No se pudo abrir la previsualización.', 'error');
+  }
+}
+
+async function openCardAttachment(taskId, attachment) {
+  if (attachment.kind === 'external_link' || !isPreviewableAttachment(attachment)) {
+    await openAttachment(taskId, attachment, attachment.kind === 'external_link');
+    return;
+  }
+  attachmentViewerTaskId = taskId;
+  attachmentViewerAttachment = attachment;
+  await openAttachmentViewer(taskId, attachment);
+}
+
+function renderCardAttachmentChoices(taskId, attachments) {
+  const task = state.tasks.find((candidate) => candidate.id === taskId);
+  const description = document.getElementById('card-attachments-description');
+  const list = document.getElementById('card-attachments-list');
+  document.getElementById('card-attachments-title').innerHTML = '<i class="fas fa-paperclip" aria-hidden="true"></i> Adjuntos';
+  description.textContent = `${task?.name || 'Tarjeta'} tiene ${attachments.length} adjuntos. Elige uno para abrirlo.`;
+  list.innerHTML = attachments.map((attachment) => {
+    const metadata = [
+      attachment.kind === 'file' ? formatAttachmentSize(attachment.size_bytes) : 'Enlace externo',
+      formatDate(attachment.created_at)
+    ].filter(Boolean).join(' · ');
+    return `<button class="card-attachment-choice" type="button" data-attachment-id="${attachment.id}">
+      <i class="fas ${attachmentIcon(attachment)}" aria-hidden="true"></i>
+      <span><strong>${escapeHtml(attachment.display_name)}</strong><small>${escapeHtml(metadata)}</small></span>
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </button>`;
+  }).join('');
+  list.onclick = async (event) => {
+    const button = event.target.closest('[data-attachment-id]');
+    if (!button) return;
+    const attachment = attachments.find((candidate) => candidate.id === Number(button.dataset.attachmentId));
+    if (!attachment) return;
+    document.getElementById('modal-card-attachments').classList.add('hidden');
+    await openCardAttachment(taskId, attachment);
+  };
+}
+
+async function openCardAttachments(taskId, trigger) {
+  cardAttachmentReturnFocus = trigger || null;
+  try {
+    const attachments = await window.api.getAttachments(state.currentBoardId, taskId);
+    const task = state.tasks.find((candidate) => candidate.id === taskId);
+    if (task) task.attachmentCount = attachments.length;
+    if (attachments.length === 0) {
+      showToast('Esta tarjeta no tiene archivos adjuntos.', 'info');
+      return;
+    }
+    if (attachments.length === 1) {
+      await openCardAttachment(taskId, attachments[0]);
+      return;
+    }
+    renderCardAttachmentChoices(taskId, attachments);
+    document.getElementById('modal-card-attachments').classList.remove('hidden');
+    document.querySelector('#card-attachments-list button')?.focus();
+  } catch (error) {
+    showToast(error.message || 'No se pudieron cargar los adjuntos.', 'error');
+  }
+}
+
 function bindAttachmentRows(taskId, attachments) {
   const container = document.getElementById('detail-attachments-list');
   if (!container) return;
@@ -3682,6 +3813,11 @@ async function loadDetailAttachments(taskId) {
   try {
     const attachments = await window.api.getAttachments(state.currentBoardId, taskId);
     if (currentDetailTaskId !== taskId) return;
+    const task = state.tasks.find((candidate) => candidate.id === taskId);
+    if (task && task.attachmentCount !== attachments.length) {
+      task.attachmentCount = attachments.length;
+      refreshCurrentView();
+    }
     renderDetailAttachments(taskId, attachments);
   } catch (error) {
     if (container && currentDetailTaskId === taskId) {
@@ -5241,6 +5377,30 @@ function setupEventListeners() {
   document.getElementById('modal-board-import-close').addEventListener('click', closeBoardImportModal);
   document.getElementById('modal-board-import-cancel').addEventListener('click', closeBoardImportModal);
   document.getElementById('modal-board-import-confirm').addEventListener('click', confirmBoardImport);
+  document.getElementById('board-import-guide-open').addEventListener('click', () => openBoardImportGuide());
+  document.getElementById('board-import-error-help').addEventListener('click', (event) => {
+    openBoardImportGuide(event.currentTarget.dataset.helpTopic || 'basics');
+  });
+  document.getElementById('modal-board-import-guide-close').addEventListener('click', closeBoardImportGuide);
+  document.getElementById('modal-board-import-guide-done').addEventListener('click', closeBoardImportGuide);
+  document.getElementById('board-import-guide-copy-prompt').addEventListener('click', async () => {
+    const prompt = document.getElementById('board-import-guide-prompt').textContent.trim();
+    try {
+      await navigator.clipboard.writeText(prompt);
+      showToast('Prompt copiado.', 'success');
+    } catch {
+      showToast('No se pudo copiar el prompt. Puedes seleccionarlo manualmente.', 'error');
+    }
+  });
+  document.getElementById('modal-card-attachments-close').addEventListener('click', closeCardAttachmentsModal);
+  document.getElementById('modal-card-attachments-done').addEventListener('click', closeCardAttachmentsModal);
+  document.getElementById('modal-attachment-viewer-close').addEventListener('click', closeAttachmentViewer);
+  document.getElementById('modal-attachment-viewer-done').addEventListener('click', closeAttachmentViewer);
+  document.getElementById('attachment-viewer-download').addEventListener('click', async () => {
+    if (attachmentViewerTaskId && attachmentViewerAttachment) {
+      await openAttachment(attachmentViewerTaskId, attachmentViewerAttachment, false);
+    }
+  });
   document.getElementById('modal-project-close').addEventListener('click', closeProjectModal);
   document.getElementById('modal-project-cancel').addEventListener('click', closeProjectModal);
   document.getElementById('modal-project-save').addEventListener('click', saveProject);
@@ -5556,6 +5716,13 @@ function setupEventListeners() {
 
   // Kanban board click delegation
   document.getElementById('kanban-board').addEventListener('click', (e) => {
+    const attachmentButton = e.target.closest('.card-attachment-btn');
+    if (attachmentButton) {
+      e.stopPropagation();
+      openCardAttachments(Number(attachmentButton.dataset.id), attachmentButton);
+      return;
+    }
+
     // Comment/notes icon click
     const notesButton = e.target.closest('.notes-btn');
     if (notesButton) {
@@ -5770,6 +5937,18 @@ function setupEventListeners() {
   document.querySelectorAll('.modal-overlay').forEach(overlay => {
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) {
+        if (overlay.id === 'modal-board-import-guide') {
+          closeBoardImportGuide();
+          return;
+        }
+        if (overlay.id === 'modal-card-attachments') {
+          closeCardAttachmentsModal();
+          return;
+        }
+        if (overlay.id === 'modal-attachment-viewer') {
+          closeAttachmentViewer();
+          return;
+        }
         overlay.classList.add('hidden');
       }
     });
@@ -5778,6 +5957,19 @@ function setupEventListeners() {
   // Keyboard shortcut: Escape to close modals/dropdowns/context menu
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const importGuide = document.getElementById('modal-board-import-guide');
+      if (!importGuide.classList.contains('hidden')) {
+        closeBoardImportGuide();
+        return;
+      }
+      if (!document.getElementById('modal-attachment-viewer').classList.contains('hidden')) {
+        closeAttachmentViewer();
+        return;
+      }
+      if (!document.getElementById('modal-card-attachments').classList.contains('hidden')) {
+        closeCardAttachmentsModal();
+        return;
+      }
       closeCellDropdown();
       closeContextMenu();
       document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden'));
