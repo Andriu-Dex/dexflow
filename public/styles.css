@@ -1225,6 +1225,9 @@ button:disabled:hover {
 /* Keep the enlarged background editor independent from compact confirmations. */
 #modal-background > .modal { height: 96%; max-width: 650px; max-height: 90vh; }
 #modal-confirm { z-index: 2200; }
+#modal-board-delete { z-index: 2100; }
+#modal-board-delete .modal-body p { margin-bottom: 16px; }
+#board-delete-name { overflow-wrap: anywhere; }
 
 .modal-header {
   display: flex;

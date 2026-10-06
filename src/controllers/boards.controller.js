@@ -64,6 +64,12 @@ async function restoreBoard(req, res, next) {
 }
 
 module.exports = {
+  deleteBoard: async (req, res, next) => {
+    try {
+      await boardsService.deleteBoard(req.user.id, req.params.boardId, req.body.confirmation_name);
+      res.status(204).end();
+    } catch (error) { next(error); }
+  },
   listBoards,
   getBoard,
   createBoard,

@@ -8,7 +8,7 @@ Las fases principales 0–13 permanecen pendientes hasta completar sus criterios
 
 - [x] V2-ARCH.1 Separar estilos de confirmación y Fondo; cancelación mediante teclado/backdrop,
   foco accesible y prueba de tamaño escritorio/móvil.
-- [ ] V2-ARCH.2 Eliminación de tablero exclusiva del propietario con nombre exacto validado
+- [x] V2-ARCH.2 Eliminación de tablero exclusiva del propietario con nombre exacto validado
   también en servidor y limpieza durable de archivos.
 - [ ] V2-ARCH.3 Acceso visible a tableros/tarjetas archivados, restauración, eliminación y paginación.
 

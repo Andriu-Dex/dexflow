@@ -57,6 +57,7 @@
               <button id="board-menu-export"><i class="fas fa-file-export"></i> Exportar JSON</button>
               <button id="board-menu-import"><i class="fas fa-file-import"></i> Importar JSON</button>
               <button id="board-menu-archive"><i class="fas fa-box-archive"></i> Archivar tablero</button>
+              <button id="board-menu-delete"><i class="fas fa-trash-alt"></i> Eliminar tablero definitivamente</button>
             </div>
           </div>
         </div>
@@ -1013,6 +1014,19 @@
         <h3>Automatizaciones en borrador</h3><p class="form-help">Nunca se ejecutan automáticamente.</p><div id="automation-drafts-list" class="project-tools-grid"></div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" id="modal-project-tools-cancel" type="button">Cerrar</button></div>
+    </div>
+  </div>
+
+  <div id="modal-board-delete" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="board-delete-title">
+    <div class="modal">
+      <div class="modal-header"><h2 id="board-delete-title"><i class="fas fa-trash-alt" aria-hidden="true"></i> Eliminar tablero definitivamente</h2><button id="board-delete-close" class="modal-close" aria-label="Cerrar"><i class="fas fa-times"></i></button></div>
+      <div class="modal-body">
+        <p>Esta acción no se puede deshacer. Eliminará las tarjetas activas y archivadas, comentarios, checklists, adjuntos y configuración del tablero para todos sus participantes.</p>
+        <p>Para confirmar, escribe el nombre exacto: <strong id="board-delete-name"></strong></p>
+        <div class="form-group"><label for="board-delete-confirmation">Nombre del tablero</label><input id="board-delete-confirmation" class="form-input" maxlength="100" autocomplete="off" spellcheck="false" aria-describedby="board-delete-status"></div>
+        <p id="board-delete-status" class="form-help" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer"><button id="board-delete-cancel" class="btn btn-ghost">Cancelar</button><button id="board-delete-submit" class="btn btn-danger" disabled>Eliminar definitivamente</button></div>
     </div>
   </div>
 

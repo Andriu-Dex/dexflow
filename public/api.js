@@ -86,6 +86,9 @@ class ApiClient {
   }
   static async archiveBoard(boardId) { return this.post(this.boardEndpoint(boardId, '/archive')); }
   static async restoreBoard(boardId) { return this.post(this.boardEndpoint(boardId, '/restore')); }
+  static async deleteBoard(boardId, confirmationName) {
+    return this.request(this.boardEndpoint(boardId), 'DELETE', { confirmation_name: confirmationName });
+  }
   static async getBoardInvitations(boardId, limit = 25, offset = 0) {
     return this.get(this.boardEndpoint(boardId, `/invitations?limit=${limit}&offset=${offset}`));
   }

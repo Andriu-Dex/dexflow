@@ -1,5 +1,24 @@
 const pool = require('../config/database');
 const boardDefaultsRepository = require('./board-defaults.repository');
+const assetCleanupRepository = require('./asset-cleanup.repository');
+const { ValidationError } = require('../errors/AppError');
+
+async function removeOwnedBoard(userId, boardId, confirmationName) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const board = (await client.query('SELECT id, name FROM boards WHERE id = $1 AND owner_id = $2 FOR UPDATE', [boardId, userId])).rows[0];
+    if (!board) { await client.query('ROLLBACK'); return false; }
+    if (board.name !== confirmationName) throw new ValidationError('Escribe el nombre exacto del tablero para eliminarlo.');
+    await assetCleanupRepository.queueCardAssets(client, boardId);
+    await client.query('DELETE FROM boards WHERE id = $1', [boardId]);
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
+}
 
 async function findAllForUser(userId, limit, offset) {
   const result = await pool.query(`
@@ -26,6 +45,12 @@ async function findAllForUser(userId, limit, offset) {
     LIMIT $2 OFFSET $3
   `, [userId, limit, offset]);
   return result.rows;
+}
+
+async function findCreationWorkspace(userId) {
+  const result = await pool.query(`SELECT workspace_id, role AS workspace_role FROM workspace_members
+    WHERE user_id = $1 AND role IN ('owner', 'admin') ORDER BY workspace_id LIMIT 1`, [userId]);
+  return result.rows[0] || null;
 }
 
 async function findAccess(userId, boardId) {
@@ -394,6 +419,8 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
 }
 
 module.exports = {
+  removeOwnedBoard,
+  findCreationWorkspace,
   findAllForUser,
   findAccess,
   create,

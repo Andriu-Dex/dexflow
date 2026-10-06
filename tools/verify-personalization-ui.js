@@ -20,6 +20,8 @@ async function main() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       const board = { id: 1, name: 'Tablero de prueba', workspace_id: 1, workspace_role: 'owner', role: 'owner' };
+      let boards = [board];
+      let failBoardDelete = false;
       let columns = [{ id: 10, name: 'Pendiente', color: '#579bfc', position_order: 0 }, { id: 11, name: 'En progreso', color: '#00c875', position_order: 1 }];
       let subjects = [{ id: 20, name: 'Producto', color: '#579bfc' }, { id: 21, name: 'Soporte', color: '#fdab3d' }];
       let label = 'Materia';
@@ -45,7 +47,14 @@ async function main() {
             widget = body;
           }
           response = widget;
-        } else if (endpoint === '/api/boards') response = { items: [board] };
+        } else if (endpoint === '/api/boards') response = { items: boards };
+        else if (/^\/api\/boards\/\d+$/.test(endpoint) && method === 'DELETE') {
+          const id = Number(endpoint.split('/').at(-1));
+          assert.equal(body.confirmation_name, boards.find((item) => item.id === id).name);
+          if (failBoardDelete) return route.fulfill({ status: 500, json: { error: { message: 'No se pudo eliminar el tablero de prueba' } } });
+          boards = boards.filter((item) => item.id !== id);
+          return route.fulfill({ status: 204 });
+        }
         else if (endpoint.endsWith('/subject-settings')) {
           if (method === 'PUT') label = body.label;
           response = { label };
@@ -256,6 +265,27 @@ async function main() {
       assert.equal(await page.locator('#bg-layer').evaluate((element) => element.style.opacity), '0.75');
       assert.equal(await page.inputValue('#celebration-effect-select'), 'slide');
       assert.equal(await page.locator('#anim-img-grid .anim-img-item').count(), 1);
+      boards.push({ ...board, id: 60, name: 'Eliminar Exactamente', is_archived: true });
+      await page.reload();
+      await page.waitForFunction(() => document.getElementById('board-selector').options.length === 2);
+      await page.selectOption('#board-selector', '60');
+      await page.waitForFunction(() => state.currentBoardId === 60);
+      await page.click('#btn-board-menu');
+      await page.click('#board-menu-delete');
+      await page.fill('#board-delete-confirmation', 'eliminar Exactamente');
+      assert.equal(await page.isDisabled('#board-delete-submit'), true);
+      await page.fill('#board-delete-confirmation', 'Eliminar Exactamente ');
+      assert.equal(await page.isDisabled('#board-delete-submit'), true);
+      await page.fill('#board-delete-confirmation', 'Eliminar Exactamente');
+      assert.equal(await page.isDisabled('#board-delete-submit'), false);
+      await page.screenshot({ path: path.join(screenshots, `board-delete-${viewport.width}.png`), animations: 'disabled' });
+      failBoardDelete = true;
+      await page.click('#board-delete-submit');
+      await page.waitForFunction(() => document.getElementById('board-delete-status').textContent.includes('No se pudo eliminar'));
+      failBoardDelete = false;
+      await page.click('#board-delete-submit');
+      await page.waitForFunction(() => document.getElementById('board-selector').options.length === 1);
+      assert.equal(boards.length, 1);
       assert.deepEqual(errors, []);
       await context.close();
       console.log(`Personalization UI passed at ${viewport.width}px`);

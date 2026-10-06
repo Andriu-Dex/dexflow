@@ -82,7 +82,8 @@ function renderBoardSelector() {
   selector.disabled = state.boards.length === 0;
   const currentBoard = state.boards.find((board) => board.id === state.currentBoardId);
   const createButton = document.getElementById('btn-create-board');
-  createButton.disabled = !currentBoard || !['owner', 'admin'].includes(currentBoard.workspace_role);
+  const creationWorkspace = currentBoard || state.creationWorkspace;
+  createButton.disabled = !creationWorkspace || !['owner', 'admin'].includes(creationWorkspace.workspace_role);
   createButton.title = createButton.disabled
     ? 'Tu rol no permite crear tableros en este espacio'
     : 'Crear tablero';
@@ -129,6 +130,8 @@ function applyBoardPermissions() {
   const menuExportButton = document.getElementById('board-menu-export');
   const menuImportButton = document.getElementById('board-menu-import');
   const menuArchiveButton = document.getElementById('board-menu-archive');
+  const menuDeleteButton = document.getElementById('board-menu-delete');
+  if (menuDeleteButton) menuDeleteButton.disabled = board?.role !== 'owner';
   if (editButton) editButton.disabled = !canAdminister || board.is_archived;
   if (duplicateButton) {
     duplicateButton.disabled = !canAdminister
@@ -175,6 +178,7 @@ function applyBoardPermissions() {
 async function loadBoards() {
   const response = await window.api.getBoards();
   state.boards = response.items;
+  state.creationWorkspace = response.creation_workspace || null;
   const savedBoardId = Number(localStorage.getItem(CURRENT_BOARD_KEY));
   const savedBoard = state.boards.find((board) => board.id === savedBoardId);
   const firstActiveBoard = state.boards.find((board) => !board.is_archived);
@@ -1203,7 +1207,7 @@ async function saveBoard() {
     let board;
     if (boardModalMode === 'create') {
       board = await window.api.createBoard({
-        workspace_id: currentBoard.workspace_id,
+        workspace_id: (currentBoard || state.creationWorkspace).workspace_id,
         name,
         description: document.getElementById('board-description').value.trim(),
         visibility: document.getElementById('board-visibility').value
@@ -1239,6 +1243,56 @@ async function saveBoard() {
     showToast(error.message || 'No se pudo guardar el tablero', 'error');
   } finally {
     saveButton.disabled = false;
+  }
+}
+
+let boardDeletionSession = null;
+
+function openBoardDeletionModal(board = state.boards.find((candidate) => candidate.id === state.currentBoardId)) {
+  if (!board || board.role !== 'owner') return;
+  boardDeletionSession = { id: board.id, name: board.name, busy: false, focus: document.activeElement };
+  document.getElementById('board-delete-name').textContent = board.name;
+  document.getElementById('board-delete-confirmation').value = '';
+  document.getElementById('board-delete-status').textContent = '';
+  document.getElementById('board-delete-submit').disabled = true;
+  document.getElementById('modal-board-delete').classList.remove('hidden');
+  document.getElementById('board-delete-confirmation').focus();
+}
+
+function closeBoardDeletionModal() {
+  if (boardDeletionSession?.busy) return;
+  const focus = boardDeletionSession?.focus;
+  boardDeletionSession = null;
+  document.getElementById('modal-board-delete').classList.add('hidden');
+  if (focus?.isConnected) focus.focus();
+}
+
+async function submitBoardDeletion() {
+  const session = boardDeletionSession;
+  if (!session || session.busy || document.getElementById('board-delete-confirmation').value !== session.name) return;
+  session.busy = true;
+  document.getElementById('board-delete-submit').disabled = true;
+  document.getElementById('board-delete-confirmation').disabled = true;
+  document.getElementById('board-delete-status').textContent = 'Eliminando tablero…';
+  try {
+    await window.api.deleteBoard(session.id, session.name);
+  } catch (error) {
+    document.getElementById('board-delete-status').textContent = error.message || 'No se pudo eliminar el tablero. Puedes reintentar.';
+    return;
+  } finally {
+    session.busy = false;
+    document.getElementById('board-delete-confirmation').disabled = false;
+    document.getElementById('board-delete-submit').disabled = document.getElementById('board-delete-confirmation').value !== session.name;
+  }
+  closeBoardDeletionModal();
+  if (state.currentBoardId === session.id) localStorage.removeItem(CURRENT_BOARD_KEY);
+  try {
+    await loadBoards(); await loadState(); populateCatalogSelects(); applyBackground();
+    switchView(state.currentView, { persist: false });
+    if (typeof refreshArchivedBoards === 'function' && !document.getElementById('modal-archived-boards').classList.contains('hidden')) await refreshArchivedBoards();
+    showToast('Tablero eliminado definitivamente. Sus archivos se limpiarán mediante el proceso programado.', 'success');
+  } catch {
+    showToast('El tablero se eliminó, pero no se pudo actualizar la vista. Recarga la página.', 'warning');
   }
 }
 
@@ -1515,6 +1569,11 @@ async function loadState() {
       state.priorities = [];
       state.members = [];
       state.labels = [];
+      state.background = { type: 'default', value: null, opacity: 85, customImage: null };
+      state.colorRules = [];
+      state.colorRulesEnabled = false;
+      state.subjects = [];
+      state.priorities = [];
       return;
     }
 
@@ -5978,6 +6037,22 @@ function setupEventListeners() {
     document.getElementById('board-actions-dropdown').classList.remove('open');
     toggleBoardArchive();
   });
+  document.getElementById('board-menu-delete').addEventListener('click', () => {
+    document.getElementById('board-actions-dropdown').classList.remove('open');
+    openBoardDeletionModal();
+  });
+  ['board-delete-close', 'board-delete-cancel'].forEach((id) => document.getElementById(id).addEventListener('click', closeBoardDeletionModal));
+  document.getElementById('board-delete-confirmation').addEventListener('input', (event) => {
+    document.getElementById('board-delete-submit').disabled = !boardDeletionSession || boardDeletionSession.busy || event.target.value !== boardDeletionSession.name;
+  });
+  document.getElementById('board-delete-submit').addEventListener('click', submitBoardDeletion);
+  document.getElementById('modal-board-delete').addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
+    if (!controls.length) return;
+    const next = (controls.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1) + controls.length) % controls.length;
+    event.preventDefault(); controls[next].focus();
+  });
   document.getElementById('modal-board-close').addEventListener('click', closeBoardModal);
   document.getElementById('modal-board-cancel').addEventListener('click', closeBoardModal);
   document.getElementById('modal-board-save').addEventListener('click', saveBoard);
@@ -6522,6 +6597,7 @@ function setupEventListeners() {
         }
         if (overlay.id === 'modal-background') { closeBackgroundModal(); return; }
         if (overlay.id === 'modal-new-task') { closeNewTaskModal(); return; }
+        if (overlay.id === 'modal-board-delete') { closeBoardDeletionModal(); return; }
         if (overlay.id === 'modal-edit-task') { closeEditTaskModal(); return; }
         if (overlay.id === 'modal-label-manager') { closeLabelManager(); return; }
         overlay.classList.add('hidden');
@@ -6532,6 +6608,7 @@ function setupEventListeners() {
   // Keyboard shortcut: Escape to close modals/dropdowns/context menu
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (!document.getElementById('modal-board-delete').classList.contains('hidden')) { closeBoardDeletionModal(); return; }
       if (!document.getElementById('modal-background').classList.contains('hidden')) { closeBackgroundModal(); return; }
       if (!document.getElementById('modal-label-manager').classList.contains('hidden')) { closeLabelManager(); return; }
       if (!document.getElementById('modal-new-task').classList.contains('hidden')) { closeNewTaskModal(); return; }

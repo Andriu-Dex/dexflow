@@ -30,7 +30,7 @@ async function authorizeBoard(userId, boardId, operation) {
   if (!roles.has(board.role)) {
     throw new ForbiddenError('Tu rol no permite realizar esta acción.');
   }
-  if (![BOARD_OPERATIONS.READ, BOARD_OPERATIONS.RESTORE].includes(operation) && board.is_archived) {
+  if (![BOARD_OPERATIONS.READ, BOARD_OPERATIONS.RESTORE, BOARD_OPERATIONS.DELETE].includes(operation) && board.is_archived) {
     throw new ConflictError('No puedes modificar un tablero archivado.');
   }
 

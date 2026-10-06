@@ -8,6 +8,7 @@ async function listBoards(userId, { limit, offset }) {
 
   return {
     items: hasMore ? rows.slice(0, limit) : rows,
+    ...(rows.length === 0 && offset === 0 ? { creation_workspace: await boardsRepository.findCreationWorkspace(userId) } : {}),
     pagination: {
       limit,
       offset,
@@ -58,6 +59,13 @@ async function restoreBoard(userId, boardId) {
   return board;
 }
 
+async function deleteBoard(userId, boardId, confirmationName) {
+  await authorizeBoard(userId, boardId, BOARD_OPERATIONS.DELETE);
+  if (!await boardsRepository.removeOwnedBoard(userId, boardId, confirmationName)) {
+    throw new NotFoundError('Tablero no encontrado o no tienes acceso.');
+  }
+}
+
 module.exports = {
   listBoards,
   getBoard,
@@ -65,5 +73,6 @@ module.exports = {
   updateBoard,
   duplicateBoard,
   archiveBoard,
-  restoreBoard
+  restoreBoard,
+  deleteBoard
 };

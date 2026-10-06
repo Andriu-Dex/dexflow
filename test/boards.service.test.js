@@ -129,3 +129,12 @@ test('regular members cannot administer a board', async (context) => {
   );
   assert.equal(updateCalled, false);
 });
+
+test('only owners can permanently delete a board, including archived boards', async (context) => {
+  replaceMethod(context, boardsRepository, 'findAccess', async () => ({ id: 12, role: 'owner', is_archived: true }));
+  replaceMethod(context, boardsRepository, 'removeOwnedBoard', async (...input) => {
+    assert.deepEqual(input, [7, 12, 'Exact name']);
+    return true;
+  });
+  await boardsService.deleteBoard(7, 12, 'Exact name');
+});

@@ -124,6 +124,10 @@ const migrations = [
   {
     name: '030_add_personal_widget_and_catalog_label',
     path: path.join(__dirname, 'migrations', '030_add_personal_widget_and_catalog_label.sql')
+  },
+  {
+    name: '031_add_asset_cleanup_jobs',
+    path: path.join(__dirname, 'migrations', '031_add_asset_cleanup_jobs.sql')
   }
 ];
 

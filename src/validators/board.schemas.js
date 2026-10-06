@@ -38,6 +38,9 @@ const duplicateBoardSchema = z.object({
 });
 
 module.exports = {
+  deleteBoardSchema: z.object({
+    body: z.object({ confirmation_name: z.string().min(1, 'Escribe el nombre exacto del tablero').max(100) })
+  }),
   boardIdParamSchema,
   listBoardsSchema,
   createBoardSchema,

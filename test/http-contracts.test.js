@@ -237,6 +237,24 @@ test('board listing authenticates and returns the paginated API contract', async
   });
 });
 
+test('board deletion requires a confirmation name and forwards authenticated context', async (context) => {
+  const originalDelete = boardsService.deleteBoard;
+  context.after(() => { boardsService.deleteBoard = originalDelete; });
+  let serviceInput;
+  userRepository.isTokenRevoked = async () => false;
+  boardsService.deleteBoard = async (...input) => { serviceInput = input; };
+  const token = jwt.sign({ id: 7 }, config.jwt.secret, { expiresIn: '1h' });
+  await withServer(async (baseUrl) => {
+    const options = { method: 'DELETE', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } };
+    const invalid = await fetch(`${baseUrl}/api/boards/12`, { ...options, body: JSON.stringify({}) });
+    assert.equal(invalid.status, 400);
+    assert.equal(serviceInput, undefined);
+    const valid = await fetch(`${baseUrl}/api/boards/12`, { ...options, body: JSON.stringify({ confirmation_name: 'Exact name ' }) });
+    assert.equal(valid.status, 204);
+    assert.deepEqual(serviceInput, [7, 12, 'Exact name ']);
+  });
+});
+
 test('board updates validate input and pass the authenticated user', async () => {
   let serviceInput;
   userRepository.isTokenRevoked = async () => false;
