@@ -1,0 +1,19 @@
+# DexFlow 2.0
+
+Estado: implementación autorizada; bloques iniciales de archivado y eliminación en curso.
+
+- [Plan completo de implementación](implementation-plan.md): alcance, orden de fases, tareas, criterios de aceptación, pruebas y despliegue.
+- [Documentación de DexFlow 1.0](../v1.0/): contratos, variables de entorno y antecedentes que siguen vigentes mientras no se sustituyan explícitamente.
+
+Rama de desarrollo: `dexflow-v2.0`, creada desde `develop` en el commit `5ebb2a6`.
+Base actualizada a `4eebbbd` para incorporar la corrección de las comprobaciones del PR.
+La entrega anterior está en [PR #1](https://github.com/Andriu-Dex/dexflow/pull/1), de `develop` a `main`,
+fusionado externamente mientras se preparaba este plan. El agente no ejecutó esa fusión.
+La corrección posterior de CI está en [PR #2](https://github.com/Andriu-Dex/dexflow/pull/2), pendiente
+de revisión; `4eebbbd` todavía no forma parte de `main` al redactar este documento.
+Crear un PR no implica autorizar su fusión ni verificar un despliegue de producción.
+
+No iniciar funciones de 2.0 hasta que el usuario lo solicite. No realizar commits, push, fusiones,
+migraciones de producción ni despliegues adicionales sin la autorización correspondiente.
+
+Los estados y reportes del plan indican qué bloques están verificados; no asumir que todas las fases están implementadas.

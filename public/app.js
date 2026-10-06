@@ -1852,6 +1852,7 @@ function showConfirmModal(message) {
     const msgEl = document.getElementById('modal-confirm-message');
     const btnCancel = document.getElementById('modal-confirm-cancel');
     const btnYes = document.getElementById('modal-confirm-yes');
+    const previousFocus = document.activeElement;
     
     msgEl.textContent = message;
     modal.classList.remove('hidden');
@@ -1861,13 +1862,27 @@ function showConfirmModal(message) {
       modal.classList.add('hidden');
       btnCancel.removeEventListener('click', onCancel);
       btnYes.removeEventListener('click', onYes);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown, true);
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
     
     const onCancel = () => { cleanup(); resolve(false); };
     const onYes = () => { cleanup(); resolve(true); };
+    const onBackdrop = (event) => { if (event.target === modal) onCancel(); };
+    const onKeydown = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); onCancel(); }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        (document.activeElement === btnCancel ? btnYes : btnCancel).focus();
+      }
+    };
     
     btnCancel.addEventListener('click', onCancel);
     btnYes.addEventListener('click', onYes);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown, true);
+    btnCancel.focus();
   });
 }
 

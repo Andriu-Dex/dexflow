@@ -122,6 +122,12 @@ async function main() {
       const url = `http://127.0.0.1:${server.address().port}`;
       await page.goto(url);
       await page.waitForFunction(() => document.getElementById('board-selector').options.length === 1);
+      await page.evaluate(() => { window.confirmationResult = null; showConfirmModal('¿Archivar este tablero?').then((result) => { window.confirmationResult = result; }); });
+      const confirmationBox = await page.locator('#modal-confirm .modal').boundingBox();
+      assert.ok(confirmationBox.height < viewport.height / 2);
+      await page.screenshot({ path: path.join(screenshots, `confirmation-${viewport.width}.png`), animations: 'disabled' });
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => window.confirmationResult === false);
       await page.click('#btn-manage-labels');
       await page.waitForSelector('[data-label-edit="40"]');
       await page.click('[data-label-edit="40"]');

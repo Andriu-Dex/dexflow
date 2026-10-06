@@ -1338,10 +1338,10 @@
   </div>
 
   <!-- ===== MODAL: CONFIRMACIÓN GENERAL ===== -->
-  <div id="modal-confirm" class="modal-overlay hidden">
+  <div id="modal-confirm" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="modal-confirm-title" aria-describedby="modal-confirm-message">
     <div class="modal" style="max-width: 400px; text-align: center;">
       <div class="modal-header">
-        <h2 style="font-size: 18px; margin: 0 auto; color: var(--text-danger, #e2445c);">
+        <h2 id="modal-confirm-title" style="font-size: 18px; margin: 0 auto; color: var(--text-danger, #e2445c);">
           <i class="fas fa-exclamation-triangle"></i> Confirmar Acción
         </h2>
       </div>

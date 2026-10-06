@@ -1214,13 +1214,17 @@ button:disabled:hover {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   width: 92%;
-  height: 96%;
-  max-width: 650px;
-  max-height: 90vh;
+  height: auto;
+  max-width: 520px;
+  max-height: 85vh;
   overflow-y: auto;
   box-shadow: var(--shadow-lg);
   animation: slideUp var(--transition-normal);
 }
+
+/* Keep the enlarged background editor independent from compact confirmations. */
+#modal-background > .modal { height: 96%; max-width: 650px; max-height: 90vh; }
+#modal-confirm { z-index: 2200; }
 
 .modal-header {
   display: flex;
