@@ -96,7 +96,9 @@ async function saveSubjectSettings(boardId, label) {
 
 async function findAllLabels(boardId, database = pool) {
   const result = await database.query(
-    'SELECT id, board_id, name, color FROM labels WHERE board_id = $1 ORDER BY LOWER(name), id',
+    `SELECT label.id, label.board_id, label.name, label.color,
+       (SELECT COUNT(*)::int FROM card_labels assignment WHERE assignment.board_id = label.board_id AND assignment.label_id = label.id) AS card_count
+     FROM labels label WHERE label.board_id = $1 ORDER BY LOWER(label.name), label.id`,
     [boardId]
   );
   return result.rows;

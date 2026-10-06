@@ -20,10 +20,11 @@ if (config.cloudinary.cloudName && config.cloudinary.apiKey && config.cloudinary
 function generateUploadSignature(folder = 'dex_flow') {
   const timestamp = Math.round((new Date).getTime() / 1000);
 
-  // To restrict the upload further, we could add 'tags', 'allowed_formats' etc. to the signature.
+  // Sign the allowed image formats so clients cannot expand the upload policy.
   const paramsToSign = {
     timestamp,
-    folder
+    folder,
+    allowed_formats: 'jpg,jpeg,png,gif,webp'
   };
 
   const signature = cloudinary.utils.api_sign_request(paramsToSign, config.cloudinary.apiSecret);
@@ -33,7 +34,8 @@ function generateUploadSignature(folder = 'dex_flow') {
     timestamp,
     folder,
     apiKey: config.cloudinary.apiKey,
-    cloudName: config.cloudinary.cloudName
+    cloudName: config.cloudinary.cloudName,
+    allowedFormats: paramsToSign.allowed_formats
   };
 }
 

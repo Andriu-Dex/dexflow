@@ -380,10 +380,15 @@ class ApiClient {
     );
   }
   static async setAttachmentCover(boardId, taskId, attachmentId) {
+    // PostgreSQL BIGSERIAL identifiers arrive as strings; the write contract expects a number.
+    const coverId = attachmentId === null ? null : Number(attachmentId);
+    if (coverId !== null && (!Number.isSafeInteger(coverId) || coverId <= 0)) {
+      throw new Error('No se pudo identificar la imagen de portada. Selecciónala nuevamente.');
+    }
     return this.request(
       this.attachmentEndpoint(boardId, taskId, '/cover'),
       'PATCH',
-      { attachment_id: attachmentId }
+      { attachment_id: coverId }
     );
   }
   static async deleteAttachment(boardId, taskId, attachmentId) {
@@ -503,6 +508,7 @@ class ApiClient {
     formData.append('timestamp', timestamp);
     formData.append('signature', signature);
     formData.append('folder', folder);
+    if (signatureRes.allowedFormats) formData.append('allowed_formats', signatureRes.allowedFormats);
 
     const cloudinaryUrl = `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`;
     const uploadRes = await fetch(cloudinaryUrl, {
@@ -511,7 +517,7 @@ class ApiClient {
     });
 
     if (!uploadRes.ok) {
-      throw new Error('Failed to upload image to Cloudinary');
+      throw new Error('No se pudo subir la imagen al almacenamiento. Reintenta con un archivo JPG, PNG, GIF o WebP.');
     }
 
     const cloudData = await uploadRes.json();

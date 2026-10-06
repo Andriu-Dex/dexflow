@@ -55,6 +55,15 @@ test('column removal preserves active and archived cards; catalogs and widget st
   assert.equal((await pool.query('SELECT value_text FROM color_rules WHERE board_id = $1', [board])).rows[0].value_text, 'Después');
   assert.ok((await pool.query('SELECT subject_id FROM tasks WHERE board_id = $1 AND name <> $2', [board, 'Oculta'])).rows.every((card) => card.subject_id === targetOption.id));
   const exported = await portability.exportBoard(owner, board);
+  const label = await catalogs.createLabel(owner, { name: 'Etiqueta', color: '#579bfc' }, board);
+  await pool.query('INSERT INTO card_labels (task_id, board_id, label_id, added_by) SELECT id, board_id, $1, $2 FROM tasks WHERE board_id = $3', [label.id, owner, board]);
+  assert.equal((await catalogs.getAllLabels(viewer, board)).find((item) => item.id === label.id).card_count, 4);
+  await assert.rejects(catalogs.deleteLabel(viewer, label.id, board), { statusCode: 403 });
+  await assert.rejects(catalogs.deleteLabel(owner, label.id, otherBoard), { statusCode: 404 });
+  await catalogs.updateLabel(owner, label.id, { name: 'Actualizada', color: '#123456' }, board);
+  await catalogs.deleteLabel(owner, label.id, board);
+  assert.equal((await pool.query('SELECT id FROM tasks WHERE board_id = $1', [board])).rowCount, 4);
+  assert.equal((await pool.query('SELECT * FROM card_labels WHERE board_id = $1', [board])).rowCount, 0);
   assert.equal(exported.document.board.settings.subjectLabel, 'Área');
   const preview = await portability.previewImport(owner, workspace, exported.contents, { fileName: 'categories.json', mimeType: 'application/json' });
   const imported = await portability.importBoard(owner, workspace, exported.contents, preview.previewToken, { fileName: 'categories.json', mimeType: 'application/json' });
