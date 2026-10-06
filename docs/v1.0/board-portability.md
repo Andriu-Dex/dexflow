@@ -48,7 +48,7 @@ Estos cambios exigirán una versión posterior o una migración explícita del f
 claves opcionales ambiguas a 1.0.
 
 El ejemplo nativo que también puede descargarse desde la interfaz está en
-[`public/examples/dexflow-board-v1.example.json`](../public/examples/dexflow-board-v1.example.json).
+[`public/examples/dexflow-board-v1.example.json`](../../public/examples/dexflow-board-v1.example.json).
 
 ## Compatibilidad con `kanban_import_v1` 1.1
 
