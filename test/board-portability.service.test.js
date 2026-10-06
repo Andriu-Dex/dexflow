@@ -280,7 +280,7 @@ test('documented external project example is detected and normalized without imp
 
 test('the DexFlow example file is a valid native import with reference-only members', () => {
   const example = fs.readFileSync(
-    path.join(__dirname, '..', 'docs', 'examples', 'dexflow-board-v1.example.json'),
+    path.join(__dirname, '..', 'docs', 'import_examples', 'dexflow-board-v1.example.json'),
     'utf8'
   );
   const parsed = service.parseImportDocument(example);

@@ -28,7 +28,6 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/dexflow_test
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/dexflow_test
       JWT_SECRET: ci-only-secret-that-is-never-used-outside-tests
-      RUN_DATABASE_INTEGRATION_TESTS: 'true'
 
     steps:
       - name: Checkout
@@ -63,5 +62,8 @@ jobs:
           cat /tmp/dexflow-server.log
           exit 1
 
-      - name: Run tests
+      - name: Run unit and HTTP tests
         run: npm test
+
+      - name: Run isolated PostgreSQL integration tests
+        run: npm run test:postgres
