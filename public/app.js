@@ -42,6 +42,7 @@ let state = {
     { id: 'col_4', label: 'Finalizado', color: '#579bfc', isDone: true }
   ],
   celebrationImages: [],
+  subjectLabel: 'Materia',
   currentView: 'table',
   colorRules: [],
   colorRulesEnabled: false,
@@ -53,12 +54,13 @@ let state = {
 };
 
 // ---- STORAGE ----
+function readLocalPreferences(key) {
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); }
+  catch { return null; }
+}
+
 function saveState() {
   const toSave = {
-    celebrationImages: state.celebrationImages,
-    celebrationEffect: state.celebrationEffect,
-    celebrationDuration: state.celebrationDuration,
-    celebrationIntensity: state.celebrationIntensity,
     currentView: state.currentView,
     sortBy: state.sortBy
   };
@@ -96,7 +98,7 @@ function applyBoardPermissions() {
   const canWrite = canWriteCurrentBoard();
   const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
   const canAdminister = Boolean(board && ['owner', 'admin'].includes(board.role));
-  ['btn-add-column', 'btn-bg-settings', 'btn-widget-settings', 'btn-conditional-color'].forEach((id) => {
+  ['btn-add-column', 'btn-bg-settings', 'btn-conditional-color', 'btn-manage-subjects', 'btn-manage-labels'].forEach((id) => {
     const control = document.getElementById(id);
     if (!control) return;
     control.disabled = !canWrite;
@@ -1596,22 +1598,13 @@ async function loadState() {
       positionOrder: t.position_order
     }));
 
-    // If there is any celebration image state in local, keep it for now
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      state.celebrationImages = parsed.celebrationImages || [];
-      state.celebrationEffect = parsed.celebrationEffect || 'bounce';
-      state.celebrationDuration = Math.min(3, Math.max(0.8, Number(parsed.celebrationDuration) || 1.5));
-      state.celebrationIntensity = Math.min(5, Math.max(1, Number(parsed.celebrationIntensity) || 1));
-
+    state.subjectLabel = (await window.api.getSubjectSettings(state.currentBoardId)).label;
+    applySubjectLabel();
+    // Local storage now contains only disposable view preferences.
+    const parsed = readLocalPreferences(STORAGE_KEY);
+    if (parsed) {
       if (!preferences) state.currentView = parsed.currentView || 'table';
       state.sortBy = parsed.sortBy || null;
-    } else {
-      state.celebrationImages = [];
-      state.celebrationEffect = 'bounce';
-      state.celebrationDuration = 1.5;
-      state.celebrationIntensity = 1;
     }
     applySort();
   } catch (e) {
@@ -2044,7 +2037,7 @@ function populateCatalogSelects() {
   const selectOptions = [
     {
       ids: ['task-materia', 'edit-materia'],
-      placeholder: '— Seleccionar materia —',
+      placeholder: `— Seleccionar ${state.subjectLabel} —`,
       values: state.subjects || []
     },
     {
@@ -2553,6 +2546,125 @@ function getTaskLinkContext() {
 }
 
 // ---- NEW TASK MODAL ----
+const coverDrafts = { task: null, edit: null };
+let taskFormSaving = false;
+let editFormSaving = false;
+
+function resetCoverDraft(prefix, task = null) {
+  const previous = coverDrafts[prefix];
+  if (previous?.previewUrl) URL.revokeObjectURL(previous.previewUrl);
+  const draft = { boardId: state.currentBoardId, taskId: task?.id || null, file: null, attachmentId: task?.coverAttachmentId || null, initialAttachmentId: task?.coverAttachmentId || null, previewUrl: null, dirty: false, attachments: [], uploadedAttachmentId: null };
+  coverDrafts[prefix] = draft;
+  document.getElementById(`${prefix}-cover-file`).value = '';
+  document.getElementById(`${prefix}-cover-status`).textContent = '';
+  document.getElementById(`${prefix}-cover-color`).value = task?.coverAttachmentId ? 'image' : task?.coverColor || '';
+  updateCoverControls(prefix, task?.coverUrl);
+  if (prefix === 'edit') loadCoverChoices(draft);
+}
+
+function updateCoverControls(prefix, previewUrl = null) {
+  const type = document.getElementById(`${prefix}-cover-color`).value;
+  document.getElementById(`${prefix}-cover-image-controls`).classList.toggle('hidden', type !== 'image');
+  const preview = document.getElementById(`${prefix}-cover-preview`);
+  if (previewUrl) preview.src = previewUrl;
+  else preview.removeAttribute('src');
+  preview.classList.toggle('hidden', !previewUrl || type !== 'image');
+}
+
+async function loadCoverChoices(draft) {
+  const select = document.getElementById('edit-cover-attachment');
+  replaceSelectOptions(select, 'Cargando imágenes…', []);
+  try {
+    const attachments = await window.api.getAttachments(draft.boardId, draft.taskId);
+    if (coverDrafts.edit !== draft) return;
+    draft.attachments = attachments.filter((attachment) => attachment.kind === 'file' && attachment.status === 'ready' && attachment.mime_type?.startsWith('image/'));
+    replaceSelectOptions(select, 'Seleccionar imagen…', draft.attachments.map((attachment) => ({ value: attachment.id, label: attachment.display_name })));
+    select.value = draft.attachmentId || '';
+  } catch (error) {
+    if (coverDrafts.edit !== draft) return;
+    replaceSelectOptions(select, 'No se pudieron cargar las imágenes', []);
+    document.getElementById('edit-cover-status').textContent = 'Puedes mantener la portada actual o subir una nueva imagen.';
+  }
+}
+
+function validCoverSelection(prefix) {
+  const draft = coverDrafts[prefix];
+  if (document.getElementById(`${prefix}-cover-color`).value !== 'image') return true;
+  if (draft?.file || draft?.attachmentId || draft?.uploadedAttachmentId) return true;
+  document.getElementById(`${prefix}-cover-status`).textContent = 'Selecciona una imagen para usarla como portada.';
+  document.getElementById(`${prefix}-cover-file`).focus();
+  return false;
+}
+
+async function saveCoverDraft(prefix, taskId) {
+  const draft = coverDrafts[prefix];
+  const type = document.getElementById(`${prefix}-cover-color`).value;
+  if (!draft) return;
+  if (type !== 'image') {
+    if (draft.dirty && draft.initialAttachmentId && type === '') await window.api.setAttachmentCover(draft.boardId, taskId, null);
+    return;
+  }
+  if (!draft.dirty && prefix === 'edit') return;
+  const status = document.getElementById(`${prefix}-cover-status`);
+  if (draft.file && !draft.uploadedAttachmentId) {
+    status.textContent = 'Subiendo portada…';
+    const attachment = await window.api.uploadAttachment(draft.boardId, taskId, draft.file, { onProgress: (progress) => { status.textContent = `Subiendo portada… ${progress}%`; } });
+    draft.uploadedAttachmentId = attachment.id;
+  }
+  const attachmentId = draft.uploadedAttachmentId || draft.attachmentId;
+  await window.api.setAttachmentCover(draft.boardId, taskId, attachmentId);
+  status.textContent = 'Portada guardada.';
+}
+
+function setupCoverEditors() {
+  ['task', 'edit'].forEach((prefix) => {
+    document.getElementById(`${prefix}-cover-color`).addEventListener('change', () => {
+      const draft = coverDrafts[prefix];
+      if (!draft) return;
+      draft.dirty = true;
+      const url = draft.previewUrl || (prefix === 'edit' ? state.tasks.find((task) => task.id === draft.taskId)?.coverUrl : null);
+      updateCoverControls(prefix, url);
+    });
+    document.getElementById(`${prefix}-cover-file`).addEventListener('change', (event) => {
+      const draft = coverDrafts[prefix];
+      const file = event.target.files[0];
+      if (!draft || !file) return;
+      const extension = file.name.split('.').at(-1).toLowerCase();
+      const types = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+      if (!file.size || file.size > 10 * 1024 * 1024 || types[extension] !== file.type) {
+        document.getElementById(`${prefix}-cover-status`).textContent = 'Selecciona una imagen JPG, PNG, GIF o WebP de hasta 10 MB.';
+        event.target.value = '';
+        return;
+      }
+      if (draft.previewUrl) URL.revokeObjectURL(draft.previewUrl);
+      draft.file = file;
+      draft.dirty = true;
+      draft.uploadedAttachmentId = null;
+      draft.previewUrl = URL.createObjectURL(file);
+      document.getElementById(`${prefix}-cover-status`).textContent = 'La imagen se guardará al guardar la tarjeta.';
+      updateCoverControls(prefix, draft.previewUrl);
+    });
+  });
+  document.getElementById('edit-cover-attachment').addEventListener('change', async (event) => {
+    const draft = coverDrafts.edit;
+    if (!draft) return;
+    draft.attachmentId = Number(event.target.value) || null;
+    draft.file = null;
+    draft.uploadedAttachmentId = null;
+    draft.dirty = true;
+    document.getElementById('edit-cover-file').value = '';
+    if (draft.previewUrl) URL.revokeObjectURL(draft.previewUrl);
+    draft.previewUrl = null;
+    updateCoverControls('edit');
+    if (!draft.attachmentId) return;
+    const selectedId = draft.attachmentId;
+    try {
+      const access = await window.api.getAttachmentAccess(draft.boardId, draft.taskId, selectedId, true);
+      if (coverDrafts.edit === draft && draft.attachmentId === selectedId && !draft.file) updateCoverControls('edit', access.url);
+    } catch { document.getElementById('edit-cover-status').textContent = 'No se pudo cargar la previsualización. Puedes guardar la selección.'; }
+  });
+}
+
 function openNewTaskModal(presetEstado) {
   const modal = document.getElementById('modal-new-task');
   modal.classList.remove('hidden');
@@ -2571,6 +2683,7 @@ function openNewTaskModal(presetEstado) {
   document.getElementById('task-priority').value = '';
   document.getElementById('task-description').value = '';
   document.getElementById('task-cover-color').value = '';
+  resetCoverDraft('task');
   document.getElementById('task-start-at').value = '';
   document.getElementById('task-due-at').value = '';
   document.getElementById('task-reminder').value = '';
@@ -2585,6 +2698,9 @@ function openNewTaskModal(presetEstado) {
 }
 
 function closeNewTaskModal() {
+  if (taskFormSaving) return;
+  if (coverDrafts.task?.previewUrl) URL.revokeObjectURL(coverDrafts.task.previewUrl);
+  coverDrafts.task = null;
   document.getElementById('modal-new-task').classList.add('hidden');
 }
 
@@ -2594,6 +2710,7 @@ function clearFormErrors() {
 }
 
 async function validateAndCreateTask() {
+  if (taskFormSaving) return;
   clearFormErrors();
   let isValid = true;
 
@@ -2628,7 +2745,14 @@ async function validateAndCreateTask() {
     isValid = false;
   }
 
-  if (!isValid) return;
+  if (!isValid || !validCoverSelection('task')) return;
+
+  taskFormSaving = true;
+  const saveButton = document.getElementById('modal-task-save');
+  saveButton.disabled = true;
+  let createdTaskId = null;
+  let coverSaved = false;
+  const coverDraft = coverDrafts.task;
 
   try {
     const col = state.columns.find(c => c.label === estado);
@@ -2639,7 +2763,7 @@ async function validateAndCreateTask() {
       name,
       column_id: col ? col.id : state.columns[0].id,
       description,
-      cover_color: coverColor || null,
+      cover_color: coverColor === 'image' ? null : coverColor || null,
       start_at: toUtcDateTime(startAt),
       due_at: toUtcDateTime(dueAt),
       timezone: getUserTimezone(),
@@ -2650,11 +2774,15 @@ async function validateAndCreateTask() {
     };
     if (subj) payload.subject_id = subj.id;
     if (prio) payload.priority_id = prio.id;
-    const newTask = await window.api.createTask(state.currentBoardId, payload);
+    const newTask = await window.api.createTask(coverDraft.boardId, payload);
+    createdTaskId = newTask.id;
+    await saveCoverDraft('task', createdTaskId);
+    coverSaved = true;
 
     // Refresh fully from server or manually insert
     await loadState();
 
+    taskFormSaving = false;
     closeNewTaskModal();
     if (state.currentView === 'table') renderTable();
     else renderKanban();
@@ -2662,11 +2790,133 @@ async function validateAndCreateTask() {
     showToast('✨ Tarea creada exitosamente', 'success');
   } catch (error) {
     console.error(error);
-    showToast('Error al crear tarea', 'error');
+    if (createdTaskId) {
+      taskFormSaving = false;
+      closeNewTaskModal();
+      try {
+        await loadState();
+        refreshCurrentView();
+        if (!coverSaved) {
+          openEditTaskModal(createdTaskId);
+          // Keep the selected image or confirmed attachment for a retry on the saved card.
+          const editDraft = coverDrafts.edit;
+          editDraft.file = coverDraft.file;
+          editDraft.uploadedAttachmentId = coverDraft.uploadedAttachmentId;
+          editDraft.dirty = true;
+          document.getElementById('edit-cover-color').value = coverColor;
+          if (editDraft.file) editDraft.previewUrl = URL.createObjectURL(editDraft.file);
+          updateCoverControls('edit', editDraft.previewUrl);
+          document.getElementById('edit-cover-status').textContent = `No se pudo completar la portada: ${error.message}. Pulsa Guardar para reintentar con la imagen seleccionada.`;
+        }
+      } catch { /* The saved card can be reloaded later. */ }
+      showToast(coverSaved
+        ? 'La tarjeta y su portada se guardaron, pero no se pudo actualizar la vista. Recarga el tablero; no necesitas crear otra tarjeta.'
+        : 'La tarjeta se creó, pero la portada no se pudo completar. Conservamos la imagen en Editar para reintentar con Guardar.', 'warning');
+    } else showToast(error.message || 'Error al crear tarea', 'error');
+  } finally {
+    taskFormSaving = false;
+    saveButton.disabled = false;
   }
 }
 
 // ---- LABEL CREATION ----
+let labelManagerBoardId = null;
+let labelManagerDeletionId = null;
+let labelManagerFocus;
+
+function renderLabelManager() {
+  document.getElementById('label-manager-list').innerHTML = state.labels.map((label) => `<div class="subject-option-row"><span style="border-left:4px solid ${safeColor(label.color, '#555878')};padding-left:8px">${escapeHtml(label.name)} <small>(${Number(label.card_count || 0)} tarjetas)</small></span><button class="btn btn-ghost btn-sm" data-label-edit="${label.id}">Editar</button><button class="btn btn-ghost btn-sm" data-label-delete="${label.id}">Eliminar</button></div>`).join('') || '<p>No hay etiquetas. Crea la primera.</p>';
+}
+
+async function openLabelManager() {
+  if (!canWriteCurrentBoard()) return;
+  labelManagerBoardId = state.currentBoardId;
+  labelManagerFocus = document.activeElement;
+  document.getElementById('label-manager-form').reset();
+  document.getElementById('label-manager-id').value = '';
+  document.getElementById('label-manager-delete-panel').classList.add('hidden');
+  document.getElementById('label-manager-status').textContent = 'Cargando etiquetas…';
+  document.getElementById('modal-label-manager').classList.remove('hidden');
+  document.getElementById('label-manager-name').focus();
+  try {
+    const labels = await window.api.getLabels(labelManagerBoardId);
+    if (labelManagerBoardId !== state.currentBoardId) return;
+    state.labels = labels;
+    renderLabelManager();
+    document.getElementById('label-manager-status').textContent = '';
+  } catch (error) { document.getElementById('label-manager-status').textContent = error.message; }
+}
+
+function closeLabelManager() {
+  document.getElementById('modal-label-manager').classList.add('hidden');
+  labelManagerFocus?.focus();
+}
+
+async function mutateManagedLabel(button, operation) {
+  button.disabled = true;
+  const selections = ['task-labels', 'edit-labels'].map(getSelectedTaskLabelIds);
+  document.getElementById('label-manager-status').textContent = 'Guardando…';
+  try {
+    await operation();
+    await loadState();
+    renderLabelManager();
+    ['task-labels', 'edit-labels'].forEach((id, index) => renderTaskLabelPicker(id, selections[index]));
+    refreshCurrentView();
+    document.getElementById('label-manager-status').textContent = 'Cambios guardados.';
+  } catch (error) { document.getElementById('label-manager-status').textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+function setupLabelManager() {
+  document.getElementById('btn-manage-labels').addEventListener('click', openLabelManager);
+  ['label-manager-close', 'label-manager-done'].forEach((id) => document.getElementById(id).addEventListener('click', closeLabelManager));
+  document.getElementById('label-manager-new').addEventListener('click', () => {
+    document.getElementById('label-manager-form').reset();
+    document.getElementById('label-manager-id').value = '';
+    document.getElementById('label-manager-name').focus();
+  });
+  document.getElementById('label-manager-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const id = Number(document.getElementById('label-manager-id').value);
+    const label = { name: document.getElementById('label-manager-name').value.trim(), color: document.getElementById('label-manager-color').value };
+    mutateManagedLabel(event.submitter, async () => {
+      if (id) await window.api.updateLabel(labelManagerBoardId, id, label);
+      else await window.api.createLabel(labelManagerBoardId, label);
+      document.getElementById('label-manager-form').reset();
+      document.getElementById('label-manager-id').value = '';
+    });
+  });
+  document.getElementById('label-manager-list').addEventListener('click', (event) => {
+    const edit = event.target.closest('[data-label-edit]');
+    const remove = event.target.closest('[data-label-delete]');
+    const label = state.labels.find((candidate) => candidate.id === Number(edit?.dataset.labelEdit || remove?.dataset.labelDelete));
+    if (!label) return;
+    if (edit) {
+      document.getElementById('label-manager-id').value = label.id;
+      document.getElementById('label-manager-name').value = label.name;
+      document.getElementById('label-manager-color').value = label.color;
+      document.getElementById('label-manager-name').focus();
+    } else {
+      labelManagerDeletionId = label.id;
+      document.getElementById('label-manager-delete-summary').textContent = `¿Eliminar «${label.name}» del tablero? Se quitará de ${Number(label.card_count || 0)} tarjeta(s), incluidas las de la papelera. Las tarjetas no se eliminan.`;
+      document.getElementById('label-manager-delete-panel').classList.remove('hidden');
+      document.getElementById('label-manager-delete-cancel').focus();
+    }
+  });
+  document.getElementById('label-manager-delete-cancel').addEventListener('click', () => document.getElementById('label-manager-delete-panel').classList.add('hidden'));
+  document.getElementById('label-manager-delete').addEventListener('click', (event) => mutateManagedLabel(event.currentTarget, async () => {
+    await window.api.deleteLabel(labelManagerBoardId, labelManagerDeletionId);
+    document.getElementById('label-manager-delete-panel').classList.add('hidden');
+  }));
+  document.getElementById('modal-label-manager').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeLabelManager();
+    if (event.key !== 'Tab') return;
+    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not([type="hidden"])')].filter((control) => control.offsetParent !== null);
+    if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1)?.focus(); }
+    else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0]?.focus(); }
+  });
+}
+
 let activeLabelPickerId = null;
 
 function openLabelModal(pickerId) {
@@ -3131,7 +3381,7 @@ function openTaskDetailModal(taskId) {
     <div class="detail-title">${escapeHtml(task.name)}</div>
     <div class="detail-grid">
       <div class="detail-row">
-        <span class="detail-label">Materia</span>
+        <span class="detail-label">${escapeHtml(state.subjectLabel)}</span>
         <span class="detail-value">
           ${task.materia ? `<span class="detail-badge" style="background:${materiaColor};">${escapeHtml(task.materia)}</span>` : '<span style="color:var(--text-muted);">— Sin asignar —</span>'}
         </span>
@@ -4127,6 +4377,7 @@ function activityMessage(action) {
     'card.labels_changed': 'actualizó las etiquetas',
     'card.archived': 'archivó la tarjeta',
     'card.restored': 'restauró la tarjeta',
+    'column.deleted': 'eliminó una columna conservando sus tarjetas',
     'card.copied': 'copió la tarjeta',
     'card.moved': 'movió la tarjeta a otra lista',
     'card.moved_in': 'movió la tarjeta a este tablero',
@@ -4396,6 +4647,7 @@ function openEditTaskModal(taskId) {
   document.getElementById('edit-priority').value = task.priority;
   document.getElementById('edit-description').value = task.description || '';
   document.getElementById('edit-cover-color').value = task.coverColor || '';
+  resetCoverDraft('edit', task);
   document.getElementById('edit-start-at').value = toLocalDateTimeInput(task.startAt);
   document.getElementById('edit-due-at').value = toLocalDateTimeInput(task.dueAt);
   document.getElementById('edit-reminder').value = task.reminderMinutesBefore ?? '';
@@ -4419,11 +4671,15 @@ function openEditTaskModal(taskId) {
 }
 
 function closeEditTaskModal() {
+  if (editFormSaving) return;
+  if (coverDrafts.edit?.previewUrl) URL.revokeObjectURL(coverDrafts.edit.previewUrl);
+  coverDrafts.edit = null;
   document.getElementById('modal-edit-task').classList.add('hidden');
   currentEditTaskId = null;
 }
 
 async function validateAndSaveEdit() {
+  if (editFormSaving) return;
   // Clear errors
   document.querySelectorAll('#modal-edit-task .form-error').forEach(el => el.classList.remove('visible'));
   document.querySelectorAll('#modal-edit-task .form-input, #modal-edit-task .form-select').forEach(el => el.classList.remove('error'));
@@ -4453,7 +4709,12 @@ async function validateAndSaveEdit() {
     isValid = false;
   }
 
-  if (!isValid) return;
+  if (!isValid || !validCoverSelection('edit')) return;
+
+  editFormSaving = true;
+  const saveButton = document.getElementById('modal-edit-save');
+  saveButton.disabled = true;
+  let cardSaved = false;
 
   try {
     const currentTask = state.tasks.find((task) => task.id === currentEditTaskId);
@@ -4464,7 +4725,7 @@ async function validateAndSaveEdit() {
     const payload = {
       name,
       description,
-      cover_color: coverColor || null,
+      cover_color: coverColor === 'image' ? undefined : coverColor || null,
       start_at: toUtcDateTime(startAt),
       due_at: toUtcDateTime(dueAt),
       timezone: getUserTimezone(),
@@ -4481,14 +4742,20 @@ async function validateAndSaveEdit() {
     }
 
     await window.api.updateTask(state.currentBoardId, currentEditTaskId, payload);
+    cardSaved = true;
+    await saveCoverDraft('edit', currentEditTaskId);
     await loadState();
 
+    editFormSaving = false;
     closeEditTaskModal();
     refreshCurrentView();
     showToast('✏️ Tarea actualizada', 'success');
   } catch (err) {
     console.error(err);
-    showToast('Error al actualizar la tarea', 'error');
+    showToast(cardSaved ? 'Los datos de la tarjeta se guardaron, pero la portada no. Reintenta guardar la portada.' : err.message || 'Error al actualizar la tarea', 'error');
+  } finally {
+    editFormSaving = false;
+    saveButton.disabled = false;
   }
 }
 
@@ -4593,7 +4860,7 @@ function renderColorRules() {
 }
 
 function getFieldLabel(field) {
-  return { materia: 'Materia', estado: 'Estado', priority: 'Prioridad' }[field] || field;
+  return { materia: state.subjectLabel, estado: 'Estado', priority: 'Prioridad' }[field] || field;
 }
 
 function updateRuleValueOptions() {
@@ -4669,17 +4936,62 @@ function applyConditionalCellStyles() {
 }
 
 // ---- BACKGROUND CUSTOMIZATION ----
+let backgroundSession = null;
+
 function openBackgroundModal() {
+  if (!canWriteCurrentBoard()) return;
+  backgroundSession = { boardId: state.currentBoardId, snapshot: { ...state.background }, busy: false };
   document.getElementById('modal-background').classList.remove('hidden');
   renderBgColors();
   renderBgGradients();
   renderBgImagePreview();
-  document.getElementById('bg-opacity').value = state.background.opacity;
-  document.getElementById('opacity-value').textContent = state.background.opacity + '%';
+  updateBackgroundVisibility();
+  document.getElementById('background-status').textContent = '';
+  const panel = state.background.type === 'image' ? 'images' : state.background.type === 'gradient' ? 'gradients' : 'colors';
+  document.querySelector(`.bg-tab[data-bg-tab="${panel}"]`).click();
 }
 
-function closeBackgroundModal() {
+function closeBackgroundModal(saved = false) {
+  if (backgroundSession?.busy) return;
+  if (saved !== true && backgroundSession?.boardId === state.currentBoardId) {
+    state.background = { ...backgroundSession.snapshot };
+    applyBackground();
+  }
+  backgroundSession = null;
   document.getElementById('modal-background').classList.add('hidden');
+}
+
+function updateBackgroundVisibility() {
+  const visibility = 100 - state.background.opacity;
+  document.getElementById('bg-opacity').value = visibility;
+  document.getElementById('opacity-value').textContent = `${visibility}%`;
+  applyBackground();
+}
+
+function setBackgroundBusy(busy) {
+  if (backgroundSession) backgroundSession.busy = busy;
+  ['modal-bg-apply', 'modal-bg-close', 'btn-bg-reset', 'bg-file-input', 'bg-opacity'].forEach((id) => { document.getElementById(id).disabled = busy; });
+  document.getElementById('modal-background').classList.toggle('is-busy', busy);
+  document.querySelectorAll('.bg-tab').forEach((button) => { button.disabled = busy; });
+}
+
+async function saveBackground() {
+  if (!backgroundSession || backgroundSession.busy) return;
+  setBackgroundBusy(true);
+  document.getElementById('background-status').textContent = 'Guardando fondo…';
+  try {
+    await window.api.updateSettings(backgroundSession.boardId, {
+      background_type: state.background.type, background_value: state.background.value,
+      background_opacity: state.background.opacity, custom_image_url: state.background.customImage,
+      color_rules_enabled: state.colorRulesEnabled, last_view: state.currentView
+    });
+    setBackgroundBusy(false);
+    closeBackgroundModal(true);
+    showToast('Fondo guardado', 'success');
+  } catch (error) {
+    document.getElementById('background-status').textContent = `No se guardó el fondo: ${error.message}. Puedes reintentar con Aplicar.`;
+    setBackgroundBusy(false);
+  }
 }
 
 function renderBgColors() {
@@ -4722,16 +5034,17 @@ function renderBgImagePreview() {
   const container = document.getElementById('bg-image-preview-container');
   if (state.background.type === 'image' && state.background.customImage) {
     container.innerHTML = `
-      <div class="bg-image-preview" style="background-image:url('${state.background.customImage}');">
-        <button class="remove-image" id="remove-bg-image"><i class="fas fa-times"></i></button>
+      <div class="bg-image-preview">
+        <button class="remove-image" id="remove-bg-image" aria-label="Quitar imagen de fondo"><i class="fas fa-times"></i></button>
       </div>`;
+    container.querySelector('.bg-image-preview').style.backgroundImage = `url("${new URL(state.background.customImage).href.replace(/"/g, '%22')}")`;
     document.getElementById('remove-bg-image').addEventListener('click', async () => {
       state.background.type = 'default';
       state.background.customImage = null;
       state.background.value = null;
       renderBgImagePreview();
       applyBackground();
-      await persistBoardSettingsOrRestore();
+      document.getElementById('background-status').textContent = 'Pulsa Aplicar para guardar el cambio.';
     });
   } else {
     container.innerHTML = '';
@@ -4739,18 +5052,22 @@ function renderBgImagePreview() {
 }
 
 async function handleBgImageUpload(file) {
-  if (!file) return;
+  if (!file || !backgroundSession || backgroundSession.busy) return;
 
   const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
-  if (file.size > MAX_IMAGE_SIZE) {
-    showToast('La imagen excede el límite de 10MB.', 'error');
+  const extensions = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+  if (!file.size || file.size > MAX_IMAGE_SIZE || extensions[file.name.split('.').at(-1).toLowerCase()] !== file.type) {
+    showToast('Selecciona una imagen JPG, PNG, GIF o WebP de hasta 10 MB.', 'error');
     return;
   }
 
   showToast('Subiendo fondo...', 'info');
+  setBackgroundBusy(true);
+  document.getElementById('background-status').textContent = 'Subiendo imagen…';
 
   try {
     const result = await window.api.uploadImageToCloudinary(file);
+    if (state.background.type === 'default') state.background.opacity = 30;
     state.background.type = 'image';
     state.background.customImage = result.url;
     state.background.value = result.url;
@@ -4758,11 +5075,14 @@ async function handleBgImageUpload(file) {
     renderBgColors();
     renderBgGradients();
     applyBackground();
-    await persistBoardSettingsOrRestore();
-    showToast('Imagen de fondo aplicada', 'success');
+    updateBackgroundVisibility();
+    document.getElementById('background-status').textContent = 'Imagen subida. Pulsa Aplicar para guardar el fondo.';
   } catch (error) {
     console.error('Error uploading background:', error);
-    showToast('Error al subir el fondo', 'error');
+    document.getElementById('background-status').textContent = error.message || 'No se pudo subir la imagen. Reintenta seleccionándola.';
+  } finally {
+    setBackgroundBusy(false);
+    document.getElementById('bg-file-input').value = '';
   }
 }
 
@@ -4779,12 +5099,20 @@ function applyBackground() {
     layer.style.backgroundImage = state.background.value;
     layer.style.opacity = 1 - opacity;
   } else if (state.background.type === 'image' && state.background.customImage) {
-    layer.style.background = `url('${state.background.customImage}') center/cover no-repeat`;
+    layer.style.background = '';
+    layer.style.backgroundImage = `url("${new URL(state.background.customImage).href.replace(/"/g, '%22')}")`;
+    layer.style.backgroundSize = 'cover';
+    layer.style.backgroundPosition = 'center';
     layer.style.opacity = 1 - opacity;
   } else {
     layer.style.background = 'none';
     layer.style.opacity = 0;
   }
+  document.body.classList.toggle('has-custom-background', state.background.type !== 'default');
+  const preview = document.getElementById('background-preview');
+  preview.style.backgroundImage = layer.style.backgroundImage;
+  preview.style.backgroundColor = state.background.type === 'color' ? state.background.value : 'var(--bg-primary)';
+  preview.style.setProperty('--preview-overlay-opacity', String(opacity));
 }
 
 async function resetBackground() {
@@ -4793,10 +5121,8 @@ async function resetBackground() {
   renderBgColors();
   renderBgGradients();
   renderBgImagePreview();
-  document.getElementById('bg-opacity').value = 85;
-  document.getElementById('opacity-value').textContent = '85%';
-  await persistBoardSettingsOrRestore();
-  showToast('Fondo restablecido', 'info');
+  updateBackgroundVisibility();
+  document.getElementById('background-status').textContent = 'Pulsa Aplicar para guardar el fondo predeterminado.';
 }
 
 // ---- DRAG AND DROP ----
@@ -5053,12 +5379,15 @@ function renderAnimationImages() {
   const visibleImages = showingAllImages ? images : images.slice(0, limit);
   
   let html = visibleImages.map((img, idx) => `
-    <div class="anim-img-item" style="background-image:url('${img}');">
-      <button class="remove-btn" data-idx="${idx}"><i class="fas fa-times"></i></button>
+    <div class="anim-img-item">
+      <button class="remove-btn" data-idx="${idx}" aria-label="Quitar imagen del widget"><i class="fas fa-times"></i></button>
     </div>
   `).join('');
 
   grid.innerHTML = html;
+  grid.querySelectorAll('.anim-img-item').forEach((element, index) => {
+    element.style.backgroundImage = `url("${new URL(visibleImages[index]).href.replace(/"/g, '%22')}")`;
+  });
   
   // Apply max-height and scrolling when expanded.
   if (showingAllImages) {
@@ -5103,7 +5432,7 @@ function renderAnimationImages() {
     btn.addEventListener('click', (e) => {
       const idx = parseInt(btn.dataset.idx);
       state.celebrationImages.splice(idx, 1);
-      saveState();
+      persistWidget();
       renderAnimationImages();
     });
   });
@@ -5130,6 +5459,10 @@ async function handleAnimationUpload(fileList) {
   if (!fileList || fileList.length === 0) return;
 
   const files = Array.from(fileList);
+  if (!widgetLoaded) {
+    showToast('Reintenta cargar los ajustes del widget antes de subir imágenes.', 'error');
+    return;
+  }
   const imageFiles = files.filter(file => file.type && file.type.startsWith('image/'));
 
   if (imageFiles.length === 0) {
@@ -5147,6 +5480,10 @@ async function handleAnimationUpload(fileList) {
   if (validImageFiles.length === 0) return;
 
   if (!state.celebrationImages) state.celebrationImages = [];
+  if (state.celebrationImages.length + validImageFiles.length > 500) {
+    showToast('El widget admite hasta 500 imágenes. Elimina algunas antes de subir más.', 'error');
+    return;
+  }
 
   const CONCURRENCY = 4;
   let completed = 0;
@@ -5176,7 +5513,7 @@ async function handleAnimationUpload(fileList) {
     }
 
     // Save and render after each batch to show partial progress
-    saveState();
+    await persistWidget();
     renderAnimationImages();
   }
 
@@ -5188,6 +5525,274 @@ async function handleAnimationUpload(fileList) {
 }
 
 // ---- COLUMN MODAL ----
+let widgetSaveQueue = Promise.resolve();
+let widgetSaveTimer;
+let widgetLoaded = false;
+let widgetRevision = 0;
+let widgetDirty = false;
+
+function widgetSnapshot() {
+  return { images: [...(state.celebrationImages || [])], effect: state.celebrationEffect || 'bounce', duration: Number(state.celebrationDuration || 1.5), intensity: Number(state.celebrationIntensity || 1) };
+}
+
+function widgetStatus(message, retry = false) {
+  document.getElementById('widget-save-status').textContent = message;
+  document.getElementById('widget-save-retry').classList.toggle('hidden', !retry);
+}
+
+async function loadWidgetPreferences() {
+  try {
+    const preferences = await window.api.getWidgetPreferences();
+    state.celebrationImages = preferences?.images || [];
+    state.celebrationEffect = preferences?.effect || 'bounce';
+    state.celebrationDuration = Number(preferences?.duration || 1.5);
+    state.celebrationIntensity = preferences?.intensity || 1;
+    widgetLoaded = true;
+    widgetStatus('Preferencias personales guardadas en tu cuenta.');
+    const legacy = readLocalPreferences(`${STORAGE_KEY}-legacy-widget`) || readLocalPreferences(STORAGE_KEY) || {};
+    if (legacy.celebrationImages?.length || legacy.celebrationEffect || legacy.celebrationDuration) {
+      localStorage.setItem(`${STORAGE_KEY}-legacy-widget`, JSON.stringify(legacy));
+      document.getElementById('widget-import-local').classList.remove('hidden');
+    }
+  } catch (error) {
+    widgetStatus('No se pudieron cargar tus preferencias. Reintenta para evitar reemplazarlas.', true);
+  }
+}
+
+function scheduleWidgetSave() {
+  widgetDirty = true;
+  clearTimeout(widgetSaveTimer);
+  widgetStatus('Cambios pendientes de guardar…');
+  widgetSaveTimer = setTimeout(() => persistWidget(), 250);
+}
+
+function persistWidget() {
+  clearTimeout(widgetSaveTimer);
+  widgetSaveTimer = null;
+  if (!widgetLoaded) {
+    widgetStatus('Primero reintenta cargar tus preferencias.', true);
+    return Promise.resolve(false);
+  }
+  const snapshot = widgetSnapshot();
+  widgetDirty = true;
+  const revision = ++widgetRevision;
+  widgetStatus('Guardando…');
+  widgetSaveQueue = widgetSaveQueue.then(async () => {
+    try {
+      await window.api.saveWidgetPreferences(snapshot);
+      if (revision === widgetRevision && !widgetSaveTimer) {
+        widgetDirty = false;
+        widgetStatus('Guardado en tu cuenta.');
+      }
+      return true;
+    } catch (error) {
+      if (revision === widgetRevision) widgetStatus(`No se guardaron los cambios: ${error.message}`, true);
+      return false;
+    }
+  });
+  return widgetSaveQueue;
+}
+
+function applySubjectLabel() {
+  document.querySelectorAll('[data-subject-label], th.col-materia').forEach((element) => { element.textContent = state.subjectLabel; });
+  document.querySelector('#rule-column option[value="materia"]').textContent = state.subjectLabel;
+  ['error-materia', 'edit-error-materia'].forEach((id) => { document.getElementById(id).textContent = `Selecciona ${state.subjectLabel}`; });
+  const manageButton = document.getElementById('btn-manage-subjects');
+  const manageLabel = `Gestionar ${state.subjectLabel}`;
+  manageButton.querySelector('span').textContent = manageLabel;
+  manageButton.setAttribute('aria-label', manageLabel);
+  if (!manageButton.disabled) manageButton.title = manageLabel;
+}
+
+let removalColumnId = null;
+let removalBoardId = null;
+let removalFocus;
+
+function closeColumnRemoval() {
+  document.getElementById('modal-column-removal').classList.add('hidden');
+  removalFocus?.focus();
+}
+
+function openColumnRemoval(columnId) {
+  if (!canWriteCurrentBoard()) return;
+  const column = state.columns.find((candidate) => candidate.id === columnId);
+  if (!column) return;
+  removalColumnId = columnId;
+  removalBoardId = state.currentBoardId;
+  removalFocus = document.activeElement;
+  const count = state.tasks.filter((card) => card.columnId === columnId).length;
+  document.getElementById('column-removal-summary').textContent = `Eliminar «${column.label}». Contiene ${count} tarjeta(s) activa(s).`;
+  replaceSelectOptions(document.getElementById('column-removal-target'), count ? 'Selecciona una columna de destino' : 'No mover tarjetas activas', state.columns.filter((candidate) => candidate.id !== columnId).map((candidate) => ({ value: candidate.id, label: candidate.label })));
+  document.getElementById('column-removal-error').textContent = '';
+  document.getElementById('column-removal-error').style.display = 'none';
+  document.getElementById('modal-column-removal').classList.remove('hidden');
+  document.getElementById('column-removal-target').focus();
+}
+
+async function confirmColumnRemoval() {
+  const button = document.getElementById('column-removal-confirm');
+  button.disabled = true;
+  try {
+    const destination = Number(document.getElementById('column-removal-target').value) || null;
+    await window.api.deleteColumn(removalBoardId, removalColumnId, destination);
+    closeColumnRemoval();
+    closeColumnModal();
+    await loadState();
+    refreshCurrentView();
+    showToast('Columna eliminada. Las tarjetas se conservaron.', 'success');
+  } catch (error) {
+    const message = document.getElementById('column-removal-error');
+    message.textContent = error.message;
+    message.style.display = 'block';
+  } finally { button.disabled = false; }
+}
+
+let subjectDeletionId = null;
+let subjectModalBoardId = null;
+let subjectModalFocus;
+
+function closeSubjectManager() {
+  document.getElementById('modal-subjects').classList.add('hidden');
+  subjectModalFocus?.focus();
+}
+
+function renderSubjectOptions() {
+  document.getElementById('subject-options-list').innerHTML = (state.subjects || []).map((option) => `<div class="subject-option-row"><span style="border-left:4px solid ${safeColor(option.color)};padding-left:8px">${escapeHtml(option.name)}</span><button class="btn btn-ghost btn-sm" type="button" data-edit-subject="${option.id}">Editar</button><button class="btn btn-ghost btn-sm" type="button" data-delete-subject="${option.id}">Eliminar</button></div>`).join('') || '<p>No hay opciones. Añade la primera.</p>';
+}
+
+function openSubjectManager() {
+  if (!canWriteCurrentBoard()) { showToast('Tu rol permite consultar las opciones, pero no modificarlas.', 'error'); return; }
+  subjectModalBoardId = state.currentBoardId;
+  document.getElementById('more-dropdown').classList.remove('open');
+  subjectModalFocus = document.activeElement;
+  document.getElementById('subject-field-label').value = state.subjectLabel;
+  document.getElementById('subject-option-form').reset();
+  document.getElementById('subject-option-id').value = '';
+  document.getElementById('subject-delete-panel').classList.add('hidden');
+  document.getElementById('subjects-status').textContent = '';
+  renderSubjectOptions();
+  document.getElementById('modal-subjects').classList.remove('hidden');
+  document.getElementById('subject-field-label').focus();
+}
+
+async function refreshSubjectCatalog() {
+  const selected = ['task-materia', 'edit-materia'].map((id) => state.subjects.find((option) => option.name === document.getElementById(id).value)?.id);
+  await loadState();
+  populateCatalogSelects();
+  ['task-materia', 'edit-materia'].forEach((id, index) => {
+    const option = (state.subjects || []).find((candidate) => candidate.id === selected[index]);
+    document.getElementById(id).value = option?.name || '';
+  });
+  renderSubjectOptions();
+  refreshCurrentView();
+}
+
+async function runSubjectMutation(button, operation) {
+  button.disabled = true;
+  try {
+    await operation();
+    await refreshSubjectCatalog();
+    document.getElementById('subjects-status').textContent = 'Cambios guardados.';
+  } catch (error) { document.getElementById('subjects-status').textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+function setupPersonalizationListeners() {
+  window.addEventListener('beforeunload', (event) => {
+    if (!widgetDirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+  document.getElementById('btn-menu-widget').addEventListener('click', () => {
+    document.getElementById('more-dropdown').classList.remove('open');
+    switchView('kanban', { persist: false });
+    document.getElementById('kanban-settings').classList.remove('hidden');
+  });
+  ['modal-subjects', 'modal-column-removal'].forEach((id) => {
+    const modal = document.getElementById(id);
+    modal.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const controls = [...modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]), select')].filter((control) => control.offsetParent !== null);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    });
+  });
+  ['column-removal-close', 'column-removal-cancel'].forEach((id) => document.getElementById(id).addEventListener('click', closeColumnRemoval));
+  document.getElementById('column-removal-confirm').addEventListener('click', confirmColumnRemoval);
+  ['subjects-close', 'subjects-done'].forEach((id) => document.getElementById(id).addEventListener('click', closeSubjectManager));
+  document.getElementById('btn-manage-subjects').addEventListener('click', openSubjectManager);
+  document.getElementById('subject-label-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    runSubjectMutation(event.submitter, () => window.api.saveSubjectSettings(subjectModalBoardId, document.getElementById('subject-field-label').value.trim()));
+  });
+  document.getElementById('subject-option-reset').addEventListener('click', () => {
+    document.getElementById('subject-option-form').reset();
+    document.getElementById('subject-option-id').value = '';
+    document.getElementById('subject-option-name').focus();
+  });
+  document.getElementById('subject-option-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const id = Number(document.getElementById('subject-option-id').value);
+    const option = { name: document.getElementById('subject-option-name').value.trim(), color: document.getElementById('subject-option-color').value };
+    runSubjectMutation(event.submitter, async () => {
+      if (id) await window.api.updateSubject(subjectModalBoardId, id, option);
+      else await window.api.createSubject(subjectModalBoardId, option);
+      document.getElementById('subject-option-form').reset();
+      document.getElementById('subject-option-id').value = '';
+    });
+  });
+  document.getElementById('subject-options-list').addEventListener('click', (event) => {
+    const edit = event.target.closest('[data-edit-subject]');
+    const remove = event.target.closest('[data-delete-subject]');
+    const option = state.subjects.find((candidate) => candidate.id === Number(edit?.dataset.editSubject || remove?.dataset.deleteSubject));
+    if (!option) return;
+    if (edit) {
+      document.getElementById('subject-option-id').value = option.id;
+      document.getElementById('subject-option-name').value = option.name;
+      document.getElementById('subject-option-color').value = option.color;
+      document.getElementById('subject-option-name').focus();
+    } else {
+      subjectDeletionId = option.id;
+      document.getElementById('subject-delete-summary').textContent = `Eliminar «${option.name}». Puedes reemplazarla en todas las tarjetas, incluidas las de la papelera, o dejarlas sin asignar.`;
+      replaceSelectOptions(document.getElementById('subject-replacement'), 'Dejar sin asignar', state.subjects.filter((candidate) => candidate.id !== option.id).map((candidate) => ({ value: candidate.id, label: candidate.name })));
+      document.getElementById('subject-delete-panel').classList.remove('hidden');
+      document.getElementById('subject-replacement').focus();
+    }
+  });
+  document.getElementById('subject-delete-cancel').addEventListener('click', () => document.getElementById('subject-delete-panel').classList.add('hidden'));
+  document.getElementById('subject-delete-confirm').addEventListener('click', (event) => runSubjectMutation(event.currentTarget, async () => {
+    await window.api.deleteSubject(subjectModalBoardId, subjectDeletionId, Number(document.getElementById('subject-replacement').value) || null);
+    document.getElementById('subject-delete-panel').classList.add('hidden');
+  }));
+  document.getElementById('widget-save-retry').addEventListener('click', async () => {
+    if (widgetLoaded) await persistWidget();
+    else { await loadWidgetPreferences(); renderAnimationImages(); }
+  });
+  document.getElementById('widget-import-local').addEventListener('click', async () => {
+    if (!widgetLoaded) return;
+    if (!await showConfirmModal('¿Recuperar las imágenes y ajustes guardados en este navegador? Reemplazarán el widget de tu cuenta.')) return;
+    const legacy = readLocalPreferences(`${STORAGE_KEY}-legacy-widget`) || {};
+    state.celebrationImages = legacy.celebrationImages || [];
+    state.celebrationEffect = CELEBRATION_EFFECTS[legacy.celebrationEffect] ? legacy.celebrationEffect : 'bounce';
+    state.celebrationDuration = Math.min(3, Math.max(0.8, Number(legacy.celebrationDuration) || 1.5));
+    state.celebrationIntensity = Math.min(5, Math.max(1, Number(legacy.celebrationIntensity) || 1));
+    if (await persistWidget()) {
+      localStorage.removeItem(`${STORAGE_KEY}-legacy-widget`);
+      saveState();
+      document.getElementById('widget-import-local').classList.add('hidden');
+    }
+    renderAnimationImages();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (!document.getElementById('modal-subjects').classList.contains('hidden')) closeSubjectManager();
+    if (!document.getElementById('modal-column-removal').classList.contains('hidden')) closeColumnRemoval();
+  });
+  [document.getElementById('celebration-duration'), document.getElementById('celebration-intensity')].forEach((input) => input.addEventListener('change', () => persistWidget()));
+}
+
 let editingColumnId = null;
 
 function openColumnModal(colId = null) {
@@ -5257,20 +5862,7 @@ async function saveColumn() {
 
 async function deleteColumn() {
   if (!editingColumnId) return;
-  try {
-    await window.api.deleteColumn(state.currentBoardId, editingColumnId);
-    await loadState();
-    closeColumnModal();
-    refreshCurrentView();
-    showToast('Columna eliminada', 'success');
-  } catch (err) {
-    console.error(err);
-    if (err.message.includes('restrict') || err.message.includes('contiene')) {
-      showToast('No se puede eliminar la columna porque contiene tareas. Mueve las tareas a otra columna primero.', 'error');
-    } else {
-      showToast('Error al eliminar columna', 'error');
-    }
-  }
+  openColumnRemoval(editingColumnId);
 }
 
 // ---- SEARCH ----
@@ -5665,11 +6257,7 @@ function setupEventListeners() {
   // Background modal
   document.getElementById('btn-bg-settings').addEventListener('click', openBackgroundModal);
   document.getElementById('modal-bg-close').addEventListener('click', closeBackgroundModal);
-  document.getElementById('modal-bg-apply').addEventListener('click', async () => {
-    await persistBoardSettingsOrRestore();
-    closeBackgroundModal();
-    showToast('Fondo guardado', 'success');
-  });
+  document.getElementById('modal-bg-apply').addEventListener('click', saveBackground);
   document.getElementById('btn-bg-reset').addEventListener('click', resetBackground);
 
   // Background tabs
@@ -5684,7 +6272,7 @@ function setupEventListeners() {
 
   // Background opacity slider
   document.getElementById('bg-opacity').addEventListener('input', (e) => {
-    state.background.opacity = parseInt(e.target.value);
+    state.background.opacity = 100 - parseInt(e.target.value);
     document.getElementById('opacity-value').textContent = e.target.value + '%';
     applyBackground();
   });
@@ -5786,31 +6374,7 @@ function setupEventListeners() {
       const col = state.columns.find(c => c.id === colId);
       if (!col) return;
       
-      const columnTasks = state.tasks.filter(t => t.estado === col.label);
-      if (columnTasks.length > 0) {
-        const confirmed = await showConfirmModal(`La columna "${col.label}" contiene ${columnTasks.length} tareas. ¿Estás seguro de eliminar la columna y TODAS sus tareas?`);
-        if (!confirmed) return;
-        try {
-          for (const task of columnTasks) {
-            await window.api.deleteTask(state.currentBoardId, task.id);
-          }
-        } catch (err) {
-          showToast('Error al eliminar las tareas de la columna', 'error');
-          return;
-        }
-      } else {
-        const confirmed = await showConfirmModal(`¿Estás seguro de eliminar la columna "${col.label}"?`);
-        if (!confirmed) return;
-      }
-      
-      try {
-        await window.api.deleteColumn(state.currentBoardId, colId);
-        await loadState();
-        refreshCurrentView();
-        showToast('Columna eliminada', 'success');
-      } catch (err) {
-        showToast('Error al eliminar la columna', 'error');
-      }
+      openColumnRemoval(colId);
     }
   });
 
@@ -5835,35 +6399,27 @@ function setupEventListeners() {
     effectSelect.addEventListener('change', (e) => {
       const value = e.target.value;
       state.celebrationEffect = CELEBRATION_EFFECTS[value] ? value : 'bounce';
-      saveState();
+      persistWidget();
     });
   }
 
   const durationInput = document.getElementById('celebration-duration');
   if (durationInput) {
-    let timeoutId;
     durationInput.addEventListener('input', (e) => {
       const val = Number(e.target.value);
       document.getElementById('celebration-duration-label').textContent = `${val}s`;
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        state.celebrationDuration = val;
-        saveState();
-      }, 400);
+      state.celebrationDuration = val;
+      scheduleWidgetSave();
     });
   }
 
   const intensityInput = document.getElementById('celebration-intensity');
   if (intensityInput) {
-    let timeoutId;
     intensityInput.addEventListener('input', (e) => {
       const val = Number(e.target.value);
       document.getElementById('celebration-intensity-label').textContent = val;
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        state.celebrationIntensity = val;
-        saveState();
-      }, 400);
+      state.celebrationIntensity = val;
+      scheduleWidgetSave();
     });
   }
 
@@ -5949,6 +6505,10 @@ function setupEventListeners() {
           closeAttachmentViewer();
           return;
         }
+        if (overlay.id === 'modal-background') { closeBackgroundModal(); return; }
+        if (overlay.id === 'modal-new-task') { closeNewTaskModal(); return; }
+        if (overlay.id === 'modal-edit-task') { closeEditTaskModal(); return; }
+        if (overlay.id === 'modal-label-manager') { closeLabelManager(); return; }
         overlay.classList.add('hidden');
       }
     });
@@ -5957,6 +6517,10 @@ function setupEventListeners() {
   // Keyboard shortcut: Escape to close modals/dropdowns/context menu
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (!document.getElementById('modal-background').classList.contains('hidden')) { closeBackgroundModal(); return; }
+      if (!document.getElementById('modal-label-manager').classList.contains('hidden')) { closeLabelManager(); return; }
+      if (!document.getElementById('modal-new-task').classList.contains('hidden')) { closeNewTaskModal(); return; }
+      if (!document.getElementById('modal-edit-task').classList.contains('hidden')) { closeEditTaskModal(); return; }
       const importGuide = document.getElementById('modal-board-import-guide');
       if (!importGuide.classList.contains('hidden')) {
         closeBoardImportGuide();
@@ -6010,6 +6574,7 @@ async function init() {
   }
 
   try {
+    await loadWidgetPreferences();
     await loadBoards();
     const taskLink = getTaskLinkContext();
     if (taskLink.boardId && state.boards.some((board) => board.id === taskLink.boardId)) {
@@ -6024,6 +6589,9 @@ async function init() {
   }
   populateCatalogSelects();
   setupEventListeners();
+  setupPersonalizationListeners();
+  setupLabelManager();
+  setupCoverEditors();
   applyBackground();
   renderAnimationImages();
 

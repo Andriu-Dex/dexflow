@@ -220,6 +220,7 @@ async function createImportedBoard(userId, workspaceId, document, auditMetadata,
       [workspaceId, userId, boardName, document.board.description]
     );
     const board = boardResult.rows[0];
+    await client.query('UPDATE boards SET subject_label = $1 WHERE id = $2', [document.board.settings.subjectLabel || 'Materia', board.id]);
     await client.query(
       `INSERT INTO board_members (board_id, user_id, role)
        VALUES ($1, $2, 'owner')`,

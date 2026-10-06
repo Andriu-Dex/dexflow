@@ -4,6 +4,7 @@ const authenticate = require('../middlewares/authenticate.middleware');
 const validate = require('../middlewares/validate.middleware');
 const schemas = require('../validators/catalog.schemas');
 const captureBoardContext = require('../middlewares/board-context.middleware');
+const { z } = require('zod');
 
 const router = Router({ mergeParams: true });
 
@@ -13,6 +14,8 @@ router.use(validate(schemas.boardContextSchema));
 router.use(captureBoardContext);
 
 // Subjects
+router.get('/subject-settings', catalogsController.getSubjectSettings);
+router.put('/subject-settings', validate(z.object({ body: z.object({ label: z.string().trim().min(1, 'Escribe un nombre para el campo.').max(50) }).strict() })), catalogsController.saveSubjectSettings);
 router.get('/subjects', catalogsController.getAllSubjects);
 
 router.post(
@@ -31,6 +34,7 @@ router.put(
 router.delete(
   '/subjects/:id', 
   validate(schemas.idParamSchema),
+  validate(z.object({ body: z.object({ replacement_id: z.number().int().positive().nullable().optional() }).strict().optional() })),
   catalogsController.deleteSubject
 );
 

@@ -1,0 +1,10 @@
+const { Router } = require('express');
+const authenticate = require('../middlewares/authenticate.middleware');
+const validate = require('../middlewares/validate.middleware');
+const controller = require('../controllers/widget.controller');
+const { widgetSchema } = require('../validators/widget.schemas');
+const router = Router();
+router.use(authenticate);
+router.get('/', controller.getPreferences);
+router.put('/', validate(widgetSchema), controller.savePreferences);
+module.exports = router;

@@ -33,6 +33,7 @@ function isSafePortableGradient(value) {
 }
 
 const boardSettingsSchema = z.object({
+  subjectLabel: z.string().trim().min(1).max(50).optional().default('Materia'),
   sourceVisibility: z.enum(['private', 'workspace', 'public']),
   backgroundType: z.enum(['default', 'color', 'gradient']),
   backgroundValue: z.string().max(2000).nullable(),

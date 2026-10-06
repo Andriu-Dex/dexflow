@@ -107,15 +107,15 @@ idempotentes. Una migración aplicada no debe modificarse; los siguientes cambio
 crearse como nuevas migraciones versionadas.
 
 El procedimiento obligatorio de respaldo, despliegue, verificación y reversión está documentado en
-[`docs/database-deployments.md`](docs/database-deployments.md).
+[`docs/v1.0/database-deployments.md`](docs/v1.0/database-deployments.md).
 
 El tratamiento de direcciones, coordenadas y solicitudes a proveedores externos está documentado
-en [`docs/location-privacy.md`](docs/location-privacy.md).
+en [`docs/v1.0/location-privacy.md`](docs/v1.0/location-privacy.md).
 
 La configuración completa de entorno está documentada en
-[`docs/environment-variables.md`](docs/environment-variables.md). El formato de intercambio de
+[`docs/v1.0/environment-variables.md`](docs/v1.0/environment-variables.md). El formato de intercambio de
 tableros y su flujo seguro están en
-[`docs/board-portability.md`](docs/board-portability.md).
+[`docs/v1.0/board-portability.md`](docs/v1.0/board-portability.md).
 
 ## Arquitectura
 

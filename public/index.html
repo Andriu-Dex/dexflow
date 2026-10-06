@@ -126,12 +126,15 @@
             <button class="sort-option" data-sort="name" data-order="desc"><i class="fas fa-sort-alpha-up"></i> Nombre (Z-A)</button>
           </div>
         </div>
+        <button class="btn-tool" id="btn-manage-subjects" type="button" title="Gestionar categorías" aria-label="Gestionar categorías"><i class="fas fa-tags" aria-hidden="true"></i> <span>Gestionar categorías</span></button>
+        <button class="btn-tool" id="btn-manage-labels" type="button" title="Gestionar etiquetas" aria-label="Gestionar etiquetas"><i class="fas fa-tag" aria-hidden="true"></i> <span>Etiquetas</span></button>
         <!-- More menu -->
         <div class="toolbar-menu">
           <button class="btn-tool" id="btn-more"><i class="fas fa-ellipsis-h"></i></button>
           <div class="toolbar-dropdown" id="more-dropdown">
             <button id="btn-hide-cols" disabled title="Disponible próximamente"><i class="fas fa-eye-slash"></i> Ocultar</button>
             <button id="btn-conditional-color"><i class="fas fa-palette"></i> Coloración condicional</button>
+            <button id="btn-menu-widget"><i class="fas fa-sliders-h"></i> Ajustes del widget</button>
             <button id="btn-open-trash"><i class="fas fa-trash-restore"></i> Papelera de tarjetas</button>
           </div>
         </div>
@@ -217,6 +220,9 @@
               <option value="spin">Aparición Giratoria</option>
               <option value="slide">Deslizamiento Lateral</option>
             </select>
+            <p id="widget-save-status" class="form-help" role="status" aria-live="polite"></p>
+            <button id="widget-save-retry" class="btn btn-ghost btn-sm hidden" type="button">Reintentar guardado</button>
+            <button id="widget-import-local" class="btn btn-ghost btn-sm hidden" type="button">Recuperar widget de este navegador</button>
 
             <label for="celebration-duration" style="margin-top: 12px; display: block;">
               Velocidad de Animación: <span id="celebration-duration-label">1.5s</span>
@@ -284,6 +290,7 @@
           <label for="task-cover-color">Portada</label>
           <select class="form-select cover-color-select" id="task-cover-color">
             <option value="">Sin portada</option>
+            <option value="image">Imagen</option>
             <option value="#0073ea">Azul</option>
             <option value="#00c875">Turquesa</option>
             <option value="#fdab3d">Amarilla</option>
@@ -293,10 +300,15 @@
             <option value="#ff5ac4">Rosa</option>
             <option value="#676879">Gris</option>
           </select>
-          <small class="form-help">Las portadas de imagen estarán disponibles con los adjuntos.</small>
+          <div id="task-cover-image-controls" class="cover-image-controls hidden">
+            <label for="task-cover-file">Subir imagen de portada</label><input id="task-cover-file" type="file" class="form-input" accept="image/jpeg,image/png,image/gif,image/webp">
+            <img id="task-cover-preview" class="cover-editor-preview hidden" alt="Previsualización de portada">
+            <p class="form-help">JPG, PNG, GIF o WebP · máximo 10 MB. Se guardará como adjunto al crear la tarjeta.</p>
+          </div>
+          <p id="task-cover-status" class="form-help" role="status" aria-live="polite"></p>
         </div>
         <div class="form-group">
-          <label>Materia</label>
+          <label data-subject-label>Materia</label>
           <select class="form-select" id="task-materia">
             <option value="">— Seleccionar materia —</option>
             <option value="DAS">DAS</option>
@@ -373,6 +385,25 @@
     </div>
   </div>
 
+  <div id="modal-label-manager" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="label-manager-title">
+    <div class="modal">
+      <div class="modal-header"><h2 id="label-manager-title">Gestionar etiquetas</h2><button id="label-manager-close" class="modal-close" aria-label="Cerrar">×</button></div>
+      <div class="modal-body">
+        <p class="form-help">Las etiquetas pertenecen a este tablero. Desmarcar una etiqueta la quita de una tarjeta; eliminarla aquí la retira de todas.</p>
+        <form id="label-manager-form">
+          <input id="label-manager-id" type="hidden">
+          <div class="form-group"><label for="label-manager-name">Nombre</label><input id="label-manager-name" class="form-input" maxlength="100" required></div>
+          <div class="form-group"><label for="label-manager-color">Color</label><input id="label-manager-color" type="color" value="#0073ea"></div>
+          <button class="btn btn-accent btn-sm" type="submit">Guardar etiqueta</button><button id="label-manager-new" class="btn btn-ghost btn-sm" type="button">Nueva etiqueta</button>
+        </form>
+        <div id="label-manager-list" class="subject-options-list"></div>
+        <div id="label-manager-delete-panel" class="hidden"><p id="label-manager-delete-summary"></p><button id="label-manager-delete" class="btn btn-danger btn-sm" type="button">Eliminar del tablero</button><button id="label-manager-delete-cancel" class="btn btn-ghost btn-sm" type="button">Cancelar</button></div>
+        <p id="label-manager-status" class="form-help" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer"><button id="label-manager-done" class="btn btn-ghost">Cerrar</button></div>
+    </div>
+  </div>
+
   <!-- ===== MODAL: NUEVA ETIQUETA ===== -->
   <div id="modal-label" class="modal-overlay hidden">
     <div class="modal" style="max-width:420px;">
@@ -394,6 +425,34 @@
         <button class="btn btn-ghost" id="modal-label-cancel">Cancelar</button>
         <button class="btn btn-accent" id="modal-label-save"><i class="fas fa-save"></i> Crear etiqueta</button>
       </div>
+    </div>
+  </div>
+
+  <div id="modal-column-removal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="column-removal-title">
+    <div class="modal">
+      <div class="modal-header"><h2 id="column-removal-title">Eliminar columna</h2><button class="modal-close" id="column-removal-close" aria-label="Cerrar">×</button></div>
+      <div class="modal-body">
+        <p id="column-removal-summary"></p>
+        <div class="form-group"><label for="column-removal-target">Mover las tarjetas a</label><select id="column-removal-target" class="form-select"></select></div>
+        <p class="form-help">Las tarjetas se conservan. Las que estén en la papelera seguirán allí y podrán restaurarse en otra columna.</p>
+        <p id="column-removal-error" class="form-error" role="alert"></p>
+      </div>
+      <div class="modal-footer"><button id="column-removal-cancel" class="btn btn-ghost">Cancelar</button><button id="column-removal-confirm" class="btn btn-accent">Eliminar columna</button></div>
+    </div>
+  </div>
+
+  <div id="modal-subjects" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="subjects-title">
+    <div class="modal">
+      <div class="modal-header"><h2 id="subjects-title">Gestionar categorías</h2><button class="modal-close" id="subjects-close" aria-label="Cerrar">×</button></div>
+      <div class="modal-body">
+        <form id="subject-label-form"><div class="form-group"><label for="subject-field-label">Nombre del campo en este tablero</label><input id="subject-field-label" class="form-input" maxlength="50" required placeholder="Materia, Categoría, Área…"></div><button class="btn btn-accent btn-sm">Guardar nombre</button></form>
+        <hr>
+        <form id="subject-option-form"><input id="subject-option-id" type="hidden"><div class="form-group"><label for="subject-option-name">Nombre de la opción</label><input id="subject-option-name" class="form-input" maxlength="100" required></div><div class="form-group"><label for="subject-option-color">Color</label><input id="subject-option-color" type="color" value="#579bfc"></div><button class="btn btn-accent btn-sm">Guardar opción</button><button id="subject-option-reset" class="btn btn-ghost btn-sm" type="button">Nueva opción</button></form>
+        <div id="subject-options-list" class="subject-options-list"></div>
+        <div id="subject-delete-panel" class="hidden"><p id="subject-delete-summary"></p><label for="subject-replacement">Reemplazar por</label><select id="subject-replacement" class="form-select"></select><button id="subject-delete-confirm" class="btn btn-accent btn-sm">Confirmar eliminación</button><button id="subject-delete-cancel" class="btn btn-ghost btn-sm">Cancelar</button></div>
+        <p id="subjects-status" class="form-help" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer"><button id="subjects-done" class="btn btn-ghost">Cerrar</button></div>
     </div>
   </div>
 
@@ -456,10 +515,12 @@
       </div>
       <div class="modal-body">
         <!-- Tabs -->
+        <p class="form-help">Este fondo es personal para tu cuenta y este tablero. Previsualiza los cambios y pulsa Aplicar para guardarlos.</p>
+        <div id="background-preview" class="background-preview" aria-label="Previsualización del fondo"><span>Vista previa · tarjetas legibles</span></div>
         <div class="bg-tabs">
-          <button class="bg-tab active" data-bg-tab="colors">🎨 Colores</button>
-          <button class="bg-tab" data-bg-tab="gradients">🌈 Gradientes</button>
-          <button class="bg-tab" data-bg-tab="images">🖼️ Imágenes</button>
+          <button class="bg-tab active" data-bg-tab="colors"><i class="fas fa-palette" aria-hidden="true"></i> Colores</button>
+          <button class="bg-tab" data-bg-tab="gradients"><i class="fas fa-adjust" aria-hidden="true"></i> Gradientes</button>
+          <button class="bg-tab" data-bg-tab="images"><i class="fas fa-image" aria-hidden="true"></i> Imágenes</button>
         </div>
 
         <!-- Colors panel -->
@@ -480,19 +541,21 @@
         <div class="bg-panel" id="bg-panel-images">
           <label class="bg-upload-btn" id="bg-upload-btn">
             <i class="fas fa-cloud-upload-alt"></i> Subir imagen personalizada
-            <input type="file" accept="image/*" id="bg-file-input" style="display:none;">
+            <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" id="bg-file-input" style="display:none;">
           </label>
+          <p class="form-help">JPG, PNG, GIF o WebP · máximo 10 MB.</p>
           <div id="bg-image-preview-container"></div>
         </div>
 
         <!-- Opacity slider -->
         <div class="opacity-control">
           <label>
-            <span>Opacidad del overlay</span>
-            <span id="opacity-value">85%</span>
+            <span>Visibilidad del fondo</span>
+            <span id="opacity-value">15%</span>
           </label>
-          <input type="range" class="opacity-slider" id="bg-opacity" min="0" max="100" value="85">
+          <input type="range" class="opacity-slider" id="bg-opacity" min="0" max="100" value="15" aria-label="Visibilidad del fondo">
         </div>
+        <p id="background-status" class="form-help" role="status" aria-live="polite"></p>
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" id="btn-bg-reset"><i class="fas fa-undo"></i> Restablecer</button>
@@ -586,6 +649,7 @@
           <label for="edit-cover-color">Portada</label>
           <select class="form-select cover-color-select" id="edit-cover-color">
             <option value="">Sin portada</option>
+            <option value="image">Imagen</option>
             <option value="#0073ea">Azul</option>
             <option value="#00c875">Turquesa</option>
             <option value="#fdab3d">Amarilla</option>
@@ -595,10 +659,16 @@
             <option value="#ff5ac4">Rosa</option>
             <option value="#676879">Gris</option>
           </select>
-          <small class="form-help">Las portadas de imagen estarán disponibles con los adjuntos.</small>
+          <div id="edit-cover-image-controls" class="cover-image-controls hidden">
+            <label for="edit-cover-attachment">Elegir una imagen adjunta</label><select id="edit-cover-attachment" class="form-select"><option value="">Seleccionar imagen…</option></select>
+            <label for="edit-cover-file">O subir una nueva</label><input id="edit-cover-file" type="file" class="form-input" accept="image/jpeg,image/png,image/gif,image/webp">
+            <img id="edit-cover-preview" class="cover-editor-preview hidden" alt="Previsualización de portada">
+            <p class="form-help">JPG, PNG, GIF o WebP · máximo 10 MB. Quitar la portada conserva el archivo adjunto.</p>
+          </div>
+          <p id="edit-cover-status" class="form-help" role="status" aria-live="polite"></p>
         </div>
         <div class="form-group">
-          <label>Materia</label>
+          <label data-subject-label>Materia</label>
           <select class="form-select" id="edit-materia">
             <option value="">— Seleccionar materia —</option>
             <option value="DAS">DAS</option>

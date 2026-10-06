@@ -145,6 +145,7 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
       [sourceBoard.workspace_id, userId, data.name, sourceBoard.description, sourceBoard.visibility]
     );
     const board = boardResult.rows[0];
+    await client.query('UPDATE boards SET subject_label = $1 WHERE id = $2', [sourceBoard.subject_label || 'Materia', board.id]);
     await client.query(
       `INSERT INTO board_members (board_id, user_id, role)
        VALUES ($1, $2, 'owner')`,

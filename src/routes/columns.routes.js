@@ -37,6 +37,7 @@ router.patch(
 router.delete(
   '/:id', 
   validate(schemas.idParamSchema),
+  validate(z.object({ body: z.object({ target_column_id: z.number().int().positive().nullable().optional() }).strict().optional() })),
   columnsController.deleteColumn
 );
 

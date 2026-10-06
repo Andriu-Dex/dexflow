@@ -50,10 +50,10 @@ async function reorderColumn(userId, id, newPositionOrder, boardId) {
   return updated;
 }
 
-async function deleteColumn(userId, id, boardId) {
+async function deleteColumn(userId, id, boardId, targetColumnId = null) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
   try {
-    const deleted = await columnsRepository.deleteColumn(userId, id, boardId);
+    const deleted = await columnsRepository.deleteColumn(userId, id, boardId, targetColumnId);
     if (!deleted) {
       throw new NotFoundError('Columna no encontrada o no tienes permisos.');
     }

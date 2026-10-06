@@ -117,6 +117,7 @@ async function main() {
       'test/comments.postgres.test.js',
       'test/board-portability.postgres.test.js',
       'test/ordering.postgres.test.js',
+      'test/personalization.postgres.test.js',
       'test/workspace-migration.postgres.test.js'
     ], testEnvironment);
   } finally {

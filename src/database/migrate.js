@@ -120,11 +120,21 @@ const migrations = [
   {
     name: '029_expand_legacy_assignee_length',
     path: path.join(__dirname, 'migrations', '029_expand_legacy_assignee_length.sql')
+  },
+  {
+    name: '030_add_personal_widget_and_catalog_label',
+    path: path.join(__dirname, 'migrations', '030_add_personal_widget_and_catalog_label.sql')
   }
 ];
 
 function createChecksum(contents) {
   return crypto.createHash('sha256').update(contents).digest('hex');
+}
+
+function matchesMigrationChecksum(contents, storedChecksum) {
+  const normalized = contents.replace(/\r\n/g, '\n');
+  return [contents, normalized, normalized.replace(/\n/g, '\r\n')]
+    .some((variant) => createChecksum(variant) === storedChecksum);
 }
 
 async function ensureMigrationsTable(client) {
@@ -146,7 +156,7 @@ async function runMigration(client, definition) {
   );
 
   if (result.rowCount > 0) {
-    if (result.rows[0].checksum !== checksum) {
+    if (!matchesMigrationChecksum(sql, result.rows[0].checksum)) {
       throw new Error(`Applied migration ${definition.name} was modified`);
     }
 
@@ -195,5 +205,6 @@ if (require.main === module) {
 
 module.exports = {
   createChecksum,
+  matchesMigrationChecksum,
   migrate
 };
