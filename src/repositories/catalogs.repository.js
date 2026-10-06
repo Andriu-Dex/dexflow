@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const { NotFoundError } = require('../errors/AppError');
 
 function getScope(userId, boardId) {
   return boardId === undefined
@@ -39,20 +40,58 @@ async function createSubject(userId, { name, color }, boardId) {
 
 async function updateSubject(userId, id, { name, color }, boardId) {
   const scope = getScope(userId, boardId);
-  const result = await pool.query(
-    `UPDATE subjects SET name = $1, color = $2 WHERE id = $3 AND ${scope.column} = $4 RETURNING *`,
-    [name, color, id, scope.value]
-  );
-  return result.rows[0] || null;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const previous = await client.query(`SELECT name FROM subjects WHERE id = $1 AND ${scope.column} = $2 FOR UPDATE`, [id, scope.value]);
+    if (!previous.rowCount) { await client.query('ROLLBACK'); return null; }
+    const result = await client.query(
+      `UPDATE subjects SET name = $1, color = $2 WHERE id = $3 AND ${scope.column} = $4 RETURNING *`,
+      [name, color, id, scope.value]
+    );
+    await client.query(`UPDATE color_rules SET value_text = $1 WHERE ${scope.column} = $2 AND column_name = 'materia' AND value_text = $3`, [name, scope.value, previous.rows[0].name]);
+    await client.query('COMMIT');
+    return result.rows[0];
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
 }
 
-async function deleteSubject(userId, id, boardId) {
+async function deleteSubject(userId, id, boardId, replacementId = null) {
   const scope = getScope(userId, boardId);
-  const result = await pool.query(
-    `DELETE FROM subjects WHERE id = $1 AND ${scope.column} = $2 RETURNING id`,
-    [id, scope.value]
-  );
-  return result.rowCount > 0;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const options = await client.query(`SELECT id, name FROM subjects WHERE ${scope.column} = $1 ORDER BY id FOR UPDATE`, [scope.value]);
+    if (!options.rows.some((option) => Number(option.id) === Number(id))) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    if (replacementId !== null && (Number(replacementId) === Number(id) || !options.rows.some((option) => Number(option.id) === Number(replacementId)))) {
+      throw new NotFoundError('Selecciona otra opción de este tablero.');
+    }
+    await client.query(`UPDATE tasks SET subject_id = $1, updated_at = CURRENT_TIMESTAMP WHERE subject_id = $2 AND ${scope.column} = $3`, [replacementId, id, scope.value]);
+    const removedName = options.rows.find((option) => Number(option.id) === Number(id)).name;
+    if (replacementId !== null) {
+      const replacementName = options.rows.find((option) => Number(option.id) === Number(replacementId)).name;
+      await client.query(`UPDATE color_rules SET value_text = $1 WHERE ${scope.column} = $2 AND column_name = 'materia' AND value_text = $3`, [replacementName, scope.value, removedName]);
+    } else {
+      await client.query(`DELETE FROM color_rules WHERE ${scope.column} = $1 AND column_name = 'materia' AND value_text = $2`, [scope.value, removedName]);
+    }
+    await client.query(`DELETE FROM subjects WHERE id = $1 AND ${scope.column} = $2`, [id, scope.value]);
+    await client.query('COMMIT');
+    return true;
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+}
+
+async function getSubjectSettings(boardId) {
+  const result = await pool.query('SELECT subject_label AS label FROM boards WHERE id = $1', [boardId]);
+  return result.rows[0];
+}
+
+async function saveSubjectSettings(boardId, label) {
+  const result = await pool.query('UPDATE boards SET subject_label = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING subject_label AS label', [label, boardId]);
+  return result.rows[0];
 }
 
 async function findAllLabels(boardId, database = pool) {
@@ -157,6 +196,8 @@ async function deletePriority(userId, id, boardId) {
 }
 
 module.exports = {
+  getSubjectSettings,
+  saveSubjectSettings,
   findAllSubjects,
   findSubjectById,
   createSubject,

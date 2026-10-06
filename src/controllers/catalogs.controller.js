@@ -30,7 +30,7 @@ async function updateSubject(req, res, next) {
 
 async function deleteSubject(req, res, next) {
   try {
-    await catalogsService.deleteSubject(req.user.id, req.params.id, req.boardId);
+    await catalogsService.deleteSubject(req.user.id, req.params.id, req.boardId, req.body?.replacement_id ?? null);
     res.status(204).send();
   } catch (error) {
     next(error);
@@ -110,7 +110,19 @@ async function deletePriority(req, res, next) {
   }
 }
 
+async function getSubjectSettings(req, res, next) {
+  try { res.json({ data: await catalogsService.getSubjectSettings(req.user.id, req.boardId) }); }
+  catch (error) { next(error); }
+}
+
+async function saveSubjectSettings(req, res, next) {
+  try { res.json({ data: await catalogsService.saveSubjectSettings(req.user.id, req.boardId, req.body.label) }); }
+  catch (error) { next(error); }
+}
+
 module.exports = {
+  getSubjectSettings,
+  saveSubjectSettings,
   getAllSubjects,
   createSubject,
   updateSubject,

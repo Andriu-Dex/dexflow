@@ -43,7 +43,7 @@ async function reorderColumn(req, res, next) {
 
 async function deleteColumn(req, res, next) {
   try {
-    await columnsService.deleteColumn(req.user.id, req.params.id, req.boardId);
+    await columnsService.deleteColumn(req.user.id, req.params.id, req.boardId, req.body?.target_column_id ?? null);
     res.status(204).send();
   } catch (error) {
     next(error);

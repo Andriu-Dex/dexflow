@@ -190,6 +190,7 @@ function buildExportDocument(data, exportedAt = new Date()) {
       description: data.board.description || '',
       sourceCreatedAt: toIso(data.board.created_at),
       settings: {
+        subjectLabel: data.board.subject_label || 'Materia',
         sourceVisibility: data.board.visibility,
         backgroundType: portableBackgroundType,
         backgroundValue: portableBackgroundType === 'default' ? null : settings?.background_value || null,

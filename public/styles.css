@@ -3515,3 +3515,14 @@ body.light-mode {
   --shadow-lg: 0 8px 16px rgba(0,0,0,0.1);
   --shadow-glow: 0 0 15px rgba(0, 115, 234, 0.2);
 }
+
+#modal-subjects, #modal-column-removal { z-index: 1200; }
+#modal-subjects .modal-body { overflow-y: auto; max-height: 70vh; }
+.subject-options-list { margin: 16px 0; }
+.subject-option-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; flex-wrap: wrap; }
+.subject-option-row > span { flex: 1; min-width: 100px; overflow-wrap: anywhere; }
+#subject-delete-panel { padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; }
+#subject-delete-panel button { margin-top: 12px; }
+#modal-subjects hr { border: 0; border-top: 1px solid var(--border-light); margin: 20px 0; }
+#modal-subjects .form-group { margin-bottom: 12px; }
+#subject-option-color { width: 48px; height: 32px; }

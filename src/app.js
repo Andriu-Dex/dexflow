@@ -15,6 +15,7 @@ app.use('/api/boards/import', express.text({
   type: ['application/json', 'text/json'],
   limit: '10mb'
 }));
+app.use('/api/widget', express.json({ limit: '2mb' }));
 app.use(express.json());
 
 // Serve static files from the public directory
@@ -51,6 +52,7 @@ const invitationsController = require('./controllers/invitations.controller');
 const invitationSchemas = require('./validators/invitation.schemas');
 
 app.use('/api/auth', authRoutes);
+app.use('/api/widget', require('./routes/widget.routes'));
 app.use('/api/cron', cronRoutes);
 app.use('/api/boards/:boardId/catalogs', catalogsRoutes);
 app.use('/api/boards/:boardId/columns', columnsRoutes);

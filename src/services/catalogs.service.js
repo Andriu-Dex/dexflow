@@ -42,13 +42,23 @@ async function updateSubject(userId, id, data, boardId) {
   }
 }
 
-async function deleteSubject(userId, id, boardId) {
+async function deleteSubject(userId, id, boardId, replacementId = null) {
   await authorizeIfBoardScoped(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
-  const deleted = await catalogsRepository.deleteSubject(userId, id, boardId);
+  const deleted = await catalogsRepository.deleteSubject(userId, id, boardId, replacementId);
   if (!deleted) {
     throw new NotFoundError('Materia no encontrada o no tienes permisos.');
   }
   return true;
+}
+
+async function getSubjectSettings(userId, boardId) {
+  await boardAccessService.authorizeBoard(userId, boardId, boardAccessService.BOARD_OPERATIONS.READ);
+  return catalogsRepository.getSubjectSettings(boardId);
+}
+
+async function saveSubjectSettings(userId, boardId, label) {
+  await boardAccessService.authorizeBoard(userId, boardId, boardAccessService.BOARD_OPERATIONS.WRITE);
+  return catalogsRepository.saveSubjectSettings(boardId, label);
 }
 
 async function getAllLabels(userId, boardId) {
@@ -129,6 +139,8 @@ async function deletePriority(userId, id, boardId) {
 }
 
 module.exports = {
+  getSubjectSettings,
+  saveSubjectSettings,
   getAllSubjects,
   createSubject,
   updateSubject,

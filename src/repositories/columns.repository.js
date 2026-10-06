@@ -1,5 +1,7 @@
 const pool = require('../config/database');
 const { placeId } = require('../utils/order');
+const { ConflictError, NotFoundError } = require('../errors/AppError');
+const activitiesRepository = require('./activities.repository');
 
 function getScope(userId, boardId) {
   return boardId === undefined
@@ -107,14 +109,52 @@ async function updateOrder(userId, id, newPositionOrder, boardId) {
   }
 }
 
-async function deleteColumn(userId, id, boardId) {
+async function deleteColumn(userId, id, boardId, targetColumnId = null) {
   const scope = getScope(userId, boardId);
-  // It will fail if ON DELETE RESTRICT catches tasks referencing it.
-  const result = await pool.query(
-    `DELETE FROM columns WHERE id = $1 AND ${scope.column} = $2 RETURNING id`,
-    [id, scope.value]
-  );
-  return result.rowCount > 0;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1), $2)', [boardId === undefined ? 'tasks_order_user' : 'tasks_order_board', scope.value]);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1), $2)', [scope.lockName, scope.value]);
+    const columns = await client.query(`SELECT id FROM columns WHERE ${scope.column} = $1 ORDER BY id FOR UPDATE`, [scope.value]);
+    if (!columns.rows.some((column) => Number(column.id) === Number(id))) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    if (targetColumnId !== null && (Number(targetColumnId) === Number(id) || !columns.rows.some((column) => Number(column.id) === Number(targetColumnId)))) {
+      throw new NotFoundError('Selecciona otra columna de este tablero para mover las tarjetas.');
+    }
+    const cards = await client.query(
+      `SELECT id, deleted_at FROM tasks WHERE column_id = $1 AND ${scope.column} = $2 ORDER BY position_order, id FOR UPDATE`,
+      [id, scope.value]
+    );
+    if (cards.rows.some((card) => !card.deleted_at) && targetColumnId === null) {
+      throw new ConflictError('Esta columna contiene tarjetas. Selecciona una columna de destino para conservarlas.');
+    }
+    // Archived cards also need a valid destination so they remain restorable.
+    const destination = targetColumnId ?? columns.rows.find((column) => Number(column.id) !== Number(id))?.id ?? null;
+    if (cards.rowCount && destination === null) {
+      throw new ConflictError('Crea otra columna antes de eliminar esta. Hay tarjetas en la papelera que necesitan un destino para poder restaurarse.');
+    }
+    const position = await client.query(`SELECT COALESCE(MAX(position_order), -1) + 1 AS next_position FROM tasks WHERE column_id = $1 AND ${scope.column} = $2`, [destination, scope.value]);
+    let nextPosition = Number(position.rows[0].next_position);
+    for (const card of cards.rows) {
+      await client.query('UPDATE tasks SET column_id = $1, position_order = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3', [destination, nextPosition++, card.id]);
+    }
+    await client.query(`DELETE FROM columns WHERE id = $1 AND ${scope.column} = $2`, [id, scope.value]);
+    const remaining = await client.query(`SELECT id FROM columns WHERE ${scope.column} = $1 ORDER BY position_order, id`, [scope.value]);
+    for (const [positionOrder, column] of remaining.rows.entries()) {
+      await client.query('UPDATE columns SET position_order = $1 WHERE id = $2', [positionOrder, column.id]);
+    }
+    if (boardId !== undefined) {
+      await activitiesRepository.create({ boardId, actorId: userId, action: 'column.deleted', metadata: { column_id: Number(id), destination_column_id: destination, preserved_cards: cards.rowCount } }, client);
+    }
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
 }
 
 module.exports = {

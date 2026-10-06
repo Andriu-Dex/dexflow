@@ -42,6 +42,7 @@ let state = {
     { id: 'col_4', label: 'Finalizado', color: '#579bfc', isDone: true }
   ],
   celebrationImages: [],
+  subjectLabel: 'Materia',
   currentView: 'table',
   colorRules: [],
   colorRulesEnabled: false,
@@ -53,12 +54,13 @@ let state = {
 };
 
 // ---- STORAGE ----
+function readLocalPreferences(key) {
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); }
+  catch { return null; }
+}
+
 function saveState() {
   const toSave = {
-    celebrationImages: state.celebrationImages,
-    celebrationEffect: state.celebrationEffect,
-    celebrationDuration: state.celebrationDuration,
-    celebrationIntensity: state.celebrationIntensity,
     currentView: state.currentView,
     sortBy: state.sortBy
   };
@@ -96,7 +98,7 @@ function applyBoardPermissions() {
   const canWrite = canWriteCurrentBoard();
   const board = state.boards.find((candidate) => candidate.id === state.currentBoardId);
   const canAdminister = Boolean(board && ['owner', 'admin'].includes(board.role));
-  ['btn-add-column', 'btn-bg-settings', 'btn-widget-settings', 'btn-conditional-color'].forEach((id) => {
+  ['btn-add-column', 'btn-bg-settings', 'btn-conditional-color', 'btn-manage-subjects'].forEach((id) => {
     const control = document.getElementById(id);
     if (!control) return;
     control.disabled = !canWrite;
@@ -1596,22 +1598,13 @@ async function loadState() {
       positionOrder: t.position_order
     }));
 
-    // If there is any celebration image state in local, keep it for now
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      state.celebrationImages = parsed.celebrationImages || [];
-      state.celebrationEffect = parsed.celebrationEffect || 'bounce';
-      state.celebrationDuration = Math.min(3, Math.max(0.8, Number(parsed.celebrationDuration) || 1.5));
-      state.celebrationIntensity = Math.min(5, Math.max(1, Number(parsed.celebrationIntensity) || 1));
-
+    state.subjectLabel = (await window.api.getSubjectSettings(state.currentBoardId)).label;
+    applySubjectLabel();
+    // Local storage now contains only disposable view preferences.
+    const parsed = readLocalPreferences(STORAGE_KEY);
+    if (parsed) {
       if (!preferences) state.currentView = parsed.currentView || 'table';
       state.sortBy = parsed.sortBy || null;
-    } else {
-      state.celebrationImages = [];
-      state.celebrationEffect = 'bounce';
-      state.celebrationDuration = 1.5;
-      state.celebrationIntensity = 1;
     }
     applySort();
   } catch (e) {
@@ -2044,7 +2037,7 @@ function populateCatalogSelects() {
   const selectOptions = [
     {
       ids: ['task-materia', 'edit-materia'],
-      placeholder: '— Seleccionar materia —',
+      placeholder: `— Seleccionar ${state.subjectLabel} —`,
       values: state.subjects || []
     },
     {
@@ -3131,7 +3124,7 @@ function openTaskDetailModal(taskId) {
     <div class="detail-title">${escapeHtml(task.name)}</div>
     <div class="detail-grid">
       <div class="detail-row">
-        <span class="detail-label">Materia</span>
+        <span class="detail-label">${escapeHtml(state.subjectLabel)}</span>
         <span class="detail-value">
           ${task.materia ? `<span class="detail-badge" style="background:${materiaColor};">${escapeHtml(task.materia)}</span>` : '<span style="color:var(--text-muted);">— Sin asignar —</span>'}
         </span>
@@ -4127,6 +4120,7 @@ function activityMessage(action) {
     'card.labels_changed': 'actualizó las etiquetas',
     'card.archived': 'archivó la tarjeta',
     'card.restored': 'restauró la tarjeta',
+    'column.deleted': 'eliminó una columna conservando sus tarjetas',
     'card.copied': 'copió la tarjeta',
     'card.moved': 'movió la tarjeta a otra lista',
     'card.moved_in': 'movió la tarjeta a este tablero',
@@ -4593,7 +4587,7 @@ function renderColorRules() {
 }
 
 function getFieldLabel(field) {
-  return { materia: 'Materia', estado: 'Estado', priority: 'Prioridad' }[field] || field;
+  return { materia: state.subjectLabel, estado: 'Estado', priority: 'Prioridad' }[field] || field;
 }
 
 function updateRuleValueOptions() {
@@ -5053,12 +5047,15 @@ function renderAnimationImages() {
   const visibleImages = showingAllImages ? images : images.slice(0, limit);
   
   let html = visibleImages.map((img, idx) => `
-    <div class="anim-img-item" style="background-image:url('${img}');">
-      <button class="remove-btn" data-idx="${idx}"><i class="fas fa-times"></i></button>
+    <div class="anim-img-item">
+      <button class="remove-btn" data-idx="${idx}" aria-label="Quitar imagen del widget"><i class="fas fa-times"></i></button>
     </div>
   `).join('');
 
   grid.innerHTML = html;
+  grid.querySelectorAll('.anim-img-item').forEach((element, index) => {
+    element.style.backgroundImage = `url("${new URL(visibleImages[index]).href.replace(/"/g, '%22')}")`;
+  });
   
   // Apply max-height and scrolling when expanded.
   if (showingAllImages) {
@@ -5103,7 +5100,7 @@ function renderAnimationImages() {
     btn.addEventListener('click', (e) => {
       const idx = parseInt(btn.dataset.idx);
       state.celebrationImages.splice(idx, 1);
-      saveState();
+      persistWidget();
       renderAnimationImages();
     });
   });
@@ -5130,6 +5127,10 @@ async function handleAnimationUpload(fileList) {
   if (!fileList || fileList.length === 0) return;
 
   const files = Array.from(fileList);
+  if (!widgetLoaded) {
+    showToast('Reintenta cargar los ajustes del widget antes de subir imágenes.', 'error');
+    return;
+  }
   const imageFiles = files.filter(file => file.type && file.type.startsWith('image/'));
 
   if (imageFiles.length === 0) {
@@ -5147,6 +5148,10 @@ async function handleAnimationUpload(fileList) {
   if (validImageFiles.length === 0) return;
 
   if (!state.celebrationImages) state.celebrationImages = [];
+  if (state.celebrationImages.length + validImageFiles.length > 500) {
+    showToast('El widget admite hasta 500 imágenes. Elimina algunas antes de subir más.', 'error');
+    return;
+  }
 
   const CONCURRENCY = 4;
   let completed = 0;
@@ -5176,7 +5181,7 @@ async function handleAnimationUpload(fileList) {
     }
 
     // Save and render after each batch to show partial progress
-    saveState();
+    await persistWidget();
     renderAnimationImages();
   }
 
@@ -5188,6 +5193,274 @@ async function handleAnimationUpload(fileList) {
 }
 
 // ---- COLUMN MODAL ----
+let widgetSaveQueue = Promise.resolve();
+let widgetSaveTimer;
+let widgetLoaded = false;
+let widgetRevision = 0;
+let widgetDirty = false;
+
+function widgetSnapshot() {
+  return { images: [...(state.celebrationImages || [])], effect: state.celebrationEffect || 'bounce', duration: Number(state.celebrationDuration || 1.5), intensity: Number(state.celebrationIntensity || 1) };
+}
+
+function widgetStatus(message, retry = false) {
+  document.getElementById('widget-save-status').textContent = message;
+  document.getElementById('widget-save-retry').classList.toggle('hidden', !retry);
+}
+
+async function loadWidgetPreferences() {
+  try {
+    const preferences = await window.api.getWidgetPreferences();
+    state.celebrationImages = preferences?.images || [];
+    state.celebrationEffect = preferences?.effect || 'bounce';
+    state.celebrationDuration = Number(preferences?.duration || 1.5);
+    state.celebrationIntensity = preferences?.intensity || 1;
+    widgetLoaded = true;
+    widgetStatus('Preferencias personales guardadas en tu cuenta.');
+    const legacy = readLocalPreferences(`${STORAGE_KEY}-legacy-widget`) || readLocalPreferences(STORAGE_KEY) || {};
+    if (legacy.celebrationImages?.length || legacy.celebrationEffect || legacy.celebrationDuration) {
+      localStorage.setItem(`${STORAGE_KEY}-legacy-widget`, JSON.stringify(legacy));
+      document.getElementById('widget-import-local').classList.remove('hidden');
+    }
+  } catch (error) {
+    widgetStatus('No se pudieron cargar tus preferencias. Reintenta para evitar reemplazarlas.', true);
+  }
+}
+
+function scheduleWidgetSave() {
+  widgetDirty = true;
+  clearTimeout(widgetSaveTimer);
+  widgetStatus('Cambios pendientes de guardar…');
+  widgetSaveTimer = setTimeout(() => persistWidget(), 250);
+}
+
+function persistWidget() {
+  clearTimeout(widgetSaveTimer);
+  widgetSaveTimer = null;
+  if (!widgetLoaded) {
+    widgetStatus('Primero reintenta cargar tus preferencias.', true);
+    return Promise.resolve(false);
+  }
+  const snapshot = widgetSnapshot();
+  widgetDirty = true;
+  const revision = ++widgetRevision;
+  widgetStatus('Guardando…');
+  widgetSaveQueue = widgetSaveQueue.then(async () => {
+    try {
+      await window.api.saveWidgetPreferences(snapshot);
+      if (revision === widgetRevision && !widgetSaveTimer) {
+        widgetDirty = false;
+        widgetStatus('Guardado en tu cuenta.');
+      }
+      return true;
+    } catch (error) {
+      if (revision === widgetRevision) widgetStatus(`No se guardaron los cambios: ${error.message}`, true);
+      return false;
+    }
+  });
+  return widgetSaveQueue;
+}
+
+function applySubjectLabel() {
+  document.querySelectorAll('[data-subject-label], th.col-materia').forEach((element) => { element.textContent = state.subjectLabel; });
+  document.querySelector('#rule-column option[value="materia"]').textContent = state.subjectLabel;
+  ['error-materia', 'edit-error-materia'].forEach((id) => { document.getElementById(id).textContent = `Selecciona ${state.subjectLabel}`; });
+  const manageButton = document.getElementById('btn-manage-subjects');
+  const manageLabel = `Gestionar ${state.subjectLabel}`;
+  manageButton.querySelector('span').textContent = manageLabel;
+  manageButton.setAttribute('aria-label', manageLabel);
+  if (!manageButton.disabled) manageButton.title = manageLabel;
+}
+
+let removalColumnId = null;
+let removalBoardId = null;
+let removalFocus;
+
+function closeColumnRemoval() {
+  document.getElementById('modal-column-removal').classList.add('hidden');
+  removalFocus?.focus();
+}
+
+function openColumnRemoval(columnId) {
+  if (!canWriteCurrentBoard()) return;
+  const column = state.columns.find((candidate) => candidate.id === columnId);
+  if (!column) return;
+  removalColumnId = columnId;
+  removalBoardId = state.currentBoardId;
+  removalFocus = document.activeElement;
+  const count = state.tasks.filter((card) => card.columnId === columnId).length;
+  document.getElementById('column-removal-summary').textContent = `Eliminar «${column.label}». Contiene ${count} tarjeta(s) activa(s).`;
+  replaceSelectOptions(document.getElementById('column-removal-target'), count ? 'Selecciona una columna de destino' : 'No mover tarjetas activas', state.columns.filter((candidate) => candidate.id !== columnId).map((candidate) => ({ value: candidate.id, label: candidate.label })));
+  document.getElementById('column-removal-error').textContent = '';
+  document.getElementById('column-removal-error').style.display = 'none';
+  document.getElementById('modal-column-removal').classList.remove('hidden');
+  document.getElementById('column-removal-target').focus();
+}
+
+async function confirmColumnRemoval() {
+  const button = document.getElementById('column-removal-confirm');
+  button.disabled = true;
+  try {
+    const destination = Number(document.getElementById('column-removal-target').value) || null;
+    await window.api.deleteColumn(removalBoardId, removalColumnId, destination);
+    closeColumnRemoval();
+    closeColumnModal();
+    await loadState();
+    refreshCurrentView();
+    showToast('Columna eliminada. Las tarjetas se conservaron.', 'success');
+  } catch (error) {
+    const message = document.getElementById('column-removal-error');
+    message.textContent = error.message;
+    message.style.display = 'block';
+  } finally { button.disabled = false; }
+}
+
+let subjectDeletionId = null;
+let subjectModalBoardId = null;
+let subjectModalFocus;
+
+function closeSubjectManager() {
+  document.getElementById('modal-subjects').classList.add('hidden');
+  subjectModalFocus?.focus();
+}
+
+function renderSubjectOptions() {
+  document.getElementById('subject-options-list').innerHTML = (state.subjects || []).map((option) => `<div class="subject-option-row"><span style="border-left:4px solid ${safeColor(option.color)};padding-left:8px">${escapeHtml(option.name)}</span><button class="btn btn-ghost btn-sm" type="button" data-edit-subject="${option.id}">Editar</button><button class="btn btn-ghost btn-sm" type="button" data-delete-subject="${option.id}">Eliminar</button></div>`).join('') || '<p>No hay opciones. Añade la primera.</p>';
+}
+
+function openSubjectManager() {
+  if (!canWriteCurrentBoard()) { showToast('Tu rol permite consultar las opciones, pero no modificarlas.', 'error'); return; }
+  subjectModalBoardId = state.currentBoardId;
+  document.getElementById('more-dropdown').classList.remove('open');
+  subjectModalFocus = document.activeElement;
+  document.getElementById('subject-field-label').value = state.subjectLabel;
+  document.getElementById('subject-option-form').reset();
+  document.getElementById('subject-option-id').value = '';
+  document.getElementById('subject-delete-panel').classList.add('hidden');
+  document.getElementById('subjects-status').textContent = '';
+  renderSubjectOptions();
+  document.getElementById('modal-subjects').classList.remove('hidden');
+  document.getElementById('subject-field-label').focus();
+}
+
+async function refreshSubjectCatalog() {
+  const selected = ['task-materia', 'edit-materia'].map((id) => state.subjects.find((option) => option.name === document.getElementById(id).value)?.id);
+  await loadState();
+  populateCatalogSelects();
+  ['task-materia', 'edit-materia'].forEach((id, index) => {
+    const option = (state.subjects || []).find((candidate) => candidate.id === selected[index]);
+    document.getElementById(id).value = option?.name || '';
+  });
+  renderSubjectOptions();
+  refreshCurrentView();
+}
+
+async function runSubjectMutation(button, operation) {
+  button.disabled = true;
+  try {
+    await operation();
+    await refreshSubjectCatalog();
+    document.getElementById('subjects-status').textContent = 'Cambios guardados.';
+  } catch (error) { document.getElementById('subjects-status').textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+function setupPersonalizationListeners() {
+  window.addEventListener('beforeunload', (event) => {
+    if (!widgetDirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+  document.getElementById('btn-menu-widget').addEventListener('click', () => {
+    document.getElementById('more-dropdown').classList.remove('open');
+    switchView('kanban', { persist: false });
+    document.getElementById('kanban-settings').classList.remove('hidden');
+  });
+  ['modal-subjects', 'modal-column-removal'].forEach((id) => {
+    const modal = document.getElementById(id);
+    modal.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const controls = [...modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]), select')].filter((control) => control.offsetParent !== null);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    });
+  });
+  ['column-removal-close', 'column-removal-cancel'].forEach((id) => document.getElementById(id).addEventListener('click', closeColumnRemoval));
+  document.getElementById('column-removal-confirm').addEventListener('click', confirmColumnRemoval);
+  ['subjects-close', 'subjects-done'].forEach((id) => document.getElementById(id).addEventListener('click', closeSubjectManager));
+  document.getElementById('btn-manage-subjects').addEventListener('click', openSubjectManager);
+  document.getElementById('subject-label-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    runSubjectMutation(event.submitter, () => window.api.saveSubjectSettings(subjectModalBoardId, document.getElementById('subject-field-label').value.trim()));
+  });
+  document.getElementById('subject-option-reset').addEventListener('click', () => {
+    document.getElementById('subject-option-form').reset();
+    document.getElementById('subject-option-id').value = '';
+    document.getElementById('subject-option-name').focus();
+  });
+  document.getElementById('subject-option-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const id = Number(document.getElementById('subject-option-id').value);
+    const option = { name: document.getElementById('subject-option-name').value.trim(), color: document.getElementById('subject-option-color').value };
+    runSubjectMutation(event.submitter, async () => {
+      if (id) await window.api.updateSubject(subjectModalBoardId, id, option);
+      else await window.api.createSubject(subjectModalBoardId, option);
+      document.getElementById('subject-option-form').reset();
+      document.getElementById('subject-option-id').value = '';
+    });
+  });
+  document.getElementById('subject-options-list').addEventListener('click', (event) => {
+    const edit = event.target.closest('[data-edit-subject]');
+    const remove = event.target.closest('[data-delete-subject]');
+    const option = state.subjects.find((candidate) => candidate.id === Number(edit?.dataset.editSubject || remove?.dataset.deleteSubject));
+    if (!option) return;
+    if (edit) {
+      document.getElementById('subject-option-id').value = option.id;
+      document.getElementById('subject-option-name').value = option.name;
+      document.getElementById('subject-option-color').value = option.color;
+      document.getElementById('subject-option-name').focus();
+    } else {
+      subjectDeletionId = option.id;
+      document.getElementById('subject-delete-summary').textContent = `Eliminar «${option.name}». Puedes reemplazarla en todas las tarjetas, incluidas las de la papelera, o dejarlas sin asignar.`;
+      replaceSelectOptions(document.getElementById('subject-replacement'), 'Dejar sin asignar', state.subjects.filter((candidate) => candidate.id !== option.id).map((candidate) => ({ value: candidate.id, label: candidate.name })));
+      document.getElementById('subject-delete-panel').classList.remove('hidden');
+      document.getElementById('subject-replacement').focus();
+    }
+  });
+  document.getElementById('subject-delete-cancel').addEventListener('click', () => document.getElementById('subject-delete-panel').classList.add('hidden'));
+  document.getElementById('subject-delete-confirm').addEventListener('click', (event) => runSubjectMutation(event.currentTarget, async () => {
+    await window.api.deleteSubject(subjectModalBoardId, subjectDeletionId, Number(document.getElementById('subject-replacement').value) || null);
+    document.getElementById('subject-delete-panel').classList.add('hidden');
+  }));
+  document.getElementById('widget-save-retry').addEventListener('click', async () => {
+    if (widgetLoaded) await persistWidget();
+    else { await loadWidgetPreferences(); renderAnimationImages(); }
+  });
+  document.getElementById('widget-import-local').addEventListener('click', async () => {
+    if (!widgetLoaded) return;
+    if (!await showConfirmModal('¿Recuperar las imágenes y ajustes guardados en este navegador? Reemplazarán el widget de tu cuenta.')) return;
+    const legacy = readLocalPreferences(`${STORAGE_KEY}-legacy-widget`) || {};
+    state.celebrationImages = legacy.celebrationImages || [];
+    state.celebrationEffect = CELEBRATION_EFFECTS[legacy.celebrationEffect] ? legacy.celebrationEffect : 'bounce';
+    state.celebrationDuration = Math.min(3, Math.max(0.8, Number(legacy.celebrationDuration) || 1.5));
+    state.celebrationIntensity = Math.min(5, Math.max(1, Number(legacy.celebrationIntensity) || 1));
+    if (await persistWidget()) {
+      localStorage.removeItem(`${STORAGE_KEY}-legacy-widget`);
+      saveState();
+      document.getElementById('widget-import-local').classList.add('hidden');
+    }
+    renderAnimationImages();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (!document.getElementById('modal-subjects').classList.contains('hidden')) closeSubjectManager();
+    if (!document.getElementById('modal-column-removal').classList.contains('hidden')) closeColumnRemoval();
+  });
+  [document.getElementById('celebration-duration'), document.getElementById('celebration-intensity')].forEach((input) => input.addEventListener('change', () => persistWidget()));
+}
+
 let editingColumnId = null;
 
 function openColumnModal(colId = null) {
@@ -5257,20 +5530,7 @@ async function saveColumn() {
 
 async function deleteColumn() {
   if (!editingColumnId) return;
-  try {
-    await window.api.deleteColumn(state.currentBoardId, editingColumnId);
-    await loadState();
-    closeColumnModal();
-    refreshCurrentView();
-    showToast('Columna eliminada', 'success');
-  } catch (err) {
-    console.error(err);
-    if (err.message.includes('restrict') || err.message.includes('contiene')) {
-      showToast('No se puede eliminar la columna porque contiene tareas. Mueve las tareas a otra columna primero.', 'error');
-    } else {
-      showToast('Error al eliminar columna', 'error');
-    }
-  }
+  openColumnRemoval(editingColumnId);
 }
 
 // ---- SEARCH ----
@@ -5786,31 +6046,7 @@ function setupEventListeners() {
       const col = state.columns.find(c => c.id === colId);
       if (!col) return;
       
-      const columnTasks = state.tasks.filter(t => t.estado === col.label);
-      if (columnTasks.length > 0) {
-        const confirmed = await showConfirmModal(`La columna "${col.label}" contiene ${columnTasks.length} tareas. ¿Estás seguro de eliminar la columna y TODAS sus tareas?`);
-        if (!confirmed) return;
-        try {
-          for (const task of columnTasks) {
-            await window.api.deleteTask(state.currentBoardId, task.id);
-          }
-        } catch (err) {
-          showToast('Error al eliminar las tareas de la columna', 'error');
-          return;
-        }
-      } else {
-        const confirmed = await showConfirmModal(`¿Estás seguro de eliminar la columna "${col.label}"?`);
-        if (!confirmed) return;
-      }
-      
-      try {
-        await window.api.deleteColumn(state.currentBoardId, colId);
-        await loadState();
-        refreshCurrentView();
-        showToast('Columna eliminada', 'success');
-      } catch (err) {
-        showToast('Error al eliminar la columna', 'error');
-      }
+      openColumnRemoval(colId);
     }
   });
 
@@ -5835,35 +6071,27 @@ function setupEventListeners() {
     effectSelect.addEventListener('change', (e) => {
       const value = e.target.value;
       state.celebrationEffect = CELEBRATION_EFFECTS[value] ? value : 'bounce';
-      saveState();
+      persistWidget();
     });
   }
 
   const durationInput = document.getElementById('celebration-duration');
   if (durationInput) {
-    let timeoutId;
     durationInput.addEventListener('input', (e) => {
       const val = Number(e.target.value);
       document.getElementById('celebration-duration-label').textContent = `${val}s`;
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        state.celebrationDuration = val;
-        saveState();
-      }, 400);
+      state.celebrationDuration = val;
+      scheduleWidgetSave();
     });
   }
 
   const intensityInput = document.getElementById('celebration-intensity');
   if (intensityInput) {
-    let timeoutId;
     intensityInput.addEventListener('input', (e) => {
       const val = Number(e.target.value);
       document.getElementById('celebration-intensity-label').textContent = val;
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        state.celebrationIntensity = val;
-        saveState();
-      }, 400);
+      state.celebrationIntensity = val;
+      scheduleWidgetSave();
     });
   }
 
@@ -6010,6 +6238,7 @@ async function init() {
   }
 
   try {
+    await loadWidgetPreferences();
     await loadBoards();
     const taskLink = getTaskLinkContext();
     if (taskLink.boardId && state.boards.some((board) => board.id === taskLink.boardId)) {
@@ -6024,6 +6253,7 @@ async function init() {
   }
   populateCatalogSelects();
   setupEventListeners();
+  setupPersonalizationListeners();
   applyBackground();
   renderAnimationImages();
 
