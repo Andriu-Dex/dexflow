@@ -2,8 +2,8 @@ const boardsRepository = require('../repositories/boards.repository');
 const { BOARD_OPERATIONS, authorizeBoard } = require('./board-access.service');
 const { NotFoundError } = require('../errors/AppError');
 
-async function listBoards(userId, { limit, offset }) {
-  const rows = await boardsRepository.findAllForUser(userId, limit + 1, offset);
+async function listBoards(userId, { limit, offset, archived = 'all' }) {
+  const rows = await boardsRepository.findAllForUser(userId, limit + 1, offset, archived);
   const hasMore = rows.length > limit;
 
   return {

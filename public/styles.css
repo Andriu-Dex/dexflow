@@ -1228,6 +1228,15 @@ button:disabled:hover {
 #modal-board-delete { z-index: 2100; }
 #modal-board-delete .modal-body p { margin-bottom: 16px; }
 #board-delete-name { overflow-wrap: anywhere; }
+.archive-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; }
+#modal-trash > .modal, #modal-archived-boards > .modal { display: flex; flex-direction: column; overflow: hidden; }
+#modal-trash .modal-header, #modal-trash .modal-footer, #modal-archived-boards .modal-header, #modal-archived-boards .modal-footer { flex-shrink: 0; }
+#modal-trash .modal-body, #modal-archived-boards .modal-body { display: flex; flex-direction: column; min-height: 0; }
+#modal-trash .trash-list, #modal-archived-boards .trash-list { overflow-y: auto; min-height: 0; }
+#modal-trash .modal-body > p, #modal-archived-boards .modal-body > p, .archive-pagination { flex-shrink: 0; }
+#modal-trash .trash-row strong, #modal-archived-boards .trash-row strong { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.trash-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .trash-row { flex-wrap: wrap; } .trash-actions { flex-wrap: wrap; } }
 
 .modal-header {
   display: flex;

@@ -8,6 +8,7 @@ const boardIdParamSchema = z.object({
 
 const listBoardsSchema = z.object({
   query: z.object({
+    archived: z.enum(['all', 'active', 'archived']).default('all'),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().nonnegative().default(0)
   })

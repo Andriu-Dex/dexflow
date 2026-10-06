@@ -2395,15 +2395,115 @@ async function deleteTask(taskId) {
   }
 }
 
-async function openTrashModal() {
-  const modal = document.getElementById('modal-trash');
-  const list = document.getElementById('trash-list');
-  modal.classList.remove('hidden');
-  list.innerHTML = '<p class="empty-state">Cargando tarjetas archivadas...</p>';
+let archivedBoardsOffset = 0;
+let archivedBoardsRequest = 0;
+let archivedBoardsFocus;
+
+function openArchivedBoardsModal() {
+  archivedBoardsOffset = 0;
+  archivedBoardsFocus = document.activeElement;
+  document.getElementById('modal-archived-boards').classList.remove('hidden');
+  document.getElementById('archived-boards-close').focus();
+  refreshArchivedBoards();
+}
+
+function closeArchivedBoardsModal() {
+  archivedBoardsRequest++;
+  document.getElementById('modal-archived-boards').classList.add('hidden');
+  if (archivedBoardsFocus?.isConnected) archivedBoardsFocus.focus();
+}
+
+async function refreshArchivedBoards() {
+  const request = ++archivedBoardsRequest;
+  const list = document.getElementById('archived-boards-list');
+  const status = document.getElementById('archived-boards-status');
+  status.textContent = 'Cargando tableros archivados…';
+  ['archived-boards-prev', 'archived-boards-next'].forEach((id) => { document.getElementById(id).disabled = true; });
   try {
-    const result = await window.api.getArchivedTasks(state.currentBoardId);
+    const result = await window.api.getBoards(25, archivedBoardsOffset, 'archived');
+    if (request !== archivedBoardsRequest) return;
+    if (!result.items.length && archivedBoardsOffset > 0) { archivedBoardsOffset = Math.max(0, archivedBoardsOffset - 25); return refreshArchivedBoards(); }
+    list.replaceChildren();
+    if (!result.items.length) list.innerHTML = '<p class="empty-state">No tienes tableros archivados.</p>';
+    result.items.forEach((board) => {
+      const row = document.createElement('div'); row.className = 'trash-row';
+      const title = document.createElement('strong'); title.textContent = board.name;
+      const actions = document.createElement('div'); actions.className = 'trash-actions';
+      const addAction = (action, label, icon, allowed, handler) => {
+        const button = document.createElement('button'); button.className = 'btn btn-ghost btn-sm';
+        button.dataset.archivedBoardAction = action; button.dataset.boardId = board.id;
+        button.innerHTML = `<i class="fas ${icon}" aria-hidden="true"></i> ${label}`;
+        button.disabled = !allowed;
+        button.dataset.allowed = String(allowed);
+        button.addEventListener('click', async () => {
+          actions.querySelectorAll('button').forEach((control) => { control.disabled = true; });
+          let completed = false;
+          try { await handler(); completed = true; }
+          catch (error) { status.textContent = error.message || 'No se pudo completar la acción. Usa Actualizar para reintentar.'; }
+          finally {
+            if (completed && action === 'restore' && !document.getElementById('modal-archived-boards').classList.contains('hidden')) {
+              await refreshArchivedBoards();
+            } else if (row.isConnected) {
+              actions.querySelectorAll('button').forEach((control) => { control.disabled = control.dataset.allowed !== 'true'; });
+            }
+          }
+        });
+        actions.append(button);
+      };
+      addAction('view', 'Ver', 'fa-eye', true, async () => {
+        if (!state.boards.some((item) => item.id === board.id)) state.boards.push(board);
+        state.currentBoardId = board.id; localStorage.setItem(CURRENT_BOARD_KEY, String(board.id));
+        await loadState(); populateCatalogSelects(); applyBackground(); renderBoardSelector();
+        switchView(state.currentView, { persist: false }); closeArchivedBoardsModal();
+      });
+      addAction('restore', 'Restaurar', 'fa-undo', ['owner', 'admin'].includes(board.role), async () => {
+        await window.api.restoreBoard(board.id); await loadBoards(); await loadState();
+        populateCatalogSelects(); applyBackground(); switchView(state.currentView, { persist: false });
+        showToast('Tablero restaurado', 'success');
+      });
+      addAction('delete', 'Eliminar', 'fa-trash-alt', board.role === 'owner', async () => { openBoardDeletionModal(board); });
+      row.append(title, actions); list.append(row);
+    });
+    document.getElementById('archived-boards-prev').disabled = archivedBoardsOffset === 0;
+    document.getElementById('archived-boards-next').disabled = !result.pagination?.has_more;
+    document.getElementById('archived-boards-page').textContent = `Página ${Math.floor(archivedBoardsOffset / 25) + 1}`;
+    status.textContent = '';
+  } catch (error) {
+    if (request === archivedBoardsRequest) status.textContent = error.message || 'No se pudieron cargar los tableros. Usa Actualizar para reintentar.';
+  }
+}
+
+let trashSession = null;
+
+async function openTrashModal() {
+  if (!state.currentBoardId) { showToast('Selecciona un tablero para consultar sus tarjetas archivadas.', 'info'); return; }
+  trashSession = { boardId: state.currentBoardId, offset: 0, request: 0, focus: document.activeElement };
+  document.getElementById('modal-trash').classList.remove('hidden');
+  document.getElementById('modal-trash-close').focus();
+  await refreshTrash();
+}
+
+async function refreshTrash() {
+  const session = trashSession;
+  if (!session) return;
+  const request = ++session.request;
+  const list = document.getElementById('trash-list');
+  const status = document.getElementById('trash-status');
+  status.textContent = 'Cargando tarjetas archivadas…';
+  ['trash-prev', 'trash-next'].forEach((id) => { document.getElementById(id).disabled = true; });
+  try {
+    const board = state.boards.find((item) => item.id === session.boardId);
+    const canEdit = board && !board.is_archived && ['owner', 'admin', 'member'].includes(board.role);
+    document.getElementById('trash-context').textContent = `Tablero: ${board?.name || ''}. ${board?.is_archived ? 'Restaura primero el tablero para recuperar o eliminar sus tarjetas.' : canEdit ? 'Restaurar conserva la tarjeta. Eliminar definitivamente también elimina sus adjuntos.' : 'Tu rol permite consultar, pero no restaurar ni eliminar tarjetas.'}`;
+    const result = await window.api.getArchivedTasks(session.boardId, 25, session.offset);
+    if (trashSession !== session || request !== session.request) return;
+    if (!result.items.length && session.offset > 0) { session.offset = Math.max(0, session.offset - 25); return refreshTrash(); }
+    document.getElementById('trash-prev').disabled = session.offset === 0;
+    document.getElementById('trash-next').disabled = !result.pagination?.has_more;
+    document.getElementById('trash-page').textContent = `Página ${Math.floor(session.offset / 25) + 1}`;
+    status.textContent = '';
     if (result.items.length === 0) {
-      list.innerHTML = '<p class="empty-state">La papelera está vacía.</p>';
+      list.innerHTML = '<p class="empty-state">No hay tarjetas archivadas en este tablero.</p>';
       return;
     }
     const rows = result.items.map((task) => {
@@ -2420,22 +2520,31 @@ async function openTrashModal() {
       const restoreButton = document.createElement('button');
       restoreButton.className = 'btn btn-accent btn-sm';
       restoreButton.innerHTML = '<i class="fas fa-undo"></i> Restaurar';
+      restoreButton.disabled = !canEdit;
+      restoreButton.dataset.archivedTaskRestore = task.id;
       restoreButton.addEventListener('click', async () => {
-        await window.api.restoreTask(state.currentBoardId, task.id);
-        await loadState();
-        refreshCurrentView();
-        await openTrashModal();
-        showToast('Tarjeta restaurada', 'success');
+        restoreButton.disabled = true; deleteButton.disabled = true;
+        try {
+          await window.api.restoreTask(session.boardId, task.id);
+          await loadState(); refreshCurrentView(); await refreshTrash();
+          showToast('Tarjeta restaurada', 'success');
+        } catch (error) { status.textContent = error.message || 'No se pudo restaurar la tarjeta.'; }
+        finally { restoreButton.disabled = !canEdit; deleteButton.disabled = !canEdit; }
       });
       const deleteButton = document.createElement('button');
       deleteButton.className = 'btn btn-danger btn-sm';
-      deleteButton.innerHTML = '<i class="fas fa-trash-alt"></i> Eliminar';
+      deleteButton.innerHTML = '<i class="fas fa-trash-alt"></i> Eliminar definitivamente';
+      deleteButton.disabled = !canEdit;
+      deleteButton.dataset.archivedTaskDelete = task.id;
       deleteButton.addEventListener('click', async () => {
-        const confirmed = await showConfirmModal('Esta eliminación es definitiva. ¿Deseas continuar?');
+        const confirmed = await showConfirmModal(`¿Eliminar definitivamente la tarjeta "${task.name}" y sus adjuntos? No podrás recuperarla.`);
         if (!confirmed) return;
-        await window.api.permanentlyDeleteTask(state.currentBoardId, task.id);
-        await openTrashModal();
-        showToast('Tarjeta eliminada definitivamente', 'info');
+        restoreButton.disabled = true; deleteButton.disabled = true;
+        try {
+          await window.api.permanentlyDeleteTask(session.boardId, task.id);
+          await refreshTrash(); showToast('Tarjeta eliminada definitivamente', 'info');
+        } catch (error) { status.textContent = error.message || 'No se pudo eliminar la tarjeta.'; }
+        finally { restoreButton.disabled = !canEdit; deleteButton.disabled = !canEdit; }
       });
       actions.append(restoreButton, deleteButton);
       row.append(details, actions);
@@ -2444,12 +2553,15 @@ async function openTrashModal() {
     list.replaceChildren(...rows);
   } catch (error) {
     console.error(error);
-    list.innerHTML = '<p class="empty-state">No se pudo cargar la papelera.</p>';
+    if (trashSession === session && request === session.request) status.textContent = 'No se pudieron cargar las tarjetas archivadas. Cierra y abre este diálogo para reintentar.';
   }
 }
 
 function closeTrashModal() {
+  const focus = trashSession?.focus;
+  trashSession = null;
   document.getElementById('modal-trash').classList.add('hidden');
+  if (focus?.isConnected) focus.focus();
 }
 
 async function copyCurrentTaskLink() {
@@ -4451,6 +4563,7 @@ function activityMessage(action) {
     'card.labels_changed': 'actualizó las etiquetas',
     'card.archived': 'archivó la tarjeta',
     'card.restored': 'restauró la tarjeta',
+    'card.deleted': 'eliminó definitivamente una tarjeta',
     'column.deleted': 'eliminó una columna conservando sus tarjetas',
     'card.copied': 'copió la tarjeta',
     'card.moved': 'movió la tarjeta a otra lista',
@@ -6331,6 +6444,24 @@ function setupEventListeners() {
   });
   document.getElementById('modal-trash-close').addEventListener('click', closeTrashModal);
   document.getElementById('modal-trash-done').addEventListener('click', closeTrashModal);
+  ['btn-open-archived-boards', 'board-menu-archived'].forEach((id) => document.getElementById(id).addEventListener('click', () => {
+    document.getElementById('more-dropdown').classList.remove('open');
+    document.getElementById('board-actions-dropdown').classList.remove('open');
+    openArchivedBoardsModal();
+  }));
+  ['archived-boards-close', 'archived-boards-done'].forEach((id) => document.getElementById(id).addEventListener('click', closeArchivedBoardsModal));
+  document.getElementById('archived-boards-refresh').addEventListener('click', refreshArchivedBoards);
+  ['prev', 'next'].forEach((direction) => {
+    document.getElementById(`archived-boards-${direction}`).addEventListener('click', () => { archivedBoardsOffset += direction === 'next' ? 25 : -25; refreshArchivedBoards(); });
+    document.getElementById(`trash-${direction}`).addEventListener('click', () => { if (trashSession) { trashSession.offset += direction === 'next' ? 25 : -25; refreshTrash(); } });
+  });
+  ['modal-trash', 'modal-archived-boards'].forEach((id) => document.getElementById(id).addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || !document.getElementById('modal-confirm').classList.contains('hidden') || !document.getElementById('modal-board-delete').classList.contains('hidden')) return;
+    const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled)')];
+    if (!controls.length) return;
+    const next = (controls.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1) + controls.length) % controls.length;
+    event.preventDefault(); controls[next].focus();
+  }));
 
   document.getElementById('modal-cond-close').addEventListener('click', closeConditionalModal);
   document.getElementById('modal-cond-cancel').addEventListener('click', closeConditionalModal);
@@ -6598,6 +6729,8 @@ function setupEventListeners() {
         if (overlay.id === 'modal-background') { closeBackgroundModal(); return; }
         if (overlay.id === 'modal-new-task') { closeNewTaskModal(); return; }
         if (overlay.id === 'modal-board-delete') { closeBoardDeletionModal(); return; }
+        if (overlay.id === 'modal-archived-boards') { closeArchivedBoardsModal(); return; }
+        if (overlay.id === 'modal-trash') { closeTrashModal(); return; }
         if (overlay.id === 'modal-edit-task') { closeEditTaskModal(); return; }
         if (overlay.id === 'modal-label-manager') { closeLabelManager(); return; }
         overlay.classList.add('hidden');
@@ -6609,6 +6742,8 @@ function setupEventListeners() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!document.getElementById('modal-board-delete').classList.contains('hidden')) { closeBoardDeletionModal(); return; }
+      if (!document.getElementById('modal-archived-boards').classList.contains('hidden')) { closeArchivedBoardsModal(); return; }
+      if (!document.getElementById('modal-trash').classList.contains('hidden')) { closeTrashModal(); return; }
       if (!document.getElementById('modal-background').classList.contains('hidden')) { closeBackgroundModal(); return; }
       if (!document.getElementById('modal-label-manager').classList.contains('hidden')) { closeLabelManager(); return; }
       if (!document.getElementById('modal-new-task').classList.contains('hidden')) { closeNewTaskModal(); return; }

@@ -1,7 +1,7 @@
 # Plan de implementación de DexFlow 2.0
 
 Fecha: 2026-10-06. Rama: `dexflow-v2.0`. Base: `4eebbbd` de `develop`.
-Estado: alcance aprobado por el usuario; bloques iniciales de archivado y eliminación en curso.
+Estado: alcance aprobado por el usuario; bloques iniciales de archivado y eliminación terminados.
 Las fases principales 0–13 permanecen pendientes hasta completar sus criterios.
 
 ## Bloques iniciales solicitados antes de las funciones nuevas
@@ -10,7 +10,9 @@ Las fases principales 0–13 permanecen pendientes hasta completar sus criterios
   foco accesible y prueba de tamaño escritorio/móvil.
 - [x] V2-ARCH.2 Eliminación de tablero exclusiva del propietario con nombre exacto validado
   también en servidor y limpieza durable de archivos.
-- [ ] V2-ARCH.3 Acceso visible a tableros/tarjetas archivados, restauración, eliminación y paginación.
+- [x] V2-ARCH.3 Acceso visible a tableros/tarjetas archivados, restauración, eliminación y paginación.
+
+Detalles y comprobaciones: [revisión de archivado y eliminación](archival-review.md).
 
 Cada bloque se prueba y se registra en un commit independiente. No se borra ningún tablero real
 ni se ejecutan migraciones en Neon como parte de las pruebas de implementación.

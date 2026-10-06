@@ -78,7 +78,9 @@ class ApiClient {
     return `/boards/${Number(boardId)}${resource}`;
   }
 
-  static async getBoards() { return this.get('/boards'); }
+  static async getBoards(limit = 50, offset = 0, archived = 'all') {
+    return this.get(`/boards?${new URLSearchParams({ limit, offset, archived })}`);
+  }
   static async createBoard(data) { return this.post('/boards', data); }
   static async updateBoard(boardId, data) { return this.request(this.boardEndpoint(boardId), 'PATCH', data); }
   static async duplicateBoard(boardId, data) {

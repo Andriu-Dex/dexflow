@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const { placeId } = require('../utils/order');
+const assetCleanupRepository = require('./asset-cleanup.repository');
 
 function getScope(userId, boardId) {
   return boardId === undefined
@@ -492,15 +493,23 @@ async function restore(userId, id, boardId, database = pool) {
   return result.rows[0] || null;
 }
 
-async function hardDelete(userId, id, boardId, database = pool) {
+async function hardDelete(userId, id, boardId, database) {
   const scope = getScope(userId, boardId);
-  const result = await database.query(
-    `DELETE FROM tasks
-     WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NOT NULL
-     RETURNING id`,
-    [id, scope.value]
-  );
-  return result.rowCount > 0;
+  const client = database || await pool.connect();
+  try {
+    if (!database) await client.query('BEGIN');
+    const task = (await client.query(`SELECT id, board_id FROM tasks
+      WHERE id = $1 AND ${scope.column} = $2 AND deleted_at IS NOT NULL FOR UPDATE`, [id, scope.value])).rows[0];
+    if (task) {
+      if (task.board_id) await assetCleanupRepository.queueCardAssets(client, task.board_id, task.id);
+      await client.query('DELETE FROM tasks WHERE id = $1', [task.id]);
+    }
+    if (!database) await client.query('COMMIT');
+    return Boolean(task);
+  } catch (error) {
+    if (!database) await client.query('ROLLBACK');
+    throw error;
+  } finally { if (!database) client.release(); }
 }
 
 module.exports = {

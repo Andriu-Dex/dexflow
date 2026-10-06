@@ -9,6 +9,7 @@ test('permanent board deletion checks exact names and ownership and preserves du
   process.env.CLOUDINARY_API_SECRET ||= 'test-secret';
   const pool = require('../src/config/database');
   const boards = require('../src/services/boards.service');
+  const tasks = require('../src/services/tasks.service');
   const attachments = require('../src/services/attachments.service');
   const cleanup = require('../src/services/asset-cleanup.service');
   const adapter = require('../src/integrations/cloudinary.adapter');
@@ -37,6 +38,9 @@ test('permanent board deletion checks exact names and ownership and preserves du
   assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM attachments WHERE board_id=$1', [board.id])).rows[0].count, 2);
   assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM asset_cleanup_jobs')).rows[0].count, 0);
   await boards.archiveBoard(owner, board.id);
+  assert.deepEqual((await boards.listBoards(owner, { limit: 25, offset: 0, archived: 'archived' })).items.map((item) => item.id), [board.id]);
+  assert.deepEqual((await boards.listBoards(owner, { limit: 25, offset: 0, archived: 'active' })).items.map((item) => item.id), [other.id]);
+  assert.equal((await boards.listBoards(outsider, { limit: 25, offset: 0, archived: 'archived' })).items.length, 0);
   await boards.deleteBoard(owner, board.id, board.name);
   await assert.rejects(boards.getBoard(owner, board.id), { statusCode: 404 });
   assert.equal((await boards.getBoard(owner, other.id)).name, 'Conservar');
@@ -52,6 +56,37 @@ test('permanent board deletion checks exact names and ownership and preserves du
   adapter.deleteAsset = async () => ({ result: 'not found' });
   assert.equal(await cleanup.cleanupDeletedAssets(), 2);
   assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM asset_cleanup_jobs')).rows[0].count, 0);
+  const otherColumn = (await pool.query('SELECT id FROM columns WHERE board_id=$1 LIMIT 1', [other.id])).rows[0].id;
+  const otherCard = (await pool.query("INSERT INTO tasks (user_id, board_id, column_id, name) VALUES ($1, $2, $3, 'Recuperable') RETURNING id", [owner, other.id, otherColumn])).rows[0].id;
+  await pool.query("INSERT INTO board_members (board_id, user_id, role) VALUES ($1, $2, 'viewer')", [other.id, admin]);
+  const cardUpload = await attachments.createUpload(owner, other.id, otherCard, { original_name: 'card.png', mime_type: 'image/png', size_bytes: 10 });
+  await pool.query("UPDATE attachments SET status='ready', provider_asset_id='card-delete-test-asset', upload_token_hash=NULL, upload_expires_at=NULL WHERE id=$1", [cardUpload.attachment.id]);
+  await pool.query('UPDATE tasks SET cover_attachment_id=$1 WHERE id=$2', [cardUpload.attachment.id, otherCard]);
+  await assert.rejects(tasks.hardDeleteTask(owner, otherCard, other.id), { statusCode: 404 });
+  await tasks.softDeleteTask(owner, otherCard, other.id);
+  await assert.rejects(tasks.restoreTask(admin, otherCard, other.id), { statusCode: 403 });
+  await assert.rejects(tasks.hardDeleteTask(admin, otherCard, other.id), { statusCode: 403 });
+  await assert.rejects(tasks.hardDeleteTask(outsider, otherCard, other.id), { statusCode: 404 });
+  await tasks.restoreTask(owner, otherCard, other.id);
+  assert.equal((await pool.query('SELECT cover_attachment_id FROM tasks WHERE id=$1', [otherCard])).rows[0].cover_attachment_id, cardUpload.attachment.id);
+  assert.equal((await pool.query('SELECT status FROM attachments WHERE id=$1', [cardUpload.attachment.id])).rows[0].status, 'ready');
+  await tasks.softDeleteTask(owner, otherCard, other.id);
+  const cleanupRepository = require('../src/repositories/asset-cleanup.repository');
+  const originalQueue = cleanupRepository.queueCardAssets;
+  cleanupRepository.queueCardAssets = async (...args) => { await originalQueue(...args); throw new Error('Simulated cleanup transaction failure'); };
+  try {
+    await assert.rejects(tasks.hardDeleteTask(owner, otherCard, other.id), /Simulated cleanup transaction failure/);
+  } finally { cleanupRepository.queueCardAssets = originalQueue; }
+  assert.equal((await pool.query('SELECT cover_attachment_id FROM tasks WHERE id=$1', [otherCard])).rows[0].cover_attachment_id, cardUpload.attachment.id);
+  assert.equal((await pool.query('SELECT status FROM attachments WHERE id=$1', [cardUpload.attachment.id])).rows[0].status, 'ready');
+  assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM asset_cleanup_jobs')).rows[0].count, 0);
+  await tasks.hardDeleteTask(owner, otherCard, other.id);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS count FROM board_activities WHERE board_id=$1 AND action='card.deleted'", [other.id])).rows[0].count, 1);
+  assert.equal((await pool.query('SELECT id FROM tasks WHERE id=$1', [otherCard])).rowCount, 0);
+  assert.equal((await pool.query('SELECT id FROM attachments WHERE id=$1', [cardUpload.attachment.id])).rowCount, 0);
+  assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM asset_cleanup_jobs')).rows[0].count, 1);
+  assert.equal(await cleanup.cleanupDeletedAssets(), 1);
+  assert.equal((await boards.getBoard(owner, other.id)).name, 'Conservar');
   await boards.deleteBoard(owner, other.id, other.name);
   const listing = await boards.listBoards(owner, { limit: 50, offset: 0 });
   assert.equal(listing.items.length, 0);

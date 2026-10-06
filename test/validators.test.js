@@ -52,8 +52,9 @@ test('board schemas coerce ids and apply safe pagination defaults', () => {
   );
   assert.deepEqual(
     boardSchemas.listBoardsSchema.parse({ query: {} }).query,
-    { limit: 50, offset: 0 }
+    { limit: 50, offset: 0, archived: 'all' }
   );
+  assert.equal(boardSchemas.listBoardsSchema.safeParse({ query: { archived: 'invalid' } }).success, false);
 });
 
 test('board creation accepts only supported visibility values', () => {

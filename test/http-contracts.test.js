@@ -225,13 +225,13 @@ test('board listing authenticates and returns the paginated API contract', async
   const token = jwt.sign({ id: 7, email: 'ana@example.com' }, config.jwt.secret, { expiresIn: '1h' });
 
   await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/boards?limit=10&offset=20`, {
+    const response = await fetch(`${baseUrl}/api/boards?limit=10&offset=20&archived=archived`, {
       headers: { Authorization: `Bearer ${token}` }
     });
     const body = await response.json();
 
     assert.equal(response.status, 200);
-    assert.deepEqual(serviceInput, { userId: 7, query: { limit: 10, offset: 20 } });
+    assert.deepEqual(serviceInput, { userId: 7, query: { limit: 10, offset: 20, archived: 'archived' } });
     assert.equal(body.data.items[0].name, 'Tablero personal');
     assert.deepEqual(body.data.pagination, { limit: 10, offset: 20, has_more: false });
   });

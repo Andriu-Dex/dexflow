@@ -20,7 +20,7 @@ async function removeOwnedBoard(userId, boardId, confirmationName) {
   } finally { client.release(); }
 }
 
-async function findAllForUser(userId, limit, offset) {
+async function findAllForUser(userId, limit, offset, archived = 'all') {
   const result = await pool.query(`
     SELECT
       b.id,
@@ -40,10 +40,10 @@ async function findAllForUser(userId, limit, offset) {
     JOIN boards b ON b.id = bm.board_id
     JOIN workspaces w ON w.id = b.workspace_id
     LEFT JOIN workspace_members wm ON wm.workspace_id = b.workspace_id AND wm.user_id = $1
-    WHERE bm.user_id = $1
+    WHERE bm.user_id = $1 AND ($4::text = 'all' OR b.is_archived = ($4 = 'archived'))
     ORDER BY b.is_archived ASC, b.updated_at DESC, b.id DESC
     LIMIT $2 OFFSET $3
-  `, [userId, limit, offset]);
+  `, [userId, limit, offset, archived]);
   return result.rows;
 }
 

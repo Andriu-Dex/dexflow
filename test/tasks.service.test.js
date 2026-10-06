@@ -75,16 +75,19 @@ test('createTask persists a task when all relationships belong to the user', asy
   assert.deepEqual(await tasksService.createTask(1, validTask()), expected);
 });
 
-test('permanent deletion explains when attachments must be removed first', async (context) => {
-  const databaseError = new Error('foreign key violation');
-  databaseError.code = '23503';
-  databaseError.constraint = 'fk_attachments_task_board';
-  replaceMethod(context, tasksRepository, 'hardDelete', async () => {
-    throw databaseError;
+test('permanent deletion delegates transactional cleanup and rejects unavailable archived cards', async (context) => {
+  let deleted = false;
+  replaceMethod(context, tasksRepository, 'hardDelete', async (userId, taskId, boardId) => {
+    assert.deepEqual([userId, taskId, boardId], [1, 99, undefined]);
+    return deleted;
   });
+  await assert.rejects(tasksService.hardDeleteTask(1, 99), { statusCode: 404 });
+  deleted = true;
+  assert.equal(await tasksService.hardDeleteTask(1, 99), true);
+});
 
-  await assert.rejects(
-    tasksService.hardDeleteTask(1, 99),
-    (error) => error.statusCode === 409 && /adjuntos/.test(error.message)
-  );
+test('permanent deletion propagates transaction failures without claiming success', async (context) => {
+  const databaseError = new Error('Simulated rollback');
+  replaceMethod(context, tasksRepository, 'hardDelete', async () => { throw databaseError; });
+  await assert.rejects(tasksService.hardDeleteTask(1, 99), databaseError);
 });

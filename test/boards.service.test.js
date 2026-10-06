@@ -24,7 +24,7 @@ test('board listing returns bounded pagination metadata', async (context) => {
 
   const result = await boardsService.listBoards(7, { limit: 2, offset: 4 });
 
-  assert.deepEqual(repositoryInput, [7, 3, 4]);
+  assert.deepEqual(repositoryInput, [7, 3, 4, 'all']);
   assert.deepEqual(result, {
     items: [{ id: 1 }, { id: 2 }],
     pagination: { limit: 2, offset: 4, has_more: true }

@@ -57,6 +57,7 @@
               <button id="board-menu-export"><i class="fas fa-file-export"></i> Exportar JSON</button>
               <button id="board-menu-import"><i class="fas fa-file-import"></i> Importar JSON</button>
               <button id="board-menu-archive"><i class="fas fa-box-archive"></i> Archivar tablero</button>
+              <button id="board-menu-archived"><i class="fas fa-box-open"></i> Tableros archivados</button>
               <button id="board-menu-delete"><i class="fas fa-trash-alt"></i> Eliminar tablero definitivamente</button>
             </div>
           </div>
@@ -136,7 +137,8 @@
             <button id="btn-hide-cols" disabled title="Disponible próximamente"><i class="fas fa-eye-slash"></i> Ocultar</button>
             <button id="btn-conditional-color"><i class="fas fa-palette"></i> Coloración condicional</button>
             <button id="btn-menu-widget"><i class="fas fa-sliders-h"></i> Ajustes del widget</button>
-            <button id="btn-open-trash"><i class="fas fa-trash-restore"></i> Papelera de tarjetas</button>
+            <button id="btn-open-archived-boards"><i class="fas fa-box-open"></i> Tableros archivados</button>
+            <button id="btn-open-trash"><i class="fas fa-trash-restore"></i> Tarjetas archivadas</button>
           </div>
         </div>
       </div>
@@ -781,14 +783,17 @@
   </div>
 
   <!-- ===== MODAL: PAPELERA DE TARJETAS ===== -->
-  <div id="modal-trash" class="modal-overlay hidden">
+  <div id="modal-trash" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="trash-title">
     <div class="modal" style="max-width:620px;">
       <div class="modal-header">
-        <h2><i class="fas fa-trash-restore" style="color:var(--accent);margin-right:8px;"></i>Papelera de tarjetas</h2>
+        <h2 id="trash-title"><i class="fas fa-trash-restore" style="color:var(--accent);margin-right:8px;"></i>Tarjetas archivadas</h2>
         <button class="modal-close" id="modal-trash-close" aria-label="Cerrar"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
+        <p id="trash-context" class="form-help"></p>
         <div id="trash-list" class="trash-list"></div>
+        <p id="trash-status" class="form-help" role="status" aria-live="polite"></p>
+        <div class="archive-pagination"><button id="trash-prev" class="btn btn-ghost btn-sm">Anterior</button><span id="trash-page" class="form-help"></span><button id="trash-next" class="btn btn-ghost btn-sm">Siguiente</button></div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-accent" id="modal-trash-done">Cerrar</button>
@@ -1027,6 +1032,19 @@
         <p id="board-delete-status" class="form-help" role="status" aria-live="polite"></p>
       </div>
       <div class="modal-footer"><button id="board-delete-cancel" class="btn btn-ghost">Cancelar</button><button id="board-delete-submit" class="btn btn-danger" disabled>Eliminar definitivamente</button></div>
+    </div>
+  </div>
+
+  <div id="modal-archived-boards" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="archived-boards-title">
+    <div class="modal" style="max-width:620px;">
+      <div class="modal-header"><h2 id="archived-boards-title"><i class="fas fa-box-open" aria-hidden="true"></i> Tableros archivados</h2><button id="archived-boards-close" class="modal-close" aria-label="Cerrar"><i class="fas fa-times"></i></button></div>
+      <div class="modal-body">
+        <p class="form-help">Archivar conserva el contenido. Puedes verlo en modo de solo lectura. Propietarios y administradores pueden restaurar; solo el propietario puede eliminar definitivamente.</p>
+        <div id="archived-boards-list" class="trash-list"></div>
+        <p id="archived-boards-status" class="form-help" role="status" aria-live="polite"></p>
+        <div class="archive-pagination"><button id="archived-boards-prev" class="btn btn-ghost btn-sm">Anterior</button><span id="archived-boards-page" class="form-help"></span><button id="archived-boards-next" class="btn btn-ghost btn-sm">Siguiente</button></div>
+      </div>
+      <div class="modal-footer"><button id="archived-boards-refresh" class="btn btn-ghost">Actualizar</button><button id="archived-boards-done" class="btn btn-accent">Cerrar</button></div>
     </div>
   </div>
 

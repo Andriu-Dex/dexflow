@@ -22,6 +22,9 @@ async function main() {
       const board = { id: 1, name: 'Tablero de prueba', workspace_id: 1, workspace_role: 'owner', role: 'owner' };
       let boards = [board];
       let failBoardDelete = false;
+      let failArchivedDelete = false;
+      let failBoardRestore = false;
+      let archivedTasks = Array.from({ length: 26 }, (_, index) => ({ id: 70 + index, name: `Tarjeta archivada ${index + 1}`, column_id: 11, deleted_at: '2026-10-06T12:00:00Z' }));
       let columns = [{ id: 10, name: 'Pendiente', color: '#579bfc', position_order: 0 }, { id: 11, name: 'En progreso', color: '#00c875', position_order: 1 }];
       let subjects = [{ id: 20, name: 'Producto', color: '#579bfc' }, { id: 21, name: 'Soporte', color: '#fdab3d' }];
       let label = 'Materia';
@@ -47,7 +50,37 @@ async function main() {
             widget = body;
           }
           response = widget;
-        } else if (endpoint === '/api/boards') response = { items: boards };
+        } else if (endpoint === '/api/boards') {
+          const query = new URL(request.url()).searchParams;
+          const filtered = boards.filter((item) => query.get('archived') !== 'archived' || item.is_archived);
+          const offset = Number(query.get('offset') || 0);
+          const limit = Number(query.get('limit') || 50);
+          response = { items: filtered.slice(offset, offset + limit), pagination: { has_more: filtered.length > offset + limit } };
+        }
+        else if (/^\/api\/boards\/\d+\/restore$/.test(endpoint)) {
+          if (failBoardRestore) return route.fulfill({ status: 500, json: { error: { message: 'No se pudo restaurar el tablero de prueba' } } });
+          const id = Number(endpoint.split('/')[3]);
+          boards = boards.map((item) => item.id === id ? { ...item, is_archived: false } : item);
+          response = boards.find((item) => item.id === id);
+        }
+        else if (endpoint.endsWith('/tasks/archived')) {
+          const query = new URL(request.url()).searchParams;
+          const offset = Number(query.get('offset') || 0);
+          const limit = Number(query.get('limit') || 50);
+          response = { items: archivedTasks.slice(offset, offset + limit), pagination: { has_more: archivedTasks.length > offset + limit } };
+        }
+        else if (/\/tasks\/\d+\/restore$/.test(endpoint)) {
+          const id = Number(endpoint.split('/')[5]);
+          response = archivedTasks.find((task) => task.id === id);
+          tasks.push({ ...response, deleted_at: null, members: [], labels: [], column_name: 'En progreso' });
+          archivedTasks = archivedTasks.filter((task) => task.id !== id);
+        }
+        else if (/\/tasks\/\d+\/permanent$/.test(endpoint)) {
+          if (failArchivedDelete) return route.fulfill({ status: 500, json: { error: { message: 'No se pudo eliminar la tarjeta de prueba' } } });
+          const id = Number(endpoint.split('/')[5]);
+          archivedTasks = archivedTasks.filter((task) => task.id !== id);
+          return route.fulfill({ status: 204 });
+        }
         else if (/^\/api\/boards\/\d+$/.test(endpoint) && method === 'DELETE') {
           const id = Number(endpoint.split('/').at(-1));
           assert.equal(body.confirmation_name, boards.find((item) => item.id === id).name);
@@ -286,6 +319,59 @@ async function main() {
       await page.click('#board-delete-submit');
       await page.waitForFunction(() => document.getElementById('board-selector').options.length === 1);
       assert.equal(boards.length, 1);
+      boards.push({ ...board, id: 61, name: 'Tablero recuperable', is_archived: true }, { ...board, id: 62, name: 'Solo lectura', role: 'viewer', is_archived: true });
+      await page.click('#btn-more');
+      await page.click('#btn-open-archived-boards');
+      const archivedAction = (id, action) => `[data-board-id="${id}"][data-archived-board-action="${action}"]`;
+      await page.waitForSelector(archivedAction(61, 'restore'));
+      assert.equal(await page.isDisabled(archivedAction(62, 'restore')), true);
+      assert.equal(await page.isDisabled(archivedAction(62, 'delete')), true);
+      failBoardRestore = true;
+      await page.click(archivedAction(61, 'restore'));
+      await page.waitForFunction(() => document.getElementById('archived-boards-status').textContent.includes('No se pudo restaurar'));
+      assert.equal(await page.isDisabled(archivedAction(61, 'restore')), false);
+      failBoardRestore = false;
+      await page.click(archivedAction(61, 'restore'));
+      await page.waitForFunction(() => !document.querySelector('[data-board-id="61"][data-archived-board-action="restore"]'));
+      assert.equal(boards.find((item) => item.id === 61).is_archived, false);
+      await page.screenshot({ path: path.join(screenshots, `archived-boards-${viewport.width}.png`), animations: 'disabled' });
+      await page.click(archivedAction(62, 'view'));
+      await page.waitForFunction(() => document.getElementById('modal-archived-boards').classList.contains('hidden'));
+      await page.click('#btn-more');
+      await page.click('#btn-open-trash');
+      await page.waitForSelector('[data-archived-task-restore="70"]');
+      assert.equal(await page.isDisabled('[data-archived-task-restore="70"]'), true);
+      assert.equal(await page.isDisabled('[data-archived-task-delete="70"]'), true);
+      await page.click('#modal-trash-done');
+      await page.selectOption('#board-selector', '1');
+      await page.waitForFunction(() => state.currentBoardId === 1);
+      await page.click('#btn-more');
+      await page.click('#btn-open-trash');
+      await page.waitForSelector('[data-archived-task-restore="70"]');
+      await page.click('#trash-next');
+      await page.waitForSelector('[data-archived-task-restore="95"]');
+      assert.equal(await page.locator('[data-archived-task-restore]').count(), 1);
+      await page.click('[data-archived-task-restore="95"]');
+      await page.waitForSelector('[data-archived-task-restore="70"]');
+      assert.equal(archivedTasks.length, 25);
+      await page.click('[data-archived-task-delete="70"]');
+      await page.keyboard.press('Escape');
+      assert.equal(archivedTasks.length, 25);
+      assert.equal(await page.locator('#modal-trash').evaluate((element) => element.classList.contains('hidden')), false);
+      failArchivedDelete = true;
+      await page.click('[data-archived-task-delete="70"]');
+      await page.click('#modal-confirm-yes');
+      await page.waitForFunction(() => document.getElementById('trash-status').textContent.includes('No se pudo eliminar'));
+      failArchivedDelete = false;
+      await page.click('[data-archived-task-delete="70"]');
+      await page.click('#modal-confirm-yes');
+      await page.waitForFunction(() => !document.querySelector('[data-archived-task-delete="70"]'));
+      assert.equal(archivedTasks.length, 24);
+      const archiveFooter = await page.locator('#modal-trash .modal-footer').boundingBox();
+      assert.ok(archiveFooter.y + archiveFooter.height <= viewport.height);
+      assert.equal(await page.isVisible('#trash-page'), true);
+      await page.screenshot({ path: path.join(screenshots, `archived-tasks-${viewport.width}.png`), animations: 'disabled' });
+      await page.keyboard.press('Escape');
       assert.deepEqual(errors, []);
       await context.close();
       console.log(`Personalization UI passed at ${viewport.width}px`);
