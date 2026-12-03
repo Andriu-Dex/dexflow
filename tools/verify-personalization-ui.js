@@ -163,6 +163,17 @@ async function main() {
       await page.route('https://api.cloudinary.com/**', (route) => route.fulfill({ json: { secure_url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg' } }));
       const url = `http://127.0.0.1:${server.address().port}`;
       await page.goto(url);
+      await page.waitForFunction(() => state.tasks.some(task => task.id === 30));
+      await page.click('#open-board-report');
+      await page.waitForSelector('.report-row');
+      await page.selectOption('#report-status', 'done');
+      assert.equal(await page.locator('.report-row').count(), 0);
+      await page.selectOption('#report-status', 'all');
+      const download = page.waitForEvent('download');
+      await page.click('#report-csv');
+      assert.equal((await download).suggestedFilename(), 'agenda-tablero.csv');
+      await page.screenshot({ path: path.join(screenshots, `board-agenda-${viewport.width}.png`) });
+      await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.getElementById('board-selector').options.length === 1);
       await page.evaluate(() => { window.confirmationResult = null; showConfirmModal('¿Archivar este tablero?').then((result) => { window.confirmationResult = result; }); });
       const confirmationBox = await page.locator('#modal-confirm .modal').boundingBox();

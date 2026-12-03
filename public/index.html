@@ -83,6 +83,7 @@
     <!-- ===== TAB BAR ===== -->
     <nav id="tab-bar">
       <a class="tab" href="agenda.html"><i class="fas fa-list-check" aria-hidden="true"></i> Mis tareas</a>
+      <button class="tab" id="open-board-report" type="button"><i class="fas fa-calendar-days" aria-hidden="true"></i> Agenda del tablero</button>
       <button class="tab active" data-view="table" id="tab-table">
         <i class="fas fa-table"></i> Tabla principal
       </button>
@@ -1398,6 +1399,17 @@
   <script src="api.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="app.js"></script>
+  <dialog class="report-dialog" id="board-report" aria-labelledby="report-heading">
+    <header><div><small id="report-board"></small><h2 id="report-heading">Agenda del tablero</h2></div><form method="dialog"><button class="btn btn-ghost">Cerrar</button></form></header>
+    <div class="report-tools">
+      <label>Periodo<select id="report-period"><option value="all">Todas las fechas</option><option value="month">Mes seleccionado</option><option value="none">Sin fecha</option></select></label>
+      <label id="report-month-label" hidden>Mes<input type="month" id="report-month"></label>
+      <label>Mostrar<select id="report-status"><option value="all">Todas las tarjetas</option><option value="pending">Pendientes</option><option value="late">Vencidas</option><option value="done">Completadas</option><option value="unassigned">Sin responsable</option></select></label>
+    </div>
+    <p id="report-count" aria-live="polite"></p><div id="report-list"></div>
+    <footer><button class="btn btn-ghost" id="report-csv">Descargar CSV</button><button class="btn btn-ghost" id="report-ics">Descargar calendario</button><button class="btn btn-ghost" id="report-print">Imprimir / PDF</button></footer>
+  </dialog>
+  <script src="board-report.js"></script>
 </body>
 
 </html>
