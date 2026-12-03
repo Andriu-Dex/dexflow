@@ -107,6 +107,7 @@
 
         <!-- Search -->
         <button class="btn-tool" id="btn-search"><i class="fas fa-search"></i> <span>Buscar</span></button>
+        <button class="btn-tool hidden" id="clear-board-filters">Quitar filtros</button>
         <div class="search-container" id="search-container">
           <i class="fas fa-search search-icon"></i>
           <input type="text" class="search-input" id="search-input" placeholder="Buscar tarea...">
@@ -134,11 +135,12 @@
         <button class="btn-tool" id="btn-manage-labels" type="button" title="Gestionar etiquetas" aria-label="Gestionar etiquetas"><i class="fas fa-tag" aria-hidden="true"></i> <span>Etiquetas</span></button>
         <!-- More menu -->
         <div class="toolbar-menu">
-          <button class="btn-tool" id="btn-more"><i class="fas fa-ellipsis-h"></i></button>
+          <button class="btn-tool" id="btn-more" aria-label="Más opciones"><i class="fas fa-ellipsis-h"></i></button>
           <div class="toolbar-dropdown" id="more-dropdown">
             <button id="btn-hide-cols" disabled title="Disponible próximamente"><i class="fas fa-eye-slash"></i> Ocultar</button>
             <button id="btn-conditional-color"><i class="fas fa-palette"></i> Coloración condicional</button>
             <button id="btn-menu-widget"><i class="fas fa-sliders-h"></i> Ajustes del widget</button>
+            <button id="open-board-filters"><i class="fas fa-filter"></i> Filtros y vistas guardadas</button>
             <button id="btn-open-archived-boards"><i class="fas fa-box-open"></i> Tableros archivados</button>
             <button id="btn-open-trash"><i class="fas fa-trash-restore"></i> Tarjetas archivadas</button>
           </div>
@@ -1410,6 +1412,15 @@
     <footer><button class="btn btn-ghost" id="report-csv">Descargar CSV</button><button class="btn btn-ghost" id="report-ics">Descargar calendario</button><button class="btn btn-ghost" id="report-print">Imprimir / PDF</button></footer>
   </dialog>
   <script src="board-report.js"></script>
+  <dialog class="report-dialog" id="board-filters" aria-labelledby="filters-title">
+    <header><h2 id="filters-title">Filtrar tablero</h2><form method="dialog"><button class="btn btn-ghost">Cerrar</button></form></header>
+    <label>Vistas en este dispositivo<select class="form-select" id="filters-saved"></select></label>
+    <div class="report-tools"><label>Lista<select id="filters-column"></select></label><label>Etiqueta<select id="filters-label"></select></label><label>Progreso<select id="filters-progress"><option value="">Todos</option><option value="pending">Pendientes</option><option value="done">Completadas</option></select></label></div>
+    <label>Nombre de la vista<input class="form-input" id="filters-name" maxlength="60"></label>
+    <p role="status" id="filters-feedback"></p>
+    <footer><button class="btn btn-ghost" id="filters-delete">Eliminar vista</button><button class="btn btn-ghost" id="filters-save">Guardar vista</button><button class="btn btn-accent" id="filters-apply">Aplicar filtros</button></footer>
+  </dialog>
+  <script src="board-filters.js"></script>
 </body>
 
 </html>

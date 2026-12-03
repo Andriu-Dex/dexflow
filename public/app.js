@@ -2135,6 +2135,7 @@ function populateCatalogSelects() {
 
 // ---- FILTERING ----
 function getFilteredTasks() {
+  document.getElementById('clear-board-filters').classList.toggle('hidden', !boardFilters.has(state.currentBoardId));
   const q = state.searchQuery.toLowerCase();
   const currentMember = state.members.find((member) => member.is_current_user);
   const filteredMemberId = state.memberFilter === 'me'
@@ -2151,7 +2152,7 @@ function getFilteredTasks() {
       || task.locationName.toLowerCase().includes(q);
     const matchesMember = !state.memberFilter
       || (filteredMemberId && task.members.some((member) => member.user_id === filteredMemberId));
-    return matchesSearch && matchesMember;
+    return matchesSearch && matchesMember && matchesBoardFilter(task);
   });
 }
 

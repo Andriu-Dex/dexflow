@@ -154,7 +154,7 @@ async function main() {
           response = { preferences: settings, color_rules: [] };
         }
         else if (endpoint.includes('signature')) response = { cloudName: 'demo', apiKey: 'test', signature: 'test', timestamp: 1, folder: 'test', allowedFormats: 'jpg,jpeg,png,gif,webp' };
-        else if (endpoint.endsWith('/members')) response = { items: [], pagination: { total: 0, limit: 100, offset: 0 } };
+        else if (endpoint.endsWith('/members')) response = { items: [{ user_id: 1, name: 'Ana', is_current_user: true }], pagination: { total: 1, limit: 100, offset: 0 } };
         else response = [];
         return route.fulfill({ json: { data: response } });
       });
@@ -164,6 +164,20 @@ async function main() {
       const url = `http://127.0.0.1:${server.address().port}`;
       await page.goto(url);
       await page.waitForFunction(() => state.tasks.some(task => task.id === 30));
+      await page.click('#btn-more');
+      await page.click('#open-board-filters');
+      await page.selectOption('#filters-progress', 'done');
+      await page.fill('#filters-name', 'Terminadas');
+      await page.click('#filters-save');
+      await page.click('#filters-apply');
+      assert.equal(await page.evaluate(() => getFilteredTasks().length), 0);
+      await page.click('#clear-board-filters');
+      await page.click('#btn-more');
+      await page.click('#open-board-filters');
+      await page.selectOption('#filters-saved', 'Terminadas');
+      assert.equal(await page.inputValue('#filters-progress'), 'done');
+      await page.click('#filters-delete');
+      await page.keyboard.press('Escape');
       await page.click('#open-board-report');
       await page.waitForSelector('.report-row');
       await page.selectOption('#report-status', 'done');
