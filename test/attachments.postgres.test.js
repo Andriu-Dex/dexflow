@@ -166,6 +166,16 @@ test('attachments enforce board scope, write roles and one-use upload authorizat
   );
   assert.equal(unusualRow.rows[0].original_name, unusualName);
   assert.equal(unusualRow.rows[0].display_name, unusualName);
+  const storageConfig = require('../src/config/env').cloudinary;
+  const budget = storageConfig.attachmentBudgetBytes;
+  try {
+    storageConfig.attachmentBudgetBytes = 1;
+    await assert.rejects(attachmentsService.createUpload(owner.id, boardId, task.id, {
+      original_name: 'extra.png', mime_type: 'image/png', size_bytes: 2
+    }), /espacio disponible/);
+  } finally {
+    storageConfig.attachmentBudgetBytes = budget;
+  }
 
   const quotaAttempts = await Promise.allSettled(Array.from({ length: 26 }, (_, index) => (
     attachmentsService.createUpload(owner.id, boardId, task.id, {

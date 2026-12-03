@@ -28,12 +28,12 @@ const selection = `
   uploader.avatar_url AS uploader_avatar_url
 `;
 
-async function getReservedBytes(boardId, database = pool) {
+async function getStorageUsage(boardId, database = pool) {
   const result = await database.query(
-    `SELECT COALESCE(SUM(size_bytes), 0)::bigint AS reserved_bytes
+    `SELECT COALESCE(SUM(size_bytes) FILTER (WHERE board_id = $1), 0)::bigint AS board_bytes,
+            COALESCE(SUM(size_bytes), 0)::bigint AS total_bytes
      FROM attachments
-     WHERE board_id = $1
-       AND kind = 'file'
+     WHERE kind = 'file'
        AND (
          status = 'ready'
          OR status = 'deleting'
@@ -41,7 +41,7 @@ async function getReservedBytes(boardId, database = pool) {
        )`,
     [boardId]
   );
-  return Number(result.rows[0].reserved_bytes);
+  return { boardBytes: Number(result.rows[0].board_bytes), totalBytes: Number(result.rows[0].total_bytes) };
 }
 
 async function createPendingFile(input, database = pool) {
@@ -233,7 +233,7 @@ async function findCleanupCandidates(limit = 25, database = pool) {
 }
 
 module.exports = {
-  getReservedBytes,
+  getStorageUsage,
   createPendingFile,
   listReady,
   findById,

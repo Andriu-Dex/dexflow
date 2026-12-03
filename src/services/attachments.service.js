@@ -93,9 +93,12 @@ async function createUpload(userId, boardId, taskId, data) {
   const uploadExpiresAt = new Date(Date.now() + UPLOAD_LIFETIME_MINUTES * 60 * 1000);
 
   const attachment = await runInTransaction(async (client) => {
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('attachment_quota'), $1)", [boardId]);
-    const reservedBytes = await attachmentsRepository.getReservedBytes(boardId, client);
-    if (reservedBytes + data.size_bytes > BOARD_QUOTA_BYTES) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('global_attachment_quota'))");
+    const usage = await attachmentsRepository.getStorageUsage(boardId, client);
+    if (usage.totalBytes + data.size_bytes > config.cloudinary.attachmentBudgetBytes) {
+      throw new ConflictError('Se alcanzó el espacio disponible para archivos. Puedes adjuntar un enlace.');
+    }
+    if (usage.boardBytes + data.size_bytes > BOARD_QUOTA_BYTES) {
       throw new ConflictError('El tablero alcanzó su cuota de 250 MB en adjuntos.');
     }
     const created = await attachmentsRepository.createPendingFile({

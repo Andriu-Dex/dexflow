@@ -15,6 +15,7 @@ const config = {
     clientId: process.env.GOOGLE_CLIENT_ID,
   },
   cloudinary: {
+    attachmentBudgetBytes: Number(process.env.ATTACHMENT_BUDGET_MIB || 5120) * 1024 * 1024,
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,
     apiKey: process.env.CLOUDINARY_API_KEY,
     apiSecret: process.env.CLOUDINARY_API_SECRET,
@@ -47,6 +48,9 @@ const config = {
 };
 
 // Validate critical config
+if (!Number.isSafeInteger(config.cloudinary.attachmentBudgetBytes) || config.cloudinary.attachmentBudgetBytes < 1) {
+  throw new Error('ATTACHMENT_BUDGET_MIB must specify a positive storage budget');
+}
 if (!config.db.url) {
   throw new Error('DATABASE_URL is missing');
 }
