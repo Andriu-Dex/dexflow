@@ -85,14 +85,14 @@ async function listTimeline(boardId, taskId, limit, offset, database = pool) {
 
 async function replaceMentions(commentId, boardId, mentionedUserIds, database) {
   await database.query(
-    'DELETE FROM comment_mentions WHERE comment_id = $1 AND board_id = $2',
-    [commentId, boardId]
+    'DELETE FROM comment_mentions WHERE comment_id = $1 AND board_id = $2 AND NOT (mentioned_user_id = ANY($3::int[]))',
+    [commentId, boardId, mentionedUserIds]
   );
   if (mentionedUserIds.length === 0) return;
   await database.query(
     `INSERT INTO comment_mentions (comment_id, board_id, mentioned_user_id)
      SELECT $1, $2, mentioned_user_id
-     FROM UNNEST($3::int[]) AS mentioned_user_id`,
+     FROM UNNEST($3::int[]) AS mentioned_user_id ON CONFLICT (comment_id, mentioned_user_id) DO NOTHING`,
     [commentId, boardId, mentionedUserIds]
   );
 }

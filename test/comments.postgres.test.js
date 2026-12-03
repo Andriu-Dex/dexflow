@@ -78,9 +78,21 @@ test('comments and card activity enforce authorship, mentions and board permissi
     (error) => error.statusCode === 403
   );
   await commentsService.updateComment(owner.id, boardId, task.id, ownerComment.id, {
+    content: 'Mención existente',
+    mentioned_user_ids: [memberId]
+  });
+  const inbox = require('../src/services/inbox.service');
+  const unread = { offset: 0, status: 'unread' };
+  assert.deepEqual((await inbox.list(memberId, unread)).items.map(item => item.kind), ['mention']);
+  assert.equal((await inbox.list(memberId, unread)).unread, 1);
+  await inbox.markAllRead(outsiderId);
+  assert.equal((await inbox.list(memberId, unread)).unread, 1);
+  await inbox.markAllRead(memberId);
+  await commentsService.updateComment(owner.id, boardId, task.id, ownerComment.id, {
     content: 'Hola @Miembro comentador, el punto fue actualizado.',
     mentioned_user_ids: [memberId]
   });
+  assert.deepEqual((await inbox.list(memberId, unread)).items, []);
   const memberComment = await commentsService.createComment(memberId, boardId, task.id, {
     content: 'Revisión terminada.',
     mentioned_user_ids: []

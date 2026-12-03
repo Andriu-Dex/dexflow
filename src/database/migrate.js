@@ -128,6 +128,10 @@ const migrations = [
   {
     name: '031_add_asset_cleanup_jobs',
     path: path.join(__dirname, 'migrations', '031_add_asset_cleanup_jobs.sql')
+  },
+  {
+    name: '032_add_personal_inbox',
+    path: path.join(__dirname, 'migrations', '032_add_personal_inbox.sql')
   }
 ];
 

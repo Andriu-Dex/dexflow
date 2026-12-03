@@ -213,14 +213,14 @@ async function findLabelIds(taskId, boardId, database = pool) {
 
 async function replaceMembers(taskId, boardId, assignedBy, memberIds, database) {
   await database.query(
-    'DELETE FROM card_members WHERE task_id = $1 AND board_id = $2',
-    [taskId, boardId]
+    'DELETE FROM card_members WHERE task_id = $1 AND board_id = $2 AND NOT (user_id = ANY($3::int[]))',
+    [taskId, boardId, memberIds]
   );
   if (memberIds.length === 0) return;
   await database.query(
     `INSERT INTO card_members (task_id, board_id, user_id, assigned_by)
      SELECT $1, $2, member_id, $3
-     FROM UNNEST($4::int[]) AS member_id`,
+     FROM UNNEST($4::int[]) AS member_id ON CONFLICT (task_id, user_id) DO NOTHING`,
     [taskId, boardId, assignedBy, memberIds]
   );
 }

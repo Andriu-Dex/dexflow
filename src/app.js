@@ -52,6 +52,7 @@ const invitationsController = require('./controllers/invitations.controller');
 const invitationSchemas = require('./validators/invitation.schemas');
 
 app.use('/api/auth', authRoutes);
+app.use('/api/me/inbox', require('./routes/inbox.routes'));
 app.get('/api/me/tasks', authenticate, validate(require('./validators/task.schemas').personalTasksSchema),
   require('./controllers/tasks.controller').getPersonalTasks);
 app.use('/api/widget', require('./routes/widget.routes'));

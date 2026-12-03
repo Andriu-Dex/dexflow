@@ -35,6 +35,7 @@ async function main() {
       let failBackground = false;
       let failCover = false;
       let failTaskReload = false;
+      let noticeRead = false;
       let nextTaskId = 31;
       const attachments = [{ id: 50, kind: 'file', status: 'ready', mime_type: 'image/png', display_name: 'Portada existente' }];
       let tasks = [{ id: 30, name: 'Tarjeta de prueba', column_id: 10, column_name: 'Pendiente', subject_id: 20, subject_name: 'Producto', priority_name: '', members: [], labels: [], position_order: 0 }];
@@ -44,7 +45,14 @@ async function main() {
         const method = request.method();
         const body = request.postDataJSON();
         let response;
-        if (endpoint === '/api/widget') {
+        if (endpoint === '/api/me/inbox/mention/2/read' && method === 'PUT') {
+          noticeRead = true;
+          return route.fulfill({status:204});
+        } else if (endpoint === '/api/me/inbox') {
+          const unread = new URL(request.url()).searchParams.get('status') === 'unread';
+          response = { items: unread && noticeRead ? [] : [{kind:'mention', source_id:'2', task_id:30, board_id:1, task_name:'Revisar entrega', board_name:board.name, read_at:noticeRead, created_at:'2026-12-03T12:00:00Z'}], has_more:false };
+          response.unread = noticeRead ? 0 : 1;
+        } else if (endpoint === '/api/widget') {
           if (method === 'PUT') {
             if (failWidget) return route.fulfill({ status: 500, json: { error: { message: 'Error de prueba al guardar' } } });
             widget = body;
@@ -416,6 +424,13 @@ async function main() {
       assert.equal(await page.isVisible('#trash-page'), true);
       await page.screenshot({ path: path.join(screenshots, `archived-tasks-${viewport.width}.png`), animations: 'disabled' });
       await page.keyboard.press('Escape');
+      assert.deepEqual(errors, []);
+      await page.goto(url + '/inbox.html');
+      await page.getByRole('button', { name:'Marcar como leído: Revisar entrega' }).click();
+      await page.getByText('Estás al día.', {exact:false}).waitFor();
+      await page.selectOption('#inbox-status', 'all');
+      assert.equal(await page.locator('#inbox-list a').getAttribute('href'), 'index.html#board=1&card=30');
+      assert.equal(await page.locator('#inbox-list button').count(), 0);
       assert.deepEqual(errors, []);
       await context.close();
       console.log(`Personalization UI passed at ${viewport.width}px`);

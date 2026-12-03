@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avisos · DexFlow</title>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="agenda.css">
+</head>
+<body class="agenda">
+  <main>
+    <nav><a href="index.html">Volver al tablero</a></nav>
+    <h1>Avisos</h1><p class="intro">Asignaciones y menciones en tus tableros activos.</p>
+    <form id="inbox-form">
+      <label>Mostrar<select id="inbox-status"><option value="unread">Sin leer</option><option value="all">Todos los avisos</option></select></label>
+      <button class="btn btn-ghost">Actualizar</button>
+      <button type="button" class="btn btn-ghost" id="inbox-read-all" disabled>Marcar todos como leídos</button>
+    </form>
+    <p role="status" id="inbox-message"></p><ul id="inbox-list"></ul>
+    <footer><button class="btn btn-ghost" id="inbox-prev" disabled>Anterior</button><span id="inbox-page"></span><button class="btn btn-ghost" id="inbox-next" disabled>Siguiente</button></footer>
+  </main>
+  <script src="api.js"></script><script src="inbox.js"></script>
+</body></html>

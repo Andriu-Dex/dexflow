@@ -88,6 +88,13 @@ test('card assignments are board-scoped, multiple and removed with membership', 
   assert.equal(created.description, 'Descripción compartida');
   assert.equal(created.timezone, 'America/Guayaquil');
   const agenda = { offset: 0, search: 'compartida', status: 'pending' };
+  const inbox = require('../src/services/inbox.service');
+  const unread = { offset: 0, status: 'unread' };
+  await inbox.markRead(outsiderId, 'assignment', created.id);
+  assert.deepEqual((await inbox.list(outsiderId, unread)).items, []);
+  assert.deepEqual((await inbox.list(memberId, unread)).items.map(item => item.task_id), [created.id]);
+  await inbox.markRead(memberId, 'assignment', created.id);
+  assert.deepEqual((await inbox.list(memberId, unread)).items, []);
   assert.deepEqual((await tasksService.getPersonalTasks(memberId, agenda)).items.map(item => item.id), [created.id]);
   assert.deepEqual((await tasksService.getPersonalTasks(outsiderId, agenda)).items, []);
   assert.deepEqual((await tasksService.getPersonalTasks(memberId, { ...agenda, status: 'completed' })).items, []);
