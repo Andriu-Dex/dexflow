@@ -57,6 +57,7 @@ async function findAccess(userId, boardId) {
   const result = await pool.query(`
     SELECT
       b.id,
+      b.subject_label,
       b.workspace_id,
       b.owner_id,
       b.name,

@@ -3374,7 +3374,7 @@ tr.row-highlight td::before {
     padding: 0 8px;
   }
   #tab-bar .tab {
-    flex: 1;
+    flex: 0 0 auto;
     justify-content: center;
     min-width: 0;
     padding: 10px 8px;

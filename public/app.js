@@ -1657,7 +1657,7 @@ async function loadState() {
       positionOrder: t.position_order
     }));
 
-    state.subjectLabel = (await window.api.getSubjectSettings(state.currentBoardId)).label;
+    state.subjectLabel = settingsRes.subject_label ?? (await window.api.getSubjectSettings(state.currentBoardId)).label;
     applySubjectLabel();
     // Local storage now contains only disposable view preferences.
     const parsed = readLocalPreferences(STORAGE_KEY);
@@ -1973,7 +1973,7 @@ function renderTable() {
         <td class="cell-name">
           <i class="fas ${task.isCompleted ? 'fa-check-circle task-completed-icon' : 'fa-file-alt'} task-icon"></i>
           ${task.coverUrl
-            ? `<img class="table-cover-image" src="${escapeAttribute(task.coverUrl)}" alt="" title="Portada de imagen">`
+            ? `<img class="table-cover-image" loading="lazy" decoding="async" src="${escapeAttribute(task.coverUrl)}" alt="" title="Portada de imagen">`
             : task.coverColor ? `<span class="table-cover-color" style="background:${task.coverColor};" title="Portada de color"></span>` : ''}
           <span class="task-name-content">
             <span class="task-text" title="${escapeAttribute(task.name)}">${escapeHtml(task.name)}</span>
@@ -2034,7 +2034,7 @@ function renderKanban() {
       return `
         <div class="kanban-card ${doneClass}" draggable="${canWrite}" data-id="${task.id}" style="${cardStyle}">
           ${task.coverUrl
-            ? `<img class="kanban-card-cover kanban-card-cover-image" src="${escapeAttribute(task.coverUrl)}" alt="Portada de la tarjeta">`
+            ? `<img class="kanban-card-cover kanban-card-cover-image" loading="lazy" decoding="async" src="${escapeAttribute(task.coverUrl)}" alt="Portada de la tarjeta">`
             : task.coverColor ? `<div class="kanban-card-cover" style="background:${task.coverColor};" aria-label="Portada de color"></div>` : ''}
           <div class="card-title">${escapeHtml(task.name)}</div>
           ${renderTaskLabels(task, 3)}

@@ -109,6 +109,7 @@ test('board settings use read and write policies and preserve user scope', async
   const calls = [];
   replaceMethod(context, boardAccessService, 'authorizeBoard', async (...input) => {
     calls.push(['authorize', ...input]);
+    return { subject_label: 'Categoría' };
   });
   replaceMethod(context, settingsRepository, 'findForUser', async (...input) => {
     calls.push(['find', ...input]);
@@ -126,7 +127,7 @@ test('board settings use read and write policies and preserve user scope', async
     custom_image_url: null,
     color_rules_enabled: false
   };
-  await settingsService.getSettings(7, 12);
+  assert.equal((await settingsService.getSettings(7, 12)).subject_label, 'Categoría');
   await settingsService.updateSettings(7, 12, settings);
 
   assert.deepEqual(calls, [

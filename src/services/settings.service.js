@@ -2,12 +2,13 @@ const settingsRepository = require('../repositories/settings.repository');
 const boardAccessService = require('./board-access.service');
 
 async function getSettings(userId, boardId) {
-  await boardAccessService.authorizeBoard(
+  const board = await boardAccessService.authorizeBoard(
     userId,
     boardId,
     boardAccessService.BOARD_OPERATIONS.READ
   );
-  return await settingsRepository.findForUser(userId, boardId);
+  const settings = await settingsRepository.findForUser(userId, boardId);
+  return { ...settings, subject_label: board.subject_label };
 }
 
 async function updateSettings(userId, boardId, settings) {
