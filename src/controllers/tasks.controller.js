@@ -113,6 +113,13 @@ async function hardDeleteTask(req, res, next) {
 }
 
 module.exports = {
+  async getPersonalTasks(req, res, next) {
+    try {
+      res.json({ data: await tasksService.getPersonalTasks(req.user.id, req.query) });
+    } catch (error) {
+      next(error);
+    }
+  },
   getAllActive,
   getArchivedTasks,
   createTask,

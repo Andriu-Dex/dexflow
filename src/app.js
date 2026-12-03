@@ -52,6 +52,8 @@ const invitationsController = require('./controllers/invitations.controller');
 const invitationSchemas = require('./validators/invitation.schemas');
 
 app.use('/api/auth', authRoutes);
+app.get('/api/me/tasks', authenticate, validate(require('./validators/task.schemas').personalTasksSchema),
+  require('./controllers/tasks.controller').getPersonalTasks);
 app.use('/api/widget', require('./routes/widget.routes'));
 app.use('/api/cron', cronRoutes);
 app.use('/api/boards/:boardId/catalogs', catalogsRoutes);

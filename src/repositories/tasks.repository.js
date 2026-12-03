@@ -513,6 +513,22 @@ async function hardDelete(userId, id, boardId, database) {
 }
 
 module.exports = {
+  async findAssigned(userId, { search, status, offset }, limit) {
+    const result = await pool.query(`
+      SELECT t.id, t.name, t.board_id, b.name AS board_name, c.name AS column_name,
+             t.due_at, t.due_date::text AS due_date, t.completed_at
+        FROM card_members cm
+        JOIN board_members bm ON bm.board_id = cm.board_id AND bm.user_id = cm.user_id
+        JOIN boards b ON b.id = cm.board_id
+        JOIN tasks t ON t.id = cm.task_id AND t.board_id = b.id
+        JOIN columns c ON c.id = t.column_id
+       WHERE cm.user_id = $1 AND NOT b.is_archived AND t.deleted_at IS NULL
+         AND ($2 = 'all' OR (t.completed_at IS NOT NULL) = ($2 = 'completed'))
+         AND (strpos(lower(t.name), lower($3)) > 0 OR strpos(lower(b.name), lower($3)) > 0)
+       ORDER BY COALESCE(t.due_at, t.due_date::timestamp AT TIME ZONE 'UTC') NULLS LAST, t.id
+       LIMIT $4 OFFSET $5`, [userId, status, search, limit, offset]);
+    return result.rows;
+  },
   findAllActive,
   findArchived,
   findById,

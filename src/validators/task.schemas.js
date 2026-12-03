@@ -97,6 +97,11 @@ const subtaskSchema = z.object({
 });
 
 module.exports = {
+  personalTasksSchema: z.object({ query: z.object({
+    offset: z.coerce.number().int().min(0).max(2147483647).default(0),
+    search: z.string().trim().max(120).default(''),
+    status: z.enum(['pending', 'completed', 'all']).default('pending')
+  }) }),
   taskSchema,
   reorderTaskSchema,
   transferTaskSchema,

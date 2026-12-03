@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis tareas · DexFlow</title>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="agenda.css">
+</head>
+<body class="agenda">
+  <main>
+    <nav><a href="index.html">← Volver al tablero</a></nav>
+    <h1>Mis tareas</h1><p class="intro">Tus tarjetas asignadas, ordenadas por vencimiento.</p>
+    <form id="agenda-filter">
+      <label>Buscar<input type="search" id="agenda-search" placeholder="Tarjeta o tablero" maxlength="120"></label>
+      <label>Estado<select id="agenda-status"><option value="pending">Pendientes</option><option value="completed">Completadas</option><option value="all">Todas</option></select></label>
+      <button class="btn btn-accent">Aplicar</button>
+    </form>
+    <p role="status" id="agenda-message"></p>
+    <ul id="agenda-list"></ul>
+    <footer><button class="btn btn-ghost" id="agenda-prev" disabled>Anterior</button><span id="agenda-page"></span><button class="btn btn-ghost" id="agenda-next" disabled>Siguiente</button></footer>
+  </main>
+  <script src="api.js"></script><script src="agenda.js"></script>
+</body></html>

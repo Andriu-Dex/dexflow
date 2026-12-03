@@ -6804,6 +6804,14 @@ async function init() {
     await loadWidgetPreferences();
     await loadBoards();
     const taskLink = getTaskLinkContext();
+    if (taskLink.boardId && !state.boards.some((board) => board.id === taskLink.boardId)) {
+      try {
+        const linkedBoard = await window.api.get(window.api.boardEndpoint(taskLink.boardId));
+        state.boards.push(linkedBoard);
+      } catch {
+        showToast('El tablero del enlace ya no está disponible.', 'info');
+      }
+    }
     if (taskLink.boardId && state.boards.some((board) => board.id === taskLink.boardId)) {
       state.currentBoardId = taskLink.boardId;
       localStorage.setItem(CURRENT_BOARD_KEY, String(taskLink.boardId));

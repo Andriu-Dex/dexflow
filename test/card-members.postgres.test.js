@@ -87,6 +87,10 @@ test('card assignments are board-scoped, multiple and removed with membership', 
   );
   assert.equal(created.description, 'Descripción compartida');
   assert.equal(created.timezone, 'America/Guayaquil');
+  const agenda = { offset: 0, search: 'compartida', status: 'pending' };
+  assert.deepEqual((await tasksService.getPersonalTasks(memberId, agenda)).items.map(item => item.id), [created.id]);
+  assert.deepEqual((await tasksService.getPersonalTasks(outsiderId, agenda)).items, []);
+  assert.deepEqual((await tasksService.getPersonalTasks(memberId, { ...agenda, status: 'completed' })).items, []);
 
   await assert.rejects(
     tasksService.updateTask(owner.id, created.id, {

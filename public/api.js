@@ -71,6 +71,9 @@ class ApiClient {
   }
   
   // Specific API calls
+  static getPersonalTasks(filters) {
+    return this.get(`/me/tasks?${new URLSearchParams(filters)}`);
+  }
   static boardEndpoint(boardId, resource = '') {
     if (!Number.isInteger(Number(boardId)) || Number(boardId) <= 0) {
       throw new Error('Selecciona un tablero válido.');

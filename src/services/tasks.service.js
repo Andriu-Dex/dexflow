@@ -474,6 +474,11 @@ async function hardDeleteTask(userId, id, boardId) {
 }
 
 module.exports = {
+  async getPersonalTasks(userId, filters) {
+    const limit = 30;
+    const rows = await tasksRepository.findAssigned(userId, filters, limit + 1);
+    return { items: rows.slice(0, limit), has_more: rows.length > limit };
+  },
   getAllActive,
   getArchivedTasks,
   createTask,
