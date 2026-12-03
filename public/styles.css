@@ -1228,6 +1228,11 @@ button:disabled:hover {
 .report-row { text-align:left; width:100%; display:grid; gap:3px; padding:10px 6px; color:inherit; background:transparent; border:0; border-bottom:1px solid var(--border-color); cursor:pointer; overflow-wrap:anywhere; }
 .report-row:hover,.report-row:focus-visible { background:var(--bg-hover); }
 .report-dialog small { color:var(--text-secondary); }
+.skip-board { position:fixed; top:8px; left:8px; z-index:9999; padding:10px 16px; border-radius:6px; color:var(--text-primary); background:var(--bg-card); transform:translateY(-150%); }
+.skip-board:focus { transform:none; }
+.shortcut-list { display:grid; grid-template-columns:1fr auto; gap:.75rem; }
+.shortcut-list dd { text-align:end; }
+.shortcut-list kbd { display:inline-block; min-width:2rem; text-align:center; padding:2px 6px; border:1px solid var(--border-color); border-radius:4px; }
 .summary-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .summary-metrics button { display:grid; gap:4px; color:var(--text-primary); background:var(--bg-card); border:1px solid var(--border-color); border-radius:8px; padding:12px 4px; cursor:pointer; }
 .summary-metrics strong { font-size:1.5rem; }

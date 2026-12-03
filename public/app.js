@@ -6396,6 +6396,7 @@ function setupEventListeners() {
     document.getElementById('btn-search').style.display = '';
     document.getElementById('search-input').value = '';
     handleSearch('');
+    document.getElementById('btn-search').focus();
   });
 
   document.getElementById('search-input').addEventListener('input', (e) => {

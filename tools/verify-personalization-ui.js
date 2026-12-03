@@ -172,6 +172,14 @@ async function main() {
       const url = `http://127.0.0.1:${server.address().port}`;
       await page.goto(url);
       await page.waitForFunction(() => state.tasks.some(task => task.id === 30));
+      await page.keyboard.press('?');
+      await page.waitForSelector('#board-shortcuts[open]');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('/');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'search-input');
+      await page.keyboard.type('?');
+      assert.equal(await page.locator('#board-shortcuts[open]').count(), 0);
+      await page.click('#search-close');
       await page.click('#btn-more');
       await page.click('#open-board-filters');
       await page.selectOption('#filters-progress', 'done');
