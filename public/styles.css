@@ -1216,6 +1216,14 @@ button:disabled:hover {
 .report-tools label { flex:1; font-weight:600; min-width:120px; }
 .report-tools select,.report-tools input { width:100%; padding:8px; margin-top:4px; border-radius:5px; border:1px solid var(--border-color); background:var(--bg-card); color:inherit; }
 #report-list { overflow:auto; min-height:0; }
+.calendar-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.calendar-heading h3 { text-transform:capitalize; }
+.calendar-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+.calendar-days > small { text-align:center; }
+.calendar-days button { display:flex; align-items:center; justify-content:center; gap:3px; min-height:34px; border:1px solid var(--border-color); color:inherit; border-radius:5px; background:var(--bg-card); cursor:pointer; }
+.calendar-days button small { color:var(--text-primary); background:var(--bg-hover); border-radius:4px; padding:0 3px; font-weight:bold; }
+.calendar-days button[aria-pressed=true] { outline:2px solid currentColor; outline-offset:-2px; font-weight:bold; }
+@media (max-height:760px) { #board-report[open] { overflow:auto; } #report-list { flex-shrink:0; } }
 #report-list h3 { color:var(--text-secondary); font-size:14px; margin:16px 0 4px; }
 .report-row { text-align:left; width:100%; display:grid; gap:3px; padding:10px 6px; color:inherit; background:transparent; border:0; border-bottom:1px solid var(--border-color); cursor:pointer; overflow-wrap:anywhere; }
 .report-row:hover,.report-row:focus-visible { background:var(--bg-hover); }
@@ -1227,7 +1235,7 @@ button:disabled:hover {
   body:has(#board-report[open]) > :not(#board-report) { display:none !important; }
   #board-report[open] { position:static; display:block; width:100%; max-height:none; border:none; color:black; background:white; }
   #board-report[open]::backdrop { background:transparent; }
-  #board-report .report-tools,#board-report header form,#board-report footer { display:none; }
+  #board-report .report-tools,#board-report header form,#board-report footer,#report-calendar { display:none; }
   #report-list { overflow:visible; }
   .report-row { break-inside:avoid; }
 }

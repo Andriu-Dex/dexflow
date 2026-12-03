@@ -6,6 +6,52 @@
   const month = byId('report-month');
   const status = byId('report-status');
   let visible = [];
+  let selectedDay = '';
+  function renderCalendar(tasks) {
+    const calendar = byId('report-calendar');
+    calendar.hidden = period.value !== 'month' || !month.value;
+    if (calendar.hidden) return;
+    const first = new Date(month.value + '-01T12:00:00');
+    const year = first.getFullYear();
+    const index = first.getMonth();
+    const daysInMonth = new Date(year, index + 1, 0).getDate();
+    const counts = new Map();
+    for (const task of tasks) {
+      const day = dateKey(task.fecha);
+      counts.set(day, (counts.get(day) || 0) + 1);
+    }
+    const grid = byId('calendar-days');
+    grid.replaceChildren();
+    for (const name of ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']) {
+      const heading = document.createElement('small');
+      heading.textContent = name;
+      grid.append(heading);
+    }
+    byId('calendar-title').textContent = first.toLocaleDateString('es', {month:'long', year:'numeric'});
+    byId('calendar-reset').disabled = !selectedDay;
+    for (let day = 1; day <= daysInMonth; day++) {
+      const key = month.value + '-' + String(day).padStart(2, '0');
+      const count = counts.get(key) || 0;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = String(day);
+      button.dataset.day = key;
+      if (day === 1) button.style.gridColumnStart = String((first.getDay() + 6) % 7 + 1);
+      button.setAttribute('aria-pressed', String(key === selectedDay));
+      button.setAttribute('aria-label', day + ' de ' + byId('calendar-title').textContent + ', ' + count + ' tarjetas');
+      if (count) {
+        const badge = document.createElement('small');
+        badge.textContent = String(count);
+        button.append(badge);
+      }
+      button.onclick = () => {
+        selectedDay = selectedDay === key ? '' : key;
+        render();
+        grid.querySelector('[data-day="' + key + '"]').focus();
+      };
+      grid.append(button);
+    }
+  }
   function dateKey(value) {
     if (!value) return '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
@@ -29,6 +75,8 @@
       }
     }).sort((a,b) => (dateKey(a.fecha) || 'z').localeCompare(dateKey(b.fecha) || 'z') || a.id-b.id);
     const list = byId('report-list');
+    renderCalendar(visible);
+    if (selectedDay && period.value === 'month') visible = visible.filter(task => dateKey(task.fecha) === selectedDay);
     list.replaceChildren();
     let previous;
     for (const task of visible) {
@@ -60,7 +108,9 @@
     render();
     dialog.showModal();
   };
-  [period, month, status].forEach(control => control.addEventListener('change', render));
+  [period, month].forEach(control => control.addEventListener('change', () => { selectedDay = ''; render(); }));
+  status.addEventListener('change', render);
+  byId('calendar-reset').onclick = () => { selectedDay = ''; render(); month.focus(); };
   byId('report-print').onclick = () => window.print();
   function download(contents, type, filename) {
     const url = URL.createObjectURL(new Blob([contents], { type }));

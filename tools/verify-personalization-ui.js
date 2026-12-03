@@ -186,6 +186,18 @@ async function main() {
       const download = page.waitForEvent('download');
       await page.click('#report-csv');
       assert.equal((await download).suggestedFilename(), 'agenda-tablero.csv');
+      await page.evaluate(() => { state.tasks.find(task => task.id === 30).fecha = '2028-02-29'; });
+      await page.selectOption('#report-period', 'month');
+      await page.fill('#report-month', '2028-02');
+      await page.click('[data-day="2028-02-29"]');
+      assert.equal(await page.locator('.report-row').count(), 1);
+      const calendarDownload = page.waitForEvent('download');
+      await page.click('#report-ics');
+      assert.equal((await calendarDownload).suggestedFilename(), 'vencimientos.ics');
+      await page.click('[data-day="2028-02-28"]');
+      assert.equal(await page.locator('.report-row').count(), 0);
+      await page.click('#calendar-reset');
+      assert.equal(await page.locator('.report-row').count(), 1);
       await page.screenshot({ path: path.join(screenshots, `board-agenda-${viewport.width}.png`) });
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.getElementById('board-selector').options.length === 1);

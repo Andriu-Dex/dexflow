@@ -1408,6 +1408,10 @@
       <label id="report-month-label" hidden>Mes<input type="month" id="report-month"></label>
       <label>Mostrar<select id="report-status"><option value="all">Todas las tarjetas</option><option value="pending">Pendientes</option><option value="late">Vencidas</option><option value="done">Completadas</option><option value="unassigned">Sin responsable</option></select></label>
     </div>
+    <section id="report-calendar" aria-label="Calendario mensual" hidden>
+      <div class="calendar-heading"><h3 id="calendar-title"></h3><button type="button" id="calendar-reset" class="btn btn-ghost">Ver todo el mes</button></div>
+      <div id="calendar-days" class="calendar-days"></div>
+    </section>
     <p id="report-count" aria-live="polite"></p><div id="report-list"></div>
     <footer><button class="btn btn-ghost" id="report-csv">Descargar CSV</button><button class="btn btn-ghost" id="report-ics">Descargar calendario</button><button class="btn btn-ghost" id="report-print">Imprimir / PDF</button></footer>
   </dialog>
