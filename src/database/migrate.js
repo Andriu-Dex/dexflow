@@ -132,6 +132,10 @@ const migrations = [
   {
     name: '032_add_personal_inbox',
     path: path.join(__dirname, 'migrations', '032_add_personal_inbox.sql')
+  },
+  {
+    name: '033_add_background_framing',
+    path: path.join(__dirname, 'migrations', '033_add_background_framing.sql')
   }
 ];
 

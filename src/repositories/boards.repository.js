@@ -246,9 +246,9 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
     await client.query(
       `INSERT INTO user_settings (
          user_id, board_id, background_type, background_value, background_opacity,
-         custom_image_url, color_rules_enabled, last_view
+         custom_image_url, color_rules_enabled, last_view, background_x, background_y, background_zoom
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         userId,
         board.id,
@@ -257,7 +257,7 @@ async function duplicate(userId, sourceBoardId, data, database = pool) {
         settings?.background_opacity ?? 85,
         settings?.custom_image_url || null,
         settings?.color_rules_enabled || false,
-        settings?.last_view || 'table'
+        settings?.last_view || 'table', settings?.background_x ?? 50, settings?.background_y ?? 50, settings?.background_zoom ?? 100
       ]
     );
 

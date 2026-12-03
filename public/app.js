@@ -1607,7 +1607,10 @@ async function loadState() {
       type: preferences.background_type,
       value: preferences.background_value,
       opacity: preferences.background_opacity,
-      customImage: preferences.custom_image_url
+      customImage: preferences.custom_image_url,
+      x: preferences.background_x ?? 50,
+      y: preferences.background_y ?? 50,
+      zoom: preferences.background_zoom ?? 100
     } : { type: 'default', value: null, opacity: 85, customImage: null };
     state.colorRules = settingsRes.color_rules.map((rule) => ({
       target: rule.target,
@@ -5125,6 +5128,80 @@ function applyConditionalCellStyles() {
 
 // ---- BACKGROUND CUSTOMIZATION ----
 let backgroundSession = null;
+const framePreview = document.getElementById('background-preview');
+let frameImage;
+let dragOrigin;
+
+function frameSize(element) {
+  if (!frameImage?.naturalWidth || !element.clientWidth) return null;
+  const scale = Math.max(element.clientWidth / frameImage.naturalWidth, element.clientHeight / frameImage.naturalHeight)
+    * (state.background.zoom ?? 100) / 100;
+  return { width: frameImage.naturalWidth * scale, height: frameImage.naturalHeight * scale };
+}
+
+function updateBackgroundFrame() {
+  const background = state.background;
+  const active = background.type === 'image' && Boolean(background.customImage);
+  document.getElementById('bg-framing').hidden = !active;
+  framePreview.classList.toggle('is-image', active);
+  if (!active) {
+    frameImage = null;
+    framePreview.style.width = framePreview.style.aspectRatio = framePreview.style.backgroundSize = framePreview.style.backgroundPosition = '';
+    return;
+  }
+  const layer = document.getElementById('bg-layer');
+  const ratio = layer.clientWidth / Math.max(1, layer.clientHeight);
+  framePreview.style.aspectRatio = String(ratio);
+  framePreview.style.width = 'min(100%, ' + Math.round(210 * ratio) + 'px)';
+  if (frameImage?.src !== background.customImage) {
+    frameImage = new Image();
+    frameImage.onload = updateBackgroundFrame;
+    frameImage.src = background.customImage;
+  }
+  for (const element of [layer, framePreview]) {
+    const size = frameSize(element);
+    element.style.backgroundSize = size ? size.width + 'px ' + size.height + 'px' : 'cover';
+    element.style.backgroundPosition = (background.x ?? 50) + '% ' + (background.y ?? 50) + '%';
+  }
+  const size = frameSize(framePreview);
+  for (const axis of ['x', 'y', 'zoom']) {
+    const input = document.getElementById('bg-' + axis);
+    input.value = background[axis] ?? (axis === 'zoom' ? 100 : 50);
+    input.disabled = Boolean(backgroundSession?.busy) || (axis === 'x' && size && size.width <= framePreview.clientWidth + 1) ||
+      (axis === 'y' && size && size.height <= framePreview.clientHeight + 1);
+  }
+  document.getElementById('bg-zoom-value').textContent = (background.zoom ?? 100) + '%';
+}
+
+for (const axis of ['x', 'y', 'zoom']) {
+  document.getElementById('bg-' + axis).oninput = event => {
+    state.background[axis] = Number(event.target.value);
+    updateBackgroundFrame();
+  };
+}
+document.getElementById('bg-center').onclick = () => {
+  Object.assign(state.background, { x: 50, y: 50, zoom: 100 });
+  updateBackgroundFrame();
+};
+framePreview.onpointerdown = event => {
+  if (!event.isPrimary || event.button !== 0 || !backgroundSession || backgroundSession.busy || state.background.type !== 'image') return;
+  const size = frameSize(framePreview);
+  if (!size) return;
+  dragOrigin = { left:event.clientX, top:event.clientY, x:state.background.x ?? 50, y:state.background.y ?? 50,
+    overflowX:size.width - framePreview.clientWidth, overflowY:size.height - framePreview.clientHeight };
+  framePreview.setPointerCapture(event.pointerId);
+};
+framePreview.onpointermove = event => {
+  if (!dragOrigin || !framePreview.hasPointerCapture(event.pointerId)) return;
+  const clamp = value => Math.round(Math.max(0, Math.min(100, value)));
+  if (dragOrigin.overflowX > 1) state.background.x = clamp(dragOrigin.x - 100 * (event.clientX - dragOrigin.left) / dragOrigin.overflowX);
+  if (dragOrigin.overflowY > 1) state.background.y = clamp(dragOrigin.y - 100 * (event.clientY - dragOrigin.top) / dragOrigin.overflowY);
+  updateBackgroundFrame();
+};
+framePreview.onlostpointercapture = () => { dragOrigin = null; };
+new ResizeObserver(() => {
+  if (state.background.type === 'image') updateBackgroundFrame();
+}).observe(document.getElementById('bg-layer'));
 
 function openBackgroundModal() {
   if (!canWriteCurrentBoard()) return;
@@ -5160,6 +5237,8 @@ function setBackgroundBusy(busy) {
   if (backgroundSession) backgroundSession.busy = busy;
   ['modal-bg-apply', 'modal-bg-close', 'btn-bg-reset', 'bg-file-input', 'bg-opacity'].forEach((id) => { document.getElementById(id).disabled = busy; });
   document.getElementById('modal-background').classList.toggle('is-busy', busy);
+  document.getElementById('bg-framing').disabled = busy;
+  updateBackgroundFrame();
   document.querySelectorAll('.bg-tab').forEach((button) => { button.disabled = busy; });
 }
 
@@ -5171,6 +5250,8 @@ async function saveBackground() {
     await window.api.updateSettings(backgroundSession.boardId, {
       background_type: state.background.type, background_value: state.background.value,
       background_opacity: state.background.opacity, custom_image_url: state.background.customImage,
+      background_x: state.background.x ?? 50, background_y: state.background.y ?? 50,
+      background_zoom: state.background.zoom ?? 100,
       color_rules_enabled: state.colorRulesEnabled, last_view: state.currentView
     });
     setBackgroundBusy(false);
@@ -5258,6 +5339,7 @@ async function handleBgImageUpload(file) {
     if (state.background.type === 'default') state.background.opacity = 30;
     state.background.type = 'image';
     state.background.customImage = result.url;
+    Object.assign(state.background, { x: 50, y: 50, zoom: 100 });
     state.background.value = result.url;
     renderBgImagePreview();
     renderBgColors();
@@ -5301,6 +5383,7 @@ function applyBackground() {
   preview.style.backgroundImage = layer.style.backgroundImage;
   preview.style.backgroundColor = state.background.type === 'color' ? state.background.value : 'var(--bg-primary)';
   preview.style.setProperty('--preview-overlay-opacity', String(opacity));
+  updateBackgroundFrame();
 }
 
 async function resetBackground() {

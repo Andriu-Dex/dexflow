@@ -80,4 +80,10 @@ test('column removal preserves active and archived cards; catalogs and widget st
   assert.equal(Number(saved.duration), 2.3);
   assert.equal(saved.intensity, 4);
   assert.equal(saved.effect, 'spin');
+  const backgrounds = require('../src/repositories/settings.repository');
+  const original = { background_type: 'image', background_opacity: 20, color_rules_enabled: false };
+  await backgrounds.upsert(owner, board, { ...original, background_x: 15, background_y: 90, background_zoom: 250 });
+  await backgrounds.upsert(owner, board, { ...original, last_view: 'kanban' });
+  const frame = (await backgrounds.findForUser(owner, board)).preferences;
+  assert.deepEqual([frame.background_x, frame.background_y, frame.background_zoom], [15, 90, 250]);
 });

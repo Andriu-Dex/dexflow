@@ -171,6 +171,9 @@ async function main() {
       await page.route('https://api.cloudinary.com/**', (route) => route.fulfill({ json: { secure_url: 'https://res.cloudinary.com/demo/image/upload/sample.jpg' } }));
       const url = `http://127.0.0.1:${server.address().port}`;
       await page.goto(url);
+      await page.route('https://res.cloudinary.com/demo/image/upload/sample.jpg', route => route.fulfill({
+        contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1200"><rect width="1200" height="1200" fill="teal"/></svg>'
+      }));
       await page.waitForFunction(() => state.tasks.some(task => task.id === 30));
       await page.keyboard.press('?');
       await page.waitForSelector('#board-shortcuts[open]');
@@ -303,6 +306,17 @@ async function main() {
       await page.click('[data-bg-tab="images"]');
       await page.setInputFiles('#bg-file-input', { name: 'background.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7a0AAAAASUVORK5CYII=', 'base64') });
       await page.waitForFunction(() => document.getElementById('background-status').textContent.includes('Imagen subida'));
+      await page.locator('#bg-zoom').fill('200');
+      await page.waitForFunction(() => frameImage?.naturalWidth === 2400);
+      await page.locator('#background-preview').scrollIntoViewIfNeeded();
+      const preview = await page.locator('#background-preview').boundingBox();
+      const x = preview.x + preview.width / 2, y = preview.y + preview.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 20, y - 15);
+      await page.mouse.up();
+      const framing = await page.evaluate(() => [state.background.x, state.background.y]);
+      assert.ok(framing[0] < 50 && framing[1] > 50);
       await page.locator('#bg-opacity').evaluate((input) => { input.value = '75'; input.dispatchEvent(new Event('input')); });
       await page.screenshot({ path: path.join(screenshots, `background-${viewport.width}.png`), animations: 'disabled' });
       failBackground = true;
@@ -314,10 +328,12 @@ async function main() {
       await page.waitForFunction(() => document.getElementById('modal-background').classList.contains('hidden'));
       assert.equal(settings.background_opacity, 25);
       assert.equal(settings.background_type, 'image');
+      assert.deepEqual([settings.background_x,settings.background_y,settings.background_zoom], [...framing,200]);
       await page.click('#btn-bg-settings');
       await page.click('#btn-bg-reset');
       await page.keyboard.press('Escape');
       assert.equal(await page.evaluate(() => state.background.type), 'image');
+      assert.deepEqual(await page.evaluate(() => [state.background.x,state.background.y,state.background.zoom]), [...framing,200]);
       await page.screenshot({ path: path.join(screenshots, `toolbar-${viewport.width}.png`), animations: 'disabled' });
       await page.click('#btn-manage-subjects');
       await page.fill('#subject-field-label', 'Categoría');

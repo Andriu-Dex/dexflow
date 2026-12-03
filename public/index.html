@@ -522,12 +522,20 @@
     <div class="modal">
       <div class="modal-header">
         <h2><i class="fas fa-image" style="color:var(--success);margin-right:8px;"></i>Personalizar Fondo</h2>
-        <button class="modal-close" id="modal-bg-close"><i class="fas fa-times"></i></button>
+        <button class="modal-close" id="modal-bg-close" aria-label="Cerrar sin guardar"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
         <!-- Tabs -->
         <p class="form-help">Este fondo es personal para tu cuenta y este tablero. Previsualiza los cambios y pulsa Aplicar para guardarlos.</p>
         <div id="background-preview" class="background-preview" aria-label="Previsualización del fondo"><span>Vista previa · tarjetas legibles</span></div>
+        <fieldset id="bg-framing" hidden>
+          <legend>Encuadre de la imagen</legend>
+          <p class="form-help">Arrastra la imagen en la vista previa o usa los controles. Amplíala para tener más espacio de movimiento.</p>
+          <label>Zoom <output id="bg-zoom-value" for="bg-zoom"></output><input id="bg-zoom" type="range" min="100" max="300" step="1"></label>
+          <label>Posición horizontal<input id="bg-x" type="range" min="0" max="100"></label>
+          <label>Posición vertical<input id="bg-y" type="range" min="0" max="100"></label>
+          <button id="bg-center" type="button" class="btn btn-ghost">Restablecer encuadre</button>
+        </fieldset>
         <div class="bg-tabs">
           <button class="bg-tab active" data-bg-tab="colors"><i class="fas fa-palette" aria-hidden="true"></i> Colores</button>
           <button class="bg-tab" data-bg-tab="gradients"><i class="fas fa-adjust" aria-hidden="true"></i> Gradientes</button>

@@ -3595,6 +3595,17 @@ body.light-mode {
 .background-preview { position: relative; overflow: hidden; }
 .background-preview::before { content: ''; position: absolute; inset: 0; background: var(--bg-primary); opacity: var(--preview-overlay-opacity, 0.85); }
 .background-preview span { position: relative; z-index: 1; }
+.background-preview.is-image { padding:0; height:auto; margin-inline:auto; touch-action:none; cursor:grab; background-repeat:no-repeat; }
+.background-preview.is-image:active { cursor:grabbing; }
+.background-preview.is-image span { display:none; }
+#bg-framing { border:1px solid var(--border-light); border-radius:8px; padding:10px 14px; margin:0 0 12px; }
+#bg-framing legend { padding:0 5px; font-weight:600; }
+#bg-framing label { display:grid; grid-template-columns:1fr auto; gap:3px; margin:8px 0; }
+#bg-framing input { width:100%; grid-column:1/-1; }
+#modal-background > .modal { display:flex; flex-direction:column; }
+#modal-background .modal-body { min-height:0; overflow-y:auto; }
+#modal-background .modal-header, #modal-background .modal-footer { flex-shrink:0; }
+#bg-layer { transition-property:opacity; background-repeat:no-repeat; }
 #modal-background.is-busy .bg-panel { pointer-events: none; }
 .has-custom-background .kanban-column { background: color-mix(in srgb, var(--bg-secondary) 88%, transparent); }
 .has-custom-background #main-table { background: color-mix(in srgb, var(--bg-secondary) 94%, transparent); }
