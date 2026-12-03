@@ -1,8 +1,18 @@
 # Plan de implementación de DexFlow 2.0
 
 Fecha: 2026-10-06. Rama: `dexflow-v2.0`. Base: `4eebbbd` de `develop`.
-Estado: alcance aprobado por el usuario; bloques iniciales de archivado y eliminación terminados.
-Las fases principales 0–13 permanecen pendientes hasta completar sus criterios.
+Actualización del 3 de diciembre de 2026. El archivado y la eliminación están terminados. La rama incluye entregas parciales de colaboración, organización personal y visualización. Los criterios de salida de cada fase siguen vigentes.
+
+| Entrega disponible | Alcance comprobado | Pendiente del bloque |
+|---|---|---|
+| Avisos | Asignaciones y menciones vigentes, paginación, contador y lectura individual o conjunta. Se conserva la lectura al editar una mención existente. | Seguimiento, preferencias por canal y recordatorios programados. |
+| Mis tareas | Búsqueda paginada entre tableros autorizados, estados y acceso directo a la tarjeta. | Favoritos, recientes y agrupaciones personales. |
+| Filtros | Lista, etiqueta y progreso combinables. Vistas personales guardadas en el dispositivo. | Sincronización de vistas entre dispositivos y filtros compartibles. |
+| Agenda del tablero | Calendario mensual con selección de día, listado móvil y filtros. Exportaciones CSV e iCalendar e impresión de resultados. | Vista semanal, edición desde el calendario e importación CSV. |
+| Resumen | Indicadores de pendientes, completadas y sin asignar, detalle de cada indicador, distribución por lista y pendientes por responsable. | Análisis por periodo, resumen entre tableros y capacidad en horas. |
+| Despliegue gratuito | Límite de transferencia JSON de 4 MiB, reserva global de adjuntos configurable, carga diferida de portadas y reutilización de metadatos. | Medición con carga representativa y validación previa al despliegue. |
+
+La migración `032_add_personal_inbox` habilita los avisos. Debe aplicarse a la base del entorno antes de publicar el código de la bandeja. La consulta usa las asignaciones y menciones actuales. Al retirar la relación o el acceso al tablero, el aviso desaparece.
 
 ## Bloques iniciales solicitados antes de las funciones nuevas
 
@@ -124,7 +134,7 @@ verificada. Pruebas: sintaxis, suites existentes, CI y revisión visual. No crea
 
 - [ ] V2-01.1 Modelar `notifications`, destinatario, actor, tipo, recurso, fecha y lectura; añadir
   índices por destinatario/estado/fecha y clave de deduplicación. Política de retención explícita.
-- [ ] V2-01.2 Crear bandeja paginada, contador no leído, lectura individual y de todas.
+- [x] V2-01.2 Crear bandeja paginada, contador no leído, lectura individual y de todas.
 - [ ] V2-01.3 Generar notificaciones de asignaciones, menciones, comentarios relevantes e
   invitaciones. Evitar avisos al autor por su propia acción y deduplicar destinatarios coincidentes.
 - [ ] V2-01.4 Permitir seguir/dejar de seguir tarjetas; añadir seguimiento de tablero con controles
@@ -166,7 +176,7 @@ revocación, cambio de tablero y dos sesiones editando. Migraciones: revisiones 
 
 ## Fase 3 — Mis tareas y navegación entre tableros
 
-- [ ] V2-03.1 Crear consulta paginada de tarjetas asignadas al usuario en tableros autorizados.
+- [x] V2-03.1 Crear consulta paginada de tarjetas asignadas al usuario en tableros autorizados.
 - [ ] V2-03.2 Mostrar pendientes, próximas, vencidas y completadas con reglas de fecha explícitas;
   excluir archivadas por defecto y tratar tarjetas sin fecha sin clasificarlas como vencidas.
 - [ ] V2-03.3 Añadir agrupación por tablero/fecha, búsqueda y acceso al detalle sin perder contexto.

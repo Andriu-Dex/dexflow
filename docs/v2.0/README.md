@@ -1,6 +1,6 @@
 # DexFlow 2.0
 
-Estado: bloques iniciales de archivado y eliminación terminados; fases principales 0–13 pendientes.
+El plan registra los bloques disponibles en la rama, las pruebas y los criterios pendientes. Ya se pueden probar los avisos personales, Mis tareas, los filtros guardados, la agenda mensual y el resumen del tablero.
 
 - [Plan completo de implementación](implementation-plan.md): alcance, orden de fases, tareas, criterios de aceptación, pruebas y despliegue.
 - [Revisión de archivado y eliminación](archival-review.md): accesos, permisos, migración y comprobaciones.
