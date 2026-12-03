@@ -178,6 +178,13 @@ async function main() {
       assert.equal(await page.inputValue('#filters-progress'), 'done');
       await page.click('#filters-delete');
       await page.keyboard.press('Escape');
+      await page.click('#btn-more');
+      await page.click('#open-board-summary');
+      assert.match(await page.textContent('#summary-count'), /1$/);
+      assert.match(await page.textContent('#summary-members'), /Sin asignar/);
+      await page.getByRole('button', {name:'1 Pendientes'}).click();
+      assert.equal(await page.inputValue('#report-status'), 'pending');
+      await page.keyboard.press('Escape');
       await page.click('#open-board-report');
       await page.waitForSelector('.report-row');
       await page.selectOption('#report-status', 'done');
