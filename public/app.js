@@ -1318,7 +1318,7 @@ async function toggleBoardArchive() {
   }
 }
 
-const BOARD_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+const BOARD_IMPORT_MAX_BYTES = 4 * 1024 * 1024;
 let boardImportState = { file: null, rawDocument: '', previewToken: null };
 let boardImportPreviewSequence = 0;
 
@@ -1446,7 +1446,7 @@ async function previewBoardImportFile(file) {
     return;
   }
   if (file.size > BOARD_IMPORT_MAX_BYTES) {
-    status.textContent = 'El archivo supera el límite de 10 MB.';
+    status.textContent = 'El archivo supera el límite de 4 MB.';
     status.dataset.type = 'error';
     return;
   }

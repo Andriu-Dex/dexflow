@@ -473,7 +473,7 @@ function getImportHelpTopic(message) {
 
 function parseImportDocument(rawDocument) {
   if (Buffer.byteLength(rawDocument, 'utf8') > MAX_BOARD_IMPORT_BYTES) {
-    throw new ValidationError('El archivo supera el límite de 10 MB.', 'basics');
+    throw new ValidationError('El archivo supera el límite de 4 MB.', 'basics');
   }
   let untrustedDocument;
   try {
@@ -618,7 +618,7 @@ async function exportBoard(userId, boardId) {
     const document = buildExportDocument(exportData);
     const contents = `${JSON.stringify(document, null, 2)}\n`;
     if (Buffer.byteLength(contents, 'utf8') > MAX_BOARD_IMPORT_BYTES) {
-      throw new ValidationError('El tablero supera el límite portable de 10 MB.');
+      throw new ValidationError('El tablero supera el límite portable de 4 MB.');
     }
     await portabilityRepository.recordEvent({
       actorId: userId,

@@ -3,7 +3,7 @@ const BOARD_EXPORT_VERSION = '1.0';
 const EXTERNAL_PROJECT_FORMAT = 'kanban_import_v1';
 const EXTERNAL_PROJECT_VERSION = '1.1';
 const BOARD_IMPORT_TOKEN_LIFETIME_MS = 15 * 60 * 1000;
-const MAX_BOARD_IMPORT_BYTES = 10 * 1024 * 1024;
+const MAX_BOARD_IMPORT_BYTES = 4 * 1024 * 1024;
 
 const BOARD_IMPORT_LIMITS = Object.freeze({
   members: 1000,

@@ -10,7 +10,7 @@ En **Acciones del tablero** se encuentran **Exportar JSON** e **Importar JSON**.
 
 La importación exige este flujo:
 
-1. Seleccionar o arrastrar un archivo `.json` de hasta 10 MB.
+1. Seleccionar o arrastrar un archivo `.json` de hasta 4 MB.
 2. Validar el formato y ver una previsualización con cantidades y advertencias.
 3. Confirmar la importación dentro de los siguientes 15 minutos.
 4. Crear un tablero privado nuevo mediante una única transacción.

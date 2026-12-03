@@ -13,7 +13,7 @@ const path = require('path');
 app.use(cors({ origin: config.cors.allowedOrigins }));
 app.use('/api/boards/import', express.text({
   type: ['application/json', 'text/json'],
-  limit: '10mb'
+  limit: '4mb'
 }));
 app.use('/api/widget', express.json({ limit: '2mb' }));
 app.use(express.json());
